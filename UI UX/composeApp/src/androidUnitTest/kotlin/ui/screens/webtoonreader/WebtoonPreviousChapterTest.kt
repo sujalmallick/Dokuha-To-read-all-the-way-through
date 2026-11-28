@@ -109,4 +109,23 @@ class WebtoonPreviousChapterTest {
         composeRule.onNodeWithText("Current: Chapter 1").assertIsDisplayed()
         composeRule.onNodeWithText("First chapter").assertIsDisplayed()
     }
+
+    @Test
+    fun webtoonReaderScreenContent_emptyPagesDoesNotCrash() {
+        val settingsRepo = data.settings.FakeSettingsRepository().apply {
+            setDefaultReadingMode(data.settings.DefaultReadingMode.WEBTOON)
+        }
+        composeRule.setContent {
+            PanelTheme {
+                WebtoonReaderScreenContent(
+                    chapterTitle = "Episode 1",
+                    pages = emptyList(),
+                    settingsRepository = settingsRepo,
+                    onBack = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Episode 1").assertIsDisplayed()
+    }
 }

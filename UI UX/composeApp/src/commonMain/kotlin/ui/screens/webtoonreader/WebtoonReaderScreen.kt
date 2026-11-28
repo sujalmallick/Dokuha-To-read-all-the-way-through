@@ -651,10 +651,12 @@ fun WebtoonReaderScreenContent(
         // Current page counter for indicator pill
         val currentPageIndex by remember(readingMode, displayPages.size) {
             derivedStateOf {
-                if (readingMode == DefaultReadingMode.WEBTOON) {
+                if (displayPages.isEmpty()) {
+                    0
+                } else if (readingMode == DefaultReadingMode.WEBTOON) {
                     listState.firstVisibleItemIndex.coerceIn(1, displayPages.size)
                 } else {
-                    (pagerState.currentPage + 1).coerceAtMost(displayPages.size)
+                    (pagerState.currentPage + 1).coerceIn(1, displayPages.size)
                 }
             }
         }
