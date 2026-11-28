@@ -651,13 +651,12 @@ fun WebtoonReaderScreenContent(
         // Current page counter for indicator pill
         val currentPageIndex by remember(readingMode, displayPages.size) {
             derivedStateOf {
-                if (displayPages.isEmpty()) {
-                    0
-                } else if (readingMode == DefaultReadingMode.WEBTOON) {
-                    listState.firstVisibleItemIndex.coerceIn(1, displayPages.size)
-                } else {
-                    (pagerState.currentPage + 1).coerceIn(1, displayPages.size)
-                }
+                computeReaderPageIndex(
+                    readingMode = readingMode,
+                    firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                    pagerCurrentPage = pagerState.currentPage,
+                    pageCount = displayPages.size
+                )
             }
         }
 
@@ -1933,6 +1932,20 @@ fun WebtoonPanelSlice(
         )
     }
 }
+}
+
+internal fun computeReaderPageIndex(
+    readingMode: DefaultReadingMode,
+    firstVisibleItemIndex: Int,
+    pagerCurrentPage: Int,
+    pageCount: Int
+): Int {
+    if (pageCount <= 0) return 0
+    return if (readingMode == DefaultReadingMode.WEBTOON) {
+        firstVisibleItemIndex.coerceIn(1, pageCount)
+    } else {
+        (pagerCurrentPage + 1).coerceIn(1, pageCount)
+    }
 }
 
 internal fun shouldResetReaderScroll(

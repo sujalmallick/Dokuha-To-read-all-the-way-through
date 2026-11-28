@@ -1281,7 +1281,7 @@ private fun RepoVariantRow(
     }
 }
 
-private fun brandColorFor(name: String): Long {
+internal fun brandColorFor(name: String): Long {
     val lower = name.lowercase()
     return when {
         lower.contains("mangadex") -> 0xFFFF6740
@@ -1294,7 +1294,7 @@ private fun brandColorFor(name: String): Long {
         lower.contains("paperback") -> 0xFFF59E0B
         else -> {
             val palette = listOf(0xFF38BDF8, 0xFFA855F7, 0xFFEC4899, 0xFF10B981, 0xFFF59E0B, 0xFF6366F1, 0xFF06B6D4)
-            palette[kotlin.math.abs(name.hashCode()) % palette.size]
+            palette[name.hashCode().mod(palette.size)]
         }
     }
 }

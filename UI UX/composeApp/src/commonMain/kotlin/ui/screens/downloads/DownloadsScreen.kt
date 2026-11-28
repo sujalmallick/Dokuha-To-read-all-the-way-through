@@ -523,15 +523,22 @@ fun AestheticStorageWidget(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(18.dp)
-    val usedGb = storageInfo.usedGb
-    val totalGb = storageInfo.totalGb
+    val usedGb = storageInfo.usedGb.takeIf { it.isFinite() && it >= 0f } ?: 0f
+    val totalGb = storageInfo.totalGb.takeIf { it.isFinite() && it > 0f } ?: 0f
     val freeGb = (totalGb - usedGb).coerceAtLeast(0f)
     val totalMb = totalGb * 1024f
-    val mangaFraction = (storageInfo.mangaMb / totalMb).coerceIn(0f, 1f)
-    val manhwaFraction = (storageInfo.manhwaMb / totalMb).coerceIn(0f, 1f)
-    val novelsFraction = (storageInfo.novelsMb / totalMb).coerceIn(0f, 1f)
-    val othersFraction = (storageInfo.othersMb / totalMb).coerceIn(0f, 1f)
-    val freeFraction = (1f - (mangaFraction + manhwaFraction + novelsFraction + othersFraction)).coerceAtLeast(0f)
+    val safeMangaMb = storageInfo.mangaMb.takeIf { it.isFinite() && it >= 0f } ?: 0f
+    val safeManhwaMb = storageInfo.manhwaMb.takeIf { it.isFinite() && it >= 0f } ?: 0f
+    val safeNovelsMb = storageInfo.novelsMb.takeIf { it.isFinite() && it >= 0f } ?: 0f
+    val safeOthersMb = storageInfo.othersMb.takeIf { it.isFinite() && it >= 0f } ?: 0f
+    fun safeFraction(mb: Float): Float =
+        if (totalMb > 0f && mb > 0f) (mb / totalMb).coerceIn(0f, 1f) else 0f
+    val mangaFraction = safeFraction(safeMangaMb)
+    val manhwaFraction = safeFraction(safeManhwaMb)
+    val novelsFraction = safeFraction(safeNovelsMb)
+    val othersFraction = safeFraction(safeOthersMb)
+    val freeFraction = (1f - (mangaFraction + manhwaFraction + novelsFraction + othersFraction))
+        .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
 
     Box(
         modifier = modifier
@@ -658,15 +665,15 @@ fun AestheticStorageWidget(
             ) {
                 StorageLegendItem(
                     color = Color.White,
-                    label = "Manga ${(storageInfo.mangaMb / 1024f * 10).roundToInt() / 10f} GB"
+                    label = "Manga ${(safeMangaMb / 1024f * 10).roundToInt() / 10f} GB"
                 )
                 StorageLegendItem(
                     color = Color(0xFF94A3B8),
-                    label = "Manhwa ${storageInfo.manhwaMb.toInt()} MB"
+                    label = "Manhwa ${safeManhwaMb.toInt()} MB"
                 )
                 StorageLegendItem(
                     color = Color(0xFF64748B),
-                    label = "Novels ${storageInfo.novelsMb.toInt()} MB"
+                    label = "Novels ${safeNovelsMb.toInt()} MB"
                 )
             }
         }
