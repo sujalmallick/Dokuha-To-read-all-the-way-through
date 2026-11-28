@@ -132,6 +132,12 @@ internal fun buildCoverImageRequest(
         .build()
 }
 
+internal fun safeRemoteImageUrl(url: String?): String? =
+    url?.takeIf {
+        it.isNotBlank() &&
+            (it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true))
+    }
+
 @Composable
 internal fun rememberCoverImageRequest(
     imageUrl: String,
@@ -399,12 +405,11 @@ fun MangaCoverCard(
                     shape = CoverImageShape
                 )
         ) {
-            val isRemoteImage = !thumbnailUrl.isNullOrBlank() &&
-                (thumbnailUrl.startsWith("http://", ignoreCase = true) || thumbnailUrl.startsWith("https://", ignoreCase = true))
+            val remoteUrl = safeRemoteImageUrl(thumbnailUrl)
 
-            if (isRemoteImage) {
+            if (remoteUrl != null) {
                 AsyncImage(
-                    model = rememberCoverImageRequest(thumbnailUrl!!),
+                    model = rememberCoverImageRequest(remoteUrl),
                     contentDescription = title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -1267,12 +1272,11 @@ fun UpdateItemCard(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                val isRemoteImage = !thumbnailUrl.isNullOrBlank() &&
-                    (thumbnailUrl.startsWith("http://", ignoreCase = true) || thumbnailUrl.startsWith("https://", ignoreCase = true))
+                val remoteUrl = safeRemoteImageUrl(thumbnailUrl)
 
-                if (isRemoteImage) {
+                if (remoteUrl != null) {
                     AsyncImage(
-                        model = rememberCoverImageRequest(thumbnailUrl!!, widthPx = 240, heightPx = 360),
+                        model = rememberCoverImageRequest(remoteUrl, widthPx = 240, heightPx = 360),
                         contentDescription = title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -1444,12 +1448,11 @@ fun HistoryItemCard(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                val isRemoteImage = !thumbnailUrl.isNullOrBlank() &&
-                    (thumbnailUrl.startsWith("http://", ignoreCase = true) || thumbnailUrl.startsWith("https://", ignoreCase = true))
+                val remoteUrl = safeRemoteImageUrl(thumbnailUrl)
 
-                if (isRemoteImage) {
+                if (remoteUrl != null) {
                     AsyncImage(
-                        model = rememberCoverImageRequest(thumbnailUrl!!, widthPx = 240, heightPx = 360),
+                        model = rememberCoverImageRequest(remoteUrl, widthPx = 240, heightPx = 360),
                         contentDescription = title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -1650,6 +1653,36 @@ fun ContinueReadingCompactCard(
     }
 }
 
+internal data class StorageDonutSweeps(
+    val mangaSweep: Float,
+    val manhwaSweep: Float,
+    val novelsSweep: Float
+)
+
+internal fun computeStorageDonutSweeps(
+    totalGb: Float,
+    mangaMb: Float,
+    manhwaMb: Float,
+    novelsMb: Float
+): StorageDonutSweeps {
+    if (!totalGb.isFinite() || totalGb <= 0f) {
+        return StorageDonutSweeps(mangaSweep = 0f, manhwaSweep = 0f, novelsSweep = 0f)
+    }
+    val totalMb = totalGb * 1024f
+    if (!totalMb.isFinite() || totalMb <= 0f) {
+        return StorageDonutSweeps(mangaSweep = 0f, manhwaSweep = 0f, novelsSweep = 0f)
+    }
+    fun sweep(mb: Float, maxSweep: Float): Float {
+        val safeMb = mb.takeIf { it.isFinite() && it > 0f } ?: 0f
+        return ((safeMb / totalMb) * 360f * 6.5f).coerceIn(0f, maxSweep)
+    }
+    return StorageDonutSweeps(
+        mangaSweep = sweep(mangaMb, 220f),
+        manhwaSweep = sweep(manhwaMb, 80f),
+        novelsSweep = sweep(novelsMb, 40f)
+    )
+}
+
 @Composable
 fun StorageDonutChart(
     usedGb: Float,
@@ -1668,6 +1701,7 @@ fun StorageDonutChart(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val strokeWidth = 8.dp.toPx()
             val diameter = size.minDimension - strokeWidth
+            if (diameter <= 0f) return@Canvas
             val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
             val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
 
@@ -1683,10 +1717,15 @@ fun StorageDonutChart(
             )
 
             // Scaled sweeps for visual elegance
-            val totalMb = totalGb * 1024f
-            val mangaSweep = ((mangaMb / totalMb) * 360f * 6.5f).coerceAtMost(220f)
-            val manhwaSweep = ((manhwaMb / totalMb) * 360f * 6.5f).coerceAtMost(80f)
-            val novelsSweep = ((novelsMb / totalMb) * 360f * 6.5f).coerceAtMost(40f)
+            val sweeps = computeStorageDonutSweeps(
+                totalGb = totalGb,
+                mangaMb = mangaMb,
+                manhwaMb = manhwaMb,
+                novelsMb = novelsMb
+            )
+            val mangaSweep = sweeps.mangaSweep
+            val manhwaSweep = sweeps.manhwaSweep
+            val novelsSweep = sweeps.novelsSweep
 
             var startAngle = -90f
             // Manga arc (Primary Accent)

@@ -203,7 +203,9 @@ fun ActivityBarChart(
     modifier: Modifier = Modifier,
     accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    var selectedIndex by remember { mutableIntStateOf(weeklyActivity.size - 2) } // default Saturday selected
+    var selectedIndex by remember(weeklyActivity.size) {
+        mutableIntStateOf((weeklyActivity.size - 2).coerceAtLeast(0))
+    } // default Saturday selected
 
     Column(
         modifier = modifier
@@ -246,17 +248,19 @@ fun ActivityBarChart(
                     .fillMaxSize()
                     .pointerInput(weeklyActivity) {
                         detectTapGestures { offset ->
-                            val barSlotWidth = size.width / weeklyActivity.size
+                            if (weeklyActivity.isEmpty() || size.width <= 0) return@detectTapGestures
+                            val barSlotWidth = size.width.toFloat() / weeklyActivity.size
                             val tappedIndex = (offset.x / barSlotWidth).toInt().coerceIn(0, weeklyActivity.size - 1)
                             selectedIndex = tappedIndex
                         }
                     }
             ) {
+                if (weeklyActivity.isEmpty() || size.width <= 0f || size.height <= 0f) return@Canvas
                 val maxMinutes = weeklyActivity.maxOfOrNull { it.minutes }?.coerceAtLeast(60) ?: 120
                 val barWidth = 24.dp.toPx()
                 val totalWidth = size.width
                 val slotWidth = totalWidth / weeklyActivity.size
-                val chartHeight = size.height - 24.dp.toPx()
+                val chartHeight = (size.height - 24.dp.toPx()).coerceAtLeast(0f)
 
                 weeklyActivity.forEachIndexed { index, activity ->
                     val isSelected = index == selectedIndex
