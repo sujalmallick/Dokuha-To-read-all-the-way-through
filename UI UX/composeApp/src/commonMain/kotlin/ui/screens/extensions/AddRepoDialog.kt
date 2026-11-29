@@ -12,13 +12,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import core.platform.PlatformBackHandler
+import ui.theme.LocalGlassTokens
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,11 +83,12 @@ fun AddRepoDialog(
     onRemoveRepo: (repoId: String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    if (!isVisible) return
-
+    val tokens = LocalGlassTokens.current
     val primaryColor = MaterialTheme.colorScheme.primary
-    var rawUrl by remember { mutableStateOf("") }
-    var customName by remember { mutableStateOf("") }
+    var rawUrl by rememberSaveable { mutableStateOf("") }
+    var customName by rememberSaveable { mutableStateOf("") }
+
+    PlatformBackHandler(enabled = isVisible, onBack = onDismiss)
 
     val validation = remember(rawUrl) {
         if (rawUrl.isBlank()) null
@@ -107,7 +117,11 @@ fun AddRepoDialog(
             val dialogShape = RoundedCornerShape(22.dp)
             GlassSurface(
                 modifier = Modifier
-                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .heightIn(max = 560.dp)
                     .clickable(
@@ -131,7 +145,10 @@ fun AddRepoDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
@@ -151,23 +168,25 @@ fun AddRepoDialog(
                                 text = "Repository Manager",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .clickable { onDismiss() },
+                                .background(tokens.clearTint)
+                                .clickable(role = Role.Button) { onDismiss() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(16.dp)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -179,7 +198,7 @@ fun AddRepoDialog(
                         text = "Repository URL",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextTertiary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
@@ -187,23 +206,23 @@ fun AddRepoDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.05f))
+                            .background(tokens.clearTint)
                             .border(
                                 0.75.dp,
                                 when {
-                                    validation == null -> GlassBorder
+                                    validation == null -> tokens.borderMid
                                     isValid -> Color(0xFF10B981).copy(alpha = 0.7f)
-                                    else -> Color(0xFFEF4444).copy(alpha = 0.7f)
+                                    else -> MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
                                 },
                                 RoundedCornerShape(12.dp)
                             )
-                            .padding(horizontal = 12.dp, vertical = 11.dp)
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
                     ) {
                         if (rawUrl.isEmpty()) {
                             Text(
                                 text = "https://example.com/extensions/repo",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 fontSize = 13.sp
                             )
                         }
@@ -211,10 +230,10 @@ fun AddRepoDialog(
                             value = rawUrl,
                             onValueChange = { rawUrl = it },
                             textStyle = TextStyle(
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp
                             ),
-                            cursorBrush = SolidColor(Color.White),
+                            cursorBrush = SolidColor(primaryColor),
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
                         )
@@ -247,14 +266,14 @@ fun AddRepoDialog(
                                 Icon(
                                     imageVector = Icons.Default.Warning,
                                     contentDescription = null,
-                                    tint = Color(0xFFEF4444),
+                                    tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = validation.errorMessage ?: "Invalid URL",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFEF4444),
+                                    color = MaterialTheme.colorScheme.error,
                                     fontSize = 11.sp
                                 )
                             }
@@ -268,7 +287,7 @@ fun AddRepoDialog(
                         text = "Repository Name (Optional)",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextTertiary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(6.dp))
 
@@ -276,15 +295,15 @@ fun AddRepoDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.05f))
-                            .border(0.75.dp, GlassBorder, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 11.dp)
+                            .background(tokens.clearTint)
+                            .border(0.75.dp, tokens.borderMid, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
                     ) {
                         if (customName.isEmpty()) {
                             Text(
                                 text = "e.g. Community Extensions",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 fontSize = 13.sp
                             )
                         }
@@ -292,10 +311,10 @@ fun AddRepoDialog(
                             value = customName,
                             onValueChange = { customName = it },
                             textStyle = TextStyle(
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp
                             ),
-                            cursorBrush = SolidColor(Color.White),
+                            cursorBrush = SolidColor(primaryColor),
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
                         )
@@ -311,39 +330,46 @@ fun AddRepoDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .clickable { onDismiss() }
-                                .padding(vertical = 11.dp),
+                                .background(tokens.clearTint)
+                                .border(0.75.dp, tokens.borderMid, RoundedCornerShape(12.dp))
+                                .clickable(role = Role.Button) { onDismiss() }
+                                .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Cancel",
-                                color = TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isValid) primaryColor else Color.White.copy(alpha = 0.15f))
-                                .clickable(enabled = isValid) {
+                                .background(if (isValid) primaryColor else tokens.clearTint)
+                                .clickable(enabled = isValid, role = Role.Button) {
                                     if (isValid) {
                                         onAddRepo(rawUrl, customName.takeIf { it.isNotBlank() })
                                         onDismiss()
                                     }
                                 }
-                                .padding(vertical = 11.dp),
+                                .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Add Repository",
-                                color = if (isValid) Color.White else Color.White.copy(alpha = 0.40f),
+                                color = if (isValid) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -354,7 +380,7 @@ fun AddRepoDialog(
                         text = "Active Repositories (${repositories.size})",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextTertiary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -372,14 +398,14 @@ fun AddRepoDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.03f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                .background(tokens.clearTint)
+                                .border(0.5.dp, tokens.borderMid, RoundedCornerShape(10.dp))
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
                                 text = "No external repositories active.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextMuted,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp
                             )
                         }
@@ -396,12 +422,13 @@ private fun ActiveRepoRow(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color.White.copy(alpha = 0.04f))
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(10.dp))
+            .background(tokens.clearTint)
+            .border(0.5.dp, tokens.borderMid, RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp)
     ) {
         Row(
@@ -415,7 +442,7 @@ private fun ActiveRepoRow(
                         text = repo.name,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     if (repo.isOfficial) {
                         Spacer(modifier = Modifier.width(6.dp))
@@ -439,7 +466,7 @@ private fun ActiveRepoRow(
                     text = repo.url,
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 11.sp,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -448,16 +475,16 @@ private fun ActiveRepoRow(
             if (!repo.isOfficial) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onDelete),
+                        .clickable(role = Role.Button, onClick = onDelete),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = "Remove Repo",
-                        tint = Color(0xFFEF4444).copy(alpha = 0.8f),
-                        modifier = Modifier.size(15.dp)
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

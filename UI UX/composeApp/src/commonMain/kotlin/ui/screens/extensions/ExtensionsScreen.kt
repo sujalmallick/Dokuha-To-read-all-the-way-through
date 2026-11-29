@@ -14,9 +14,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,12 +28,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import ui.glass.BindGlassScrollState
+import ui.theme.LocalGlassTokens
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -341,16 +349,19 @@ fun ExtensionsScreenContent(
     }
     val repos by repository.repositories.collectAsState()
 
+    val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
+    val listState = rememberLazyListState()
+    BindGlassScrollState(glassState, listState)
 
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedLang by remember { mutableStateOf("ALL") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedLang by rememberSaveable { mutableStateOf("ALL") }
     val hasInstalled = extensions.any { it.status == ExtensionStatus.INSTALLED || it.status == ExtensionStatus.UPDATE_AVAILABLE }
-    var selectedStatusTab by remember { mutableStateOf(if (hasInstalled) "Installed" else "Available") }
+    var selectedStatusTab by rememberSaveable { mutableStateOf(if (hasInstalled) "Installed" else "Available") }
 
     var selectedExtensionForSheet by remember { mutableStateOf<ExtensionItem?>(null) }
-    var isAddRepoVisible by remember { mutableStateOf(false) }
-    var isSideloadVisible by remember { mutableStateOf(false) }
+    var isAddRepoVisible by rememberSaveable { mutableStateOf(false) }
+    var isSideloadVisible by rememberSaveable { mutableStateOf(false) }
 
     // Derive languages from actual extensions list + standard defaults
     val languages = remember(extensions) {
@@ -400,7 +411,7 @@ fun ExtensionsScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // Ambient Liquid glow gradients
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -423,9 +434,11 @@ fun ExtensionsScreenContent(
 
         // Main Scrollable Content Layer
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .glassSource(glassState),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
@@ -435,82 +448,92 @@ fun ExtensionsScreenContent(
         ) {
             // Header Bar
             item {
-                Column(modifier = Modifier.statusBarsPadding()) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                ) {
                     if (!initError.isNullOrBlank()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 10.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFFEF4444).copy(alpha = 0.16f))
-                                .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.error.copy(alpha = 0.14f))
+                                .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text(
                                 text = "Extension restore warning: $initError",
-                                color = Color(0xFFFCA5A5),
+                                color = MaterialTheme.colorScheme.error,
                                 fontSize = 12.sp
                             )
                         }
                     }
-                    Row(
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "Extensions",
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onBackground,
                             letterSpacing = (-0.5).sp
                         )
 
-                        Row(
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             // Refresh Button
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.06f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                                    .clickable { onRefresh() },
+                                    .background(tokens.clearTint)
+                                    .border(1.dp, tokens.borderMid, CircleShape)
+                                    .clickable(role = Role.Button) { onRefresh() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
                                     contentDescription = "Refresh Catalog",
-                                    tint = TextSecondary,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
 
                             // Sideload Pill Button
                             Box(
                                 modifier = Modifier
-                                    .clip(CapsuleShape)
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.16f), CapsuleShape)
-                                    .clickable { isSideloadVisible = true }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(tokens.radiusSm))
+                                    .background(tokens.clearTint)
+                                    .border(1.dp, tokens.borderMid, RoundedCornerShape(tokens.radiusSm))
+                                    .clickable(role = Role.Button) { isSideloadVisible = true }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Default.Code,
                                         contentDescription = null,
-                                        tint = Color(0xFF38BDF8),
-                                        modifier = Modifier.size(14.dp)
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Sideload",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -518,26 +541,29 @@ fun ExtensionsScreenContent(
                             // Add Repo Pill Button
                             Box(
                                 modifier = Modifier
-                                    .clip(CapsuleShape)
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.16f), CapsuleShape)
-                                    .clickable { isAddRepoVisible = true }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(tokens.radiusSm))
+                                    .background(tokens.clearTint)
+                                    .border(1.dp, tokens.borderMid, RoundedCornerShape(tokens.radiusSm))
+                                    .clickable(role = Role.Button) { isAddRepoVisible = true }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Default.Add,
                                         contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(14.dp)
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Repo",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -546,72 +572,74 @@ fun ExtensionsScreenContent(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Glass Search Field
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color.White.copy(alpha = 0.05f))
-                            .border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = null,
-                                tint = TextSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (searchQuery.isEmpty()) {
-                                    Text(
-                                        text = "Search extensions or sources...",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextMuted
-                                    )
-                                }
-                                BasicTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    textStyle = TextStyle(
-                                        color = TextPrimary,
-                                        fontSize = 14.sp
-                                    ),
-                                    cursorBrush = SolidColor(Color.White),
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true
-                                )
-                            }
-                            if (searchQuery.isNotEmpty()) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear",
-                                    tint = TextSecondary,
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clickable { searchQuery = "" }
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Glass Segmented Status Tabs
-                    GlassSegmentedControl(
-                        items = statusTabs,
-                        selectedIndex = currentTabIndex,
-                        onItemSelected = { index ->
-                            selectedStatusTab = when (index) {
-                                1 -> "Updates"
-                                2 -> "Available"
-                                else -> "Installed"
-                            }
-                        },
-                        labelProvider = { it },
+                    // Shared Glass Search Field (48dp clear target + Light-mode tokens)
+                    ui.components.glass.GlassSearchField(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = "Search extensions or sources...",
+                        glassState = glassState,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Glass Segmented Status Tabs (wrap/scroll cleanly at large font scales to avoid mid-word breaks)
+                    val isLargeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.4f
+                    if (isLargeFont) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            statusTabs.forEachIndexed { index, label ->
+                                val selected = index == currentTabIndex
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(tokens.radiusSm))
+                                        .background(if (selected) MaterialTheme.colorScheme.primary else tokens.clearTint)
+                                        .border(
+                                            1.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary else tokens.borderMid,
+                                            RoundedCornerShape(tokens.radiusSm)
+                                        )
+                                        .clickable(role = Role.Tab) {
+                                            selectedStatusTab = when (index) {
+                                                1 -> "Updates"
+                                                2 -> "Available"
+                                                else -> "Installed"
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        GlassSegmentedControl(
+                            items = statusTabs,
+                            selectedIndex = currentTabIndex,
+                            onItemSelected = { index ->
+                                selectedStatusTab = when (index) {
+                                    1 -> "Updates"
+                                    2 -> "Available"
+                                    else -> "Installed"
+                                }
+                            },
+                            labelProvider = { it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -624,22 +652,23 @@ fun ExtensionsScreenContent(
                             val isSelected = selectedLang == lang
                             Box(
                                 modifier = Modifier
-                                    .clip(CapsuleShape)
-                                    .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.06f))
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(tokens.radiusSm))
+                                    .background(if (isSelected) MaterialTheme.colorScheme.primary else tokens.clearTint)
                                     .border(
                                         1.dp,
-                                        if (isSelected) Color.White else Color.White.copy(alpha = 0.12f),
-                                        CapsuleShape
+                                        if (isSelected) MaterialTheme.colorScheme.primary else tokens.borderMid,
+                                        RoundedCornerShape(tokens.radiusSm)
                                     )
-                                    .clickable { selectedLang = lang }
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    .clickable(role = Role.Tab) { selectedLang = lang }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = lang,
                                     fontSize = 12.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color(0xFF090D15) else TextSecondary
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -655,6 +684,7 @@ fun ExtensionsScreenContent(
                         // Zero-repo clean empty state
                         Box(
                             modifier = Modifier
+                                .widthIn(max = 720.dp)
                                 .fillMaxWidth()
                                 .padding(top = 28.dp, bottom = 48.dp, start = 16.dp, end = 16.dp),
                             contentAlignment = Alignment.Center
@@ -664,21 +694,21 @@ fun ExtensionsScreenContent(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(Color.White.copy(alpha = 0.04f))
-                                    .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
+                                    .background(tokens.regularTint)
+                                    .border(1.dp, tokens.borderMid, RoundedCornerShape(20.dp))
                                     .padding(horizontal = 24.dp, vertical = 32.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .size(56.dp)
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(Color(0xFF38BDF8).copy(alpha = 0.12f)),
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Language,
                                         contentDescription = null,
-                                        tint = Color(0xFF38BDF8),
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -687,13 +717,13 @@ fun ExtensionsScreenContent(
                                     text = "No Repositories Added",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = "Add an extension repository or sideload an extension script to discover manga and comic sources.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                     lineHeight = 18.sp
                                 )
@@ -704,33 +734,35 @@ fun ExtensionsScreenContent(
                                 ) {
                                     Box(
                                         modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFF38BDF8))
-                                            .clickable { isAddRepoVisible = true }
-                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            .background(MaterialTheme.colorScheme.primary)
+                                            .clickable(role = Role.Button) { isAddRepoVisible = true }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "Add Repository",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF090D15)
+                                            color = MaterialTheme.colorScheme.onPrimary
                                         )
                                     }
                                     Box(
                                         modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .border(1.dp, GlassBorder, RoundedCornerShape(12.dp))
-                                            .clickable { isSideloadVisible = true }
-                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            .background(tokens.clearTint)
+                                            .border(1.dp, tokens.borderMid, RoundedCornerShape(12.dp))
+                                            .clickable(role = Role.Button) { isSideloadVisible = true }
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "Sideload",
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = TextPrimary
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
@@ -739,6 +771,7 @@ fun ExtensionsScreenContent(
                     } else {
                         Box(
                             modifier = Modifier
+                                .widthIn(max = 720.dp)
                                 .fillMaxWidth()
                                 .padding(vertical = 40.dp),
                             contentAlignment = Alignment.Center
@@ -747,7 +780,7 @@ fun ExtensionsScreenContent(
                                 text = if (searchQuery.isNotEmpty()) "No extensions match \"$searchQuery\""
                                 else "No extensions found in this section",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -757,12 +790,14 @@ fun ExtensionsScreenContent(
                     item {
                         Box(
                             modifier = Modifier
+                                .widthIn(max = 720.dp)
                                 .fillMaxWidth()
                                 .padding(bottom = 12.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                                .clickable { onUpdateAll() }
+                                .background(tokens.clearTint)
+                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                                .clickable(role = Role.Button) { onUpdateAll() }
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
                             Row(
@@ -774,7 +809,7 @@ fun ExtensionsScreenContent(
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
                                         contentDescription = null,
-                                        tint = Color(0xFF38BDF8),
+                                        tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -782,14 +817,14 @@ fun ExtensionsScreenContent(
                                         text = "Update All ($updatesCount)",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                                 Text(
                                     text = "Update",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF38BDF8)
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -806,7 +841,8 @@ fun ExtensionsScreenContent(
                         onSettingsClick = { selectedExtensionForSheet = ext },
                         onLongClick = if (ext.status == ExtensionStatus.AVAILABLE) {
                             { onLongClick(ext) }
-                        } else null
+                        } else null,
+                        modifier = Modifier.widthIn(max = 720.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
@@ -887,32 +923,22 @@ private fun ExtensionCardItem(
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
     val brandColor = Color(extension.iconColorHex)
+
+    val isLargeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.4f
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .glassPress(interactionSource)
             .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.10f),
-                        Color.White.copy(alpha = 0.03f)
-                    )
-                )
-            )
+            .background(tokens.regularTint)
             .border(
                 width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.30f),
-                        Color.White.copy(alpha = 0.08f),
-                        Color.White.copy(alpha = 0.16f)
-                    )
-                ),
+                color = tokens.borderMid,
                 shape = shape
             )
             .then(
@@ -933,131 +959,180 @@ private fun ExtensionCardItem(
             )
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Extension icon avatar in liquid glass frame
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                brandColor.copy(alpha = 0.22f),
-                                brandColor.copy(alpha = 0.08f)
-                            )
-                        )
-                    )
-                    .border(
-                        1.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.35f),
-                                brandColor.copy(alpha = 0.30f)
-                            )
-                        ),
-                        RoundedCornerShape(12.dp)
-                    ),
-                contentAlignment = Alignment.Center
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = extension.name.take(2).uppercase(),
-                    color = brandColor,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            // Title, Version, Language & Trust Badges
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = extension.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    // Language Chip
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.White.copy(alpha = 0.08f))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            text = extension.lang,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary
+                // Extension icon avatar in liquid glass frame
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    brandColor.copy(alpha = 0.22f),
+                                    brandColor.copy(alpha = 0.08f)
+                                )
+                            )
                         )
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.35f),
+                                    brandColor.copy(alpha = 0.30f)
+                                )
+                            ),
+                            RoundedCornerShape(12.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = extension.name.take(2).uppercase(),
+                        color = brandColor,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                // Title, Version, Language & Trust Badges
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = extension.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        // Language Chip
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(tokens.clearTint)
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = extension.lang,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "v${extension.versionName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        // Trust indicator icon
+                        Spacer(modifier = Modifier.width(6.dp))
+                        when (extension.trustLevel) {
+                            ExtensionTrustLevel.OFFICIAL -> {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Official",
+                                    tint = Color(0xFF00DC64),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            ExtensionTrustLevel.COMMUNITY -> {
+                                Icon(
+                                    imageVector = Icons.Default.Shield,
+                                    contentDescription = "Community",
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            ExtensionTrustLevel.UNTRUSTED -> {
+                                Icon(
+                                    imageVector = Icons.Default.Security,
+                                    contentDescription = "Untrusted",
+                                    tint = Color(0xFFEF4444),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
                     }
                 }
-                Spacer(modifier = Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "v${extension.versionName}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontSize = 12.sp,
-                        color = TextSecondary
-                    )
 
-                    // Trust indicator icon
-                    Spacer(modifier = Modifier.width(6.dp))
-                    when (extension.trustLevel) {
-                        ExtensionTrustLevel.OFFICIAL -> {
-                            Icon(
-                                imageVector = Icons.Default.CheckCircle,
-                                contentDescription = "Official",
-                                tint = Color(0xFF00DC64),
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                        ExtensionTrustLevel.COMMUNITY -> {
-                            Icon(
-                                imageVector = Icons.Default.Shield,
-                                contentDescription = "Community",
-                                tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                        ExtensionTrustLevel.UNTRUSTED -> {
-                            Icon(
-                                imageVector = Icons.Default.Security,
-                                contentDescription = "Untrusted",
-                                tint = Color(0xFFEF4444),
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                    }
+                if (!isLargeFont) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    ExtensionCardActionButtons(
+                        extension = extension,
+                        onInstallClick = onInstallClick,
+                        onUpdateClick = onUpdateClick,
+                        onSettingsClick = onSettingsClick,
+                        onBrowseClick = onBrowseClick
+                    )
                 }
             }
 
-            // Action Button
-            when (extension.status) {
+            if (isLargeFont) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ExtensionCardActionButtons(
+                        extension = extension,
+                        onInstallClick = onInstallClick,
+                        onUpdateClick = onUpdateClick,
+                        onSettingsClick = onSettingsClick,
+                        onBrowseClick = onBrowseClick
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExtensionCardActionButtons(
+    extension: ExtensionItem,
+    onInstallClick: () -> Unit,
+    onUpdateClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onBrowseClick: () -> Unit
+) {
+    val tokens = LocalGlassTokens.current
+    // Action Button
+    when (extension.status) {
                 ExtensionStatus.UPDATE_AVAILABLE -> {
                     val updateInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .clip(CapsuleShape)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(tokens.radiusSm))
                             .glassPress(updateInteraction)
-                            .background(Color.White.copy(alpha = 0.15f))
-                            .border(0.5.dp, Color.White.copy(alpha = 0.35f), CapsuleShape)
+                            .background(tokens.clearTint)
+                            .border(0.75.dp, tokens.borderMid, RoundedCornerShape(tokens.radiusSm))
                             .clickable(
                                 interactionSource = updateInteraction,
                                 indication = null,
+                                role = Role.Button,
                                 onClick = onUpdateClick
                             )
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "Update",
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.primary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1067,20 +1142,22 @@ private fun ExtensionCardItem(
                     val installInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .clip(CapsuleShape)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(tokens.radiusSm))
                             .glassPress(installInteraction)
-                            .background(Color.White)
+                            .background(MaterialTheme.colorScheme.primary)
                             .clickable(
                                 interactionSource = installInteraction,
                                 indication = null,
+                                role = Role.Button,
                                 onClick = onInstallClick
                             )
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "Install",
-                            color = Color(0xFF090D15),
+                            color = MaterialTheme.colorScheme.onPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1089,14 +1166,15 @@ private fun ExtensionCardItem(
                 ExtensionStatus.INSTALLING -> {
                     Box(
                         modifier = Modifier
-                            .clip(CapsuleShape)
-                            .background(Color.White.copy(alpha = 0.12f))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(tokens.radiusSm))
+                            .background(tokens.clearTint)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "${(extension.installProgress * 100).toInt()}%",
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1105,26 +1183,28 @@ private fun ExtensionCardItem(
                 ExtensionStatus.INSTALLED -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val browseInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
-                                .clip(CapsuleShape)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(tokens.radiusSm))
                                 .glassPress(browseInteraction)
-                                .background(Color.White.copy(alpha = 0.12f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.25f), CapsuleShape)
+                                .background(tokens.clearTint)
+                                .border(0.75.dp, tokens.borderMid, RoundedCornerShape(tokens.radiusSm))
                                 .clickable(
                                     interactionSource = browseInteraction,
                                     indication = null,
+                                    role = Role.Button,
                                     onClick = onBrowseClick
                                 )
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Browse",
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1132,16 +1212,16 @@ private fun ExtensionCardItem(
 
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .clickable(onClick = onSettingsClick),
+                                .clickable(role = Role.Button, onClick = onSettingsClick),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = "Settings",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(16.dp)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -1149,14 +1229,12 @@ private fun ExtensionCardItem(
                 ExtensionStatus.UNINSTALLING -> {
                     Text(
                         text = "Removing...",
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
             }
-        }
-    }
 }
 
 /**
@@ -1170,13 +1248,14 @@ private fun RepoPickerDialog(
     onSelect: (ExtensionCatalogItem) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val tokens = LocalGlassTokens.current
     Dialog(onDismissRequest = onDismiss) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF131720))
-                .border(1.dp, GlassBorder, RoundedCornerShape(24.dp))
+                .background(tokens.sheetTint)
+                .border(1.dp, tokens.borderMid, RoundedCornerShape(24.dp))
                 .padding(22.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1185,15 +1264,15 @@ private fun RepoPickerDialog(
                     text = "Choose Repository",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Multiple repositories provide \"$extensionName\". Pick the variant to install:",
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(color = tokens.borderMid)
 
                 // One row per repo variant
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1202,7 +1281,7 @@ private fun RepoPickerDialog(
                     }
                 }
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(color = tokens.borderMid)
 
                 // Cancel Button
                 Row(
@@ -1210,7 +1289,7 @@ private fun RepoPickerDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel", color = TextSecondary)
+                        Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

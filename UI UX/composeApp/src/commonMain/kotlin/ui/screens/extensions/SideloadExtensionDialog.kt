@@ -12,13 +12,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import core.logging.AppCoroutineExceptionHandler
+import core.logging.launchSafe
+import core.platform.PlatformBackHandler
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import ui.theme.LocalGlassTokens
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,22 +98,30 @@ fun SideloadExtensionDialog(
     onExtensionInstalled: (ExtensionItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    if (!isVisible) return
-
-    val coroutineScope = rememberCoroutineScope()
+    val tokens = LocalGlassTokens.current
+    val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
     val primaryColor = MaterialTheme.colorScheme.primary
-    var selectedMode by remember { mutableStateOf(SideloadMode.FROM_URL) }
+    var selectedModeName by rememberSaveable { mutableStateOf(SideloadMode.FROM_URL.name) }
+    val selectedMode = SideloadMode.entries.firstOrNull { it.name == selectedModeName } ?: SideloadMode.FROM_URL
 
-    var scriptUrl by remember { mutableStateOf("") }
-    var rawScript by remember { mutableStateOf("") }
+    var scriptUrl by rememberSaveable { mutableStateOf("") }
+    var rawScript by rememberSaveable { mutableStateOf("") }
 
     var isInstalling by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
 
-    val parsedManifest: JsExtensionManifest? = remember(rawScript) {
-        if (rawScript.isBlank()) null
-        else repository.parseExtensionManifest(rawScript)
+    PlatformBackHandler(enabled = isVisible, onBack = onDismiss)
+
+    val parsedManifest by produceState<JsExtensionManifest?>(initialValue = null, rawScript) {
+        value = if (rawScript.isBlank()) {
+            null
+        } else {
+            delay(150L)
+            withContext(Dispatchers.Default) {
+                repository.parseExtensionManifest(rawScript)
+            }
+        }
     }
 
     AnimatedVisibility(
@@ -120,7 +144,11 @@ fun SideloadExtensionDialog(
             val dialogShape = RoundedCornerShape(22.dp)
             GlassSurface(
                 modifier = Modifier
-                    .padding(horizontal = 24.dp, vertical = 24.dp)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .heightIn(max = 560.dp)
                     .clickable(
@@ -144,7 +172,10 @@ fun SideloadExtensionDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(34.dp)
@@ -164,23 +195,25 @@ fun SideloadExtensionDialog(
                                 text = "Sideload Extension",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .clickable { onDismiss() },
+                                .background(tokens.clearTint)
+                                .clickable(role = Role.Button) { onDismiss() },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Close",
-                                tint = TextSecondary,
-                                modifier = Modifier.size(16.dp)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -192,46 +225,50 @@ fun SideloadExtensionDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CapsuleShape)
-                            .background(Color.White.copy(alpha = 0.06f))
+                            .background(tokens.clearTint)
                             .padding(3.dp)
                     ) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(CapsuleShape)
                                 .background(if (selectedMode == SideloadMode.FROM_URL) primaryColor else Color.Transparent)
-                                .clickable {
-                                    selectedMode = SideloadMode.FROM_URL
+                                .clickable(role = Role.Tab) {
+                                    selectedModeName = SideloadMode.FROM_URL.name
                                     errorMessage = null
+                                    successMessage = null
                                 }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "From URL",
                                 fontSize = 12.sp,
                                 fontWeight = if (selectedMode == SideloadMode.FROM_URL) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selectedMode == SideloadMode.FROM_URL) Color.White else TextSecondary
+                                color = if (selectedMode == SideloadMode.FROM_URL) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(CapsuleShape)
                                 .background(if (selectedMode == SideloadMode.PASTE_SCRIPT) primaryColor else Color.Transparent)
-                                .clickable {
-                                    selectedMode = SideloadMode.PASTE_SCRIPT
+                                .clickable(role = Role.Tab) {
+                                    selectedModeName = SideloadMode.PASTE_SCRIPT.name
                                     errorMessage = null
+                                    successMessage = null
                                 }
-                                .padding(vertical = 7.dp),
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Paste Script",
                                 fontSize = 12.sp,
                                 fontWeight = if (selectedMode == SideloadMode.PASTE_SCRIPT) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selectedMode == SideloadMode.PASTE_SCRIPT) Color.White else TextSecondary
+                                color = if (selectedMode == SideloadMode.PASTE_SCRIPT) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -244,7 +281,7 @@ fun SideloadExtensionDialog(
                                 text = "Extension Script URL",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextTertiary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(6.dp))
 
@@ -252,15 +289,15 @@ fun SideloadExtensionDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.05f))
-                                    .border(0.75.dp, GlassBorder, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 12.dp, vertical = 11.dp)
+                                    .background(tokens.clearTint)
+                                    .border(0.75.dp, tokens.borderMid, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 12.dp, vertical = 12.dp)
                             ) {
                                 if (scriptUrl.isEmpty()) {
                                     Text(
                                         text = "https://example.com/extension.bundle.js",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = TextMuted,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                         fontSize = 13.sp
                                     )
                                 }
@@ -269,12 +306,13 @@ fun SideloadExtensionDialog(
                                     onValueChange = {
                                         scriptUrl = it
                                         errorMessage = null
+                                        successMessage = null
                                     },
                                     textStyle = TextStyle(
-                                        color = TextPrimary,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = 13.sp
                                     ),
-                                    cursorBrush = SolidColor(Color.White),
+                                    cursorBrush = SolidColor(primaryColor),
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true
                                 )
@@ -286,7 +324,7 @@ fun SideloadExtensionDialog(
                                 text = "JavaScript Bundle Source",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextTertiary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(6.dp))
 
@@ -295,8 +333,8 @@ fun SideloadExtensionDialog(
                                     .fillMaxWidth()
                                     .height(130.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.05f))
-                                    .border(0.75.dp, GlassBorder, RoundedCornerShape(12.dp))
+                                    .background(tokens.clearTint)
+                                    .border(0.75.dp, tokens.borderMid, RoundedCornerShape(12.dp))
                                     .padding(10.dp)
                             ) {
                                 if (rawScript.isEmpty()) {
@@ -304,7 +342,7 @@ fun SideloadExtensionDialog(
                                         text = "// Paste extension script with manifest definition:\nmanifest = { id: \"...\", name: \"...\", version: \"1.0.0\" };",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontFamily = FontFamily.Monospace,
-                                        color = TextMuted,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                         fontSize = 11.sp
                                     )
                                 }
@@ -313,19 +351,21 @@ fun SideloadExtensionDialog(
                                     onValueChange = {
                                         rawScript = it
                                         errorMessage = null
+                                        successMessage = null
                                     },
                                     textStyle = TextStyle(
-                                        color = TextPrimary,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 12.sp
                                     ),
-                                    cursorBrush = SolidColor(Color.White),
+                                    cursorBrush = SolidColor(primaryColor),
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
 
                             // Minimal Manifest Badge
-                            if (parsedManifest != null) {
+                            val manifest = parsedManifest
+                            if (manifest != null) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(
                                     modifier = Modifier
@@ -343,7 +383,7 @@ fun SideloadExtensionDialog(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "${parsedManifest.name} • v${parsedManifest.version} • ${parsedManifest.lang.uppercase()}",
+                                        text = "${manifest.name} • v${manifest.version} • ${manifest.lang.uppercase()}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color(0xFF10B981)
@@ -362,7 +402,7 @@ fun SideloadExtensionDialog(
                         Icon(
                             imageVector = Icons.Default.Shield,
                             contentDescription = null,
-                            tint = TextTertiary,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -370,7 +410,7 @@ fun SideloadExtensionDialog(
                             text = "Sandboxed execution. Only install extensions from trusted authors.",
                             style = MaterialTheme.typography.bodySmall,
                             fontSize = 11.sp,
-                            color = TextTertiary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -381,14 +421,14 @@ fun SideloadExtensionDialog(
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = Color(0xFFEF4444),
+                                tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = errorMessage ?: "",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFEF4444),
+                                color = MaterialTheme.colorScheme.error,
                                 fontSize = 11.sp
                             )
                         }
@@ -424,17 +464,21 @@ fun SideloadExtensionDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .clickable { onDismiss() }
-                                .padding(vertical = 11.dp),
+                                .background(tokens.clearTint)
+                                .border(0.75.dp, tokens.borderMid, RoundedCornerShape(12.dp))
+                                .clickable(role = Role.Button) { onDismiss() }
+                                .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Cancel",
-                                color = TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -446,45 +490,58 @@ fun SideloadExtensionDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (canInstall) primaryColor else Color.White.copy(alpha = 0.15f))
-                                .clickable(enabled = canInstall) {
+                                .background(if (canInstall) primaryColor else tokens.clearTint)
+                                .clickable(enabled = canInstall, role = Role.Button) {
                                     isInstalling = true
                                     errorMessage = null
-                                    coroutineScope.launch {
-                                        val result = when (selectedMode) {
-                                            SideloadMode.FROM_URL -> repository.fetchAndSideloadExtension(scriptUrl.trim())
-                                            SideloadMode.PASTE_SCRIPT -> repository.sideloadExtension(rawScript.trim())
+                                    successMessage = null
+                                    coroutineScope.launchSafe(
+                                        tag = "SideloadExtensionDialog",
+                                        onError = { err ->
+                                            isInstalling = false
+                                            errorMessage = err.message ?: "Failed to sideload extension"
                                         }
-
-                                        isInstalling = false
-                                        result.fold(
-                                            onSuccess = { item ->
-                                                successMessage = "Installed ${item.name} successfully!"
-                                                onExtensionInstalled(item)
-                                                onDismiss()
-                                            },
-                                            onFailure = { err ->
-                                                errorMessage = err.message ?: "Failed to sideload extension"
+                                    ) {
+                                        try {
+                                            val result = when (selectedMode) {
+                                                SideloadMode.FROM_URL -> repository.fetchAndSideloadExtension(scriptUrl.trim())
+                                                SideloadMode.PASTE_SCRIPT -> repository.sideloadExtension(rawScript.trim())
                                             }
-                                        )
+                                            result.fold(
+                                                onSuccess = { item ->
+                                                    successMessage = "Installed ${item.name} successfully!"
+                                                    onExtensionInstalled(item)
+                                                    delay(700L)
+                                                    onDismiss()
+                                                },
+                                                onFailure = { err ->
+                                                    errorMessage = err.message ?: "Failed to sideload extension"
+                                                }
+                                            )
+                                        } finally {
+                                            isInstalling = false
+                                        }
                                     }
                                 }
-                                .padding(vertical = 11.dp),
+                                .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             if (isInstalling) {
                                 CircularProgressIndicator(
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp
                                 )
                             } else {
                                 Text(
                                     text = "Install",
-                                    color = if (canInstall) Color.White else Color.White.copy(alpha = 0.40f),
+                                    color = if (canInstall) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
