@@ -16,13 +16,17 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,23 +45,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import core.platform.PlatformBackHandler
 import core.source.AvailableBrowseGenres
 import core.source.BrowseFilters
 import core.source.BrowseSortOrder
 import core.source.MangaStatus
-import ui.components.GlassSegmentedControl
 import ui.components.PanelCircleIconButton
-import ui.glass.GlassVariant
+import ui.components.glass.GlassSegmentedControl
 import ui.glass.PanelGlassState
-import ui.glass.glassDimming
 import ui.glass.glassPress
-import ui.glass.glassSurface
-import ui.theme.CapsuleShape
 import ui.theme.GlassBorder
 import ui.theme.GlassBorderStrong
+import ui.theme.LocalGlassTokens
 import ui.theme.TextPrimary
 import ui.theme.TextSecondary
 
@@ -86,23 +90,27 @@ fun BrowseFilterBottomSheet(
     val statusLabels = listOf("All", "Ongoing", "Completed")
 
     val typeOptions = listOf(null, false, true)
-    val typeLabels = listOf("All", "Manga", "Novels")
+    val tokens = LocalGlassTokens.current
+
+    PlatformBackHandler(enabled = visible, onBack = onDismiss)
 
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
         exit = fadeOut()
     ) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.55f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-        ) {
+        Box(modifier = modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
+
             AnimatedVisibility(
                 visible = visible,
                 enter = slideInVertically(initialOffsetY = { it }),
@@ -114,17 +122,17 @@ fun BrowseFilterBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .widthIn(max = 600.dp)
+                        .heightIn(max = 620.dp)
+                        .statusBarsPadding()
                         .navigationBarsPadding()
+                        .clip(sheetShape)
+                        .background(tokens.sheetTint)
+                        .border(1.dp, tokens.borderMid, sheetShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = { /* Intercept clicks */ }
-                        )
-                        .glassDimming(alpha = 0.45f, shape = sheetShape)
-                        .glassSurface(
-                            state = glassState,
-                            variant = GlassVariant.Regular,
-                            shape = sheetShape
                         )
                         .padding(horizontal = 24.dp, vertical = 20.dp)
                 ) {
@@ -139,27 +147,28 @@ fun BrowseFilterBottomSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Filter & Sort",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Refine catalog search results",
                                     fontSize = 13.sp,
-                                    color = TextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
 
                             PanelCircleIconButton(
                                 icon = Icons.Default.Close,
-                                size = 36.dp,
-                                iconSize = 18.dp,
-                                backgroundColor = Color.White.copy(alpha = 0.08f),
-                                borderColor = Color.White.copy(alpha = 0.16f),
+                                size = 48.dp,
+                                iconSize = 20.dp,
+                                backgroundColor = tokens.clearTint,
+                                borderColor = tokens.borderMid,
+                                contentDescription = "Close",
                                 onClick = onDismiss
                             )
                         }
@@ -172,14 +181,14 @@ fun BrowseFilterBottomSheet(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         GlassSegmentedControl(
-                            items = sortOptions,
-                            selectedIndex = sortOptions.indexOf(tempSortBy).coerceAtLeast(0),
-                            onItemSelected = { tempSortBy = sortOptions[it] },
-                            labelProvider = { it.displayName },
+                            options = sortOptions,
+                            selected = tempSortBy,
+                            onSelect = { tempSortBy = it },
+                            labelOf = { it.displayName },
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -191,14 +200,14 @@ fun BrowseFilterBottomSheet(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         GlassSegmentedControl(
-                            items = statusOptions,
-                            selectedIndex = statusOptions.indexOf(tempStatus).coerceAtLeast(0),
-                            onItemSelected = { tempStatus = statusOptions[it] },
-                            labelProvider = { status ->
+                            options = statusOptions,
+                            selected = tempStatus,
+                            onSelect = { tempStatus = it },
+                            labelOf = { status ->
                                 when (status) {
                                     null -> "All"
                                     MangaStatus.ONGOING -> "Ongoing"
@@ -217,14 +226,14 @@ fun BrowseFilterBottomSheet(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         GlassSegmentedControl(
-                            items = typeOptions,
-                            selectedIndex = typeOptions.indexOf(tempIsNovel).coerceAtLeast(0),
-                            onItemSelected = { tempIsNovel = typeOptions[it] },
-                            labelProvider = { isNovel ->
+                            options = typeOptions,
+                            selected = tempIsNovel,
+                            onSelect = { tempIsNovel = it },
+                            labelOf = { isNovel ->
                                 when (isNovel) {
                                     null -> "All"
                                     false -> "Manga"
@@ -247,16 +256,24 @@ fun BrowseFilterBottomSheet(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (tempGenres.isNotEmpty()) {
-                                Text(
-                                    text = "Clear",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White.copy(alpha = 0.8f),
-                                    modifier = Modifier.clickable { tempGenres = emptySet() }
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(tokens.radiusSm))
+                                        .clickable(role = Role.Button) { tempGenres = emptySet() }
+                                        .padding(horizontal = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Clear",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -270,22 +287,26 @@ fun BrowseFilterBottomSheet(
                                 val isSelected = tempGenres.contains(genre)
                                 val chipInteraction = remember { MutableInteractionSource() }
 
+                                val chipShape = RoundedCornerShape(tokens.radiusSm)
+
                                 Box(
                                     modifier = Modifier
-                                        .clip(CapsuleShape)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(chipShape)
                                         .glassPress(chipInteraction)
                                         .background(
                                             if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                            else Color.White.copy(alpha = 0.06f)
+                                            else tokens.clearTint
                                         )
                                         .border(
                                             width = 1.dp,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else GlassBorder,
-                                            shape = CapsuleShape
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else tokens.borderMid,
+                                            shape = chipShape
                                         )
                                         .clickable(
                                             interactionSource = chipInteraction,
                                             indication = null,
+                                            role = Role.Checkbox,
                                             onClick = {
                                                 tempGenres = if (isSelected) {
                                                     tempGenres - genre
@@ -294,7 +315,7 @@ fun BrowseFilterBottomSheet(
                                                 }
                                             }
                                         )
-                                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(
@@ -306,7 +327,7 @@ fun BrowseFilterBottomSheet(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(13.dp)
+                                                modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                         }
@@ -314,7 +335,7 @@ fun BrowseFilterBottomSheet(
                                             text = genre,
                                             fontSize = 12.sp,
                                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (isSelected) Color.White else TextSecondary
+                                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }
@@ -330,32 +351,37 @@ fun BrowseFilterBottomSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Reset Button
+                            val buttonShape = RoundedCornerShape(tokens.radiusMd)
                             val resetInteraction = remember { MutableInteractionSource() }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
-                                    .clip(CapsuleShape)
+                                    .heightIn(min = 48.dp)
+                                    .clip(buttonShape)
                                     .glassPress(resetInteraction)
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(1.dp, GlassBorderStrong, CapsuleShape)
+                                    .background(tokens.clearTint)
+                                    .border(1.dp, tokens.borderMid, buttonShape)
                                     .clickable(
                                         interactionSource = resetInteraction,
                                         indication = null,
+                                        role = Role.Button,
                                         onClick = {
                                             tempSortBy = BrowseSortOrder.POPULARITY
                                             tempStatus = null
                                             tempIsNovel = null
                                             tempGenres = emptySet()
                                         }
-                                    ),
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "Reset",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
@@ -364,13 +390,14 @@ fun BrowseFilterBottomSheet(
                             Box(
                                 modifier = Modifier
                                     .weight(1.5f)
-                                    .height(48.dp)
-                                    .clip(CapsuleShape)
+                                    .heightIn(min = 48.dp)
+                                    .clip(buttonShape)
                                     .glassPress(applyInteraction)
                                     .background(MaterialTheme.colorScheme.primary)
                                     .clickable(
                                         interactionSource = applyInteraction,
                                         indication = null,
+                                        role = Role.Button,
                                         onClick = {
                                             onApplyFilters(
                                                 BrowseFilters(
@@ -382,14 +409,17 @@ fun BrowseFilterBottomSheet(
                                             )
                                             onDismiss()
                                         }
-                                    ),
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "Apply Filters",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

@@ -8,9 +8,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,7 +45,16 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import core.platform.PlatformBackHandler
+import kotlinx.coroutines.CancellationException
+import ui.components.glass.GlassButton
+import ui.components.glass.GlassButtonVariant
+import ui.theme.LocalGlassTokens
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,21 +117,28 @@ data class SourceDetailScreen(
         SourceDetailScreenContent(
             sourceInfo = sourceInfo,
             repository = repository,
-            onBack = { navigator.pop() },
+            onBack = {
+                if (navigator.lastItem is SourceDetailScreen) {
+                    navigator.pop()
+                }
+            },
             onOpenManga = { manga ->
-                navigator.push(
-                    TitleDetailsScreen(
-                        mangaUrl = manga.url,
-                        initialTitle = manga.title,
-                        initialThumbnailUrl = manga.thumbnailUrl,
-                        sourceId = sourceInfo.id
+                if (navigator.lastItem is SourceDetailScreen) {
+                    navigator.push(
+                        TitleDetailsScreen(
+                            mangaUrl = manga.url,
+                            initialTitle = manga.title,
+                            initialThumbnailUrl = manga.thumbnailUrl,
+                            sourceId = sourceInfo.id
+                        )
                     )
-                )
+                }
             }
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SourceDetailScreenContent(
     sourceInfo: MockSourceInfo,
@@ -128,14 +147,34 @@ fun SourceDetailScreenContent(
     onOpenManga: (SourceManga) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
     val coroutineScope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     ui.glass.BindGlassScrollState(glassState, gridState)
 
-    var searchQuery by remember { mutableStateOf("") }
-    var filters by remember { mutableStateOf(BrowseFilters()) }
-    var isFilterSheetOpen by remember { mutableStateOf(false) }
+    val browseFiltersSaver = remember {
+        Saver<BrowseFilters, List<Any?>>(
+            save = { listOf(it.genres.toList(), it.status?.name, it.isNovel, it.sortBy.name) },
+            restore = { saved ->
+                BrowseFilters(
+                    genres = (saved.getOrNull(0) as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
+                    status = (saved.getOrNull(1) as? String)?.let { name -> core.source.MangaStatus.entries.firstOrNull { it.name == name } },
+                    isNovel = saved.getOrNull(2) as? Boolean,
+                    sortBy = (saved.getOrNull(3) as? String)?.let { name -> core.source.BrowseSortOrder.entries.firstOrNull { it.name == name } }
+                        ?: core.source.BrowseSortOrder.POPULARITY
+                )
+            }
+        )
+    }
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var filters by rememberSaveable(stateSaver = browseFiltersSaver) { mutableStateOf(BrowseFilters()) }
+    var isFilterSheetOpen by rememberSaveable { mutableStateOf(false) }
+
+    PlatformBackHandler(enabled = isFilterSheetOpen) {
+        isFilterSheetOpen = false
+    }
 
     val mangaItems = remember { mutableStateListOf<SourceManga>() }
     var currentPage by remember { mutableIntStateOf(1) }
@@ -144,6 +183,7 @@ fun SourceDetailScreenContent(
     var hasMorePages by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
+    var retryMoreTrigger by remember { mutableIntStateOf(0) }
 
     // Reset and trigger initial load whenever source, search query, filters, or retry trigger change
     LaunchedEffect(sourceInfo.id, searchQuery, filters, refreshTrigger) {
@@ -167,6 +207,8 @@ fun SourceDetailScreenContent(
             val unique = results.distinctBy { it.url }
             mangaItems.addAll(unique)
             hasMorePages = unique.isNotEmpty()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             loadError = e.message ?: "Failed to load titles"
         } finally {
@@ -184,8 +226,8 @@ fun SourceDetailScreenContent(
         }
     }
 
-    LaunchedEffect(shouldLoadMore, isInitialLoading, isLoadingMore, hasMorePages) {
-        if (shouldLoadMore && !isInitialLoading && !isLoadingMore && hasMorePages) {
+    LaunchedEffect(shouldLoadMore, isInitialLoading, isLoadingMore, hasMorePages, loadError, retryMoreTrigger) {
+        if (shouldLoadMore && !isInitialLoading && !isLoadingMore && hasMorePages && loadError == null) {
             isLoadingMore = true
             loadError = null
             val nextPage = currentPage + 1
@@ -206,6 +248,8 @@ fun SourceDetailScreenContent(
                     mangaItems.addAll(unique)
                     currentPage = nextPage
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 loadError = e.message ?: "Failed to load more titles"
             } finally {
@@ -216,33 +260,8 @@ fun SourceDetailScreenContent(
 
     val retryLoadMore: () -> Unit = {
         if (!isLoadingMore && hasMorePages) {
-            coroutineScope.launch {
-                isLoadingMore = true
-                loadError = null
-                val nextPage = currentPage + 1
-                try {
-                    val results = repository.getSourceCatalogue(
-                        sourceId = sourceInfo.id,
-                        page = nextPage,
-                        query = searchQuery,
-                        filters = filters
-                    ).first()
-
-                    val existingUrls = mangaItems.map { it.url }.toSet()
-                    val unique = results.filter { it.url !in existingUrls }
-
-                    if (unique.isEmpty()) {
-                        hasMorePages = false
-                    } else {
-                        mangaItems.addAll(unique)
-                        currentPage = nextPage
-                    }
-                } catch (e: Exception) {
-                    loadError = e.message ?: "Failed to load more titles"
-                } finally {
-                    isLoadingMore = false
-                }
-            }
+            loadError = null
+            retryMoreTrigger++
         }
     }
 
@@ -284,10 +303,11 @@ fun SourceDetailScreenContent(
 
         // LAYER 1: Scrollable Content Grid
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            columns = GridCells.Adaptive(minSize = 112.dp),
             state = gridState,
             modifier = Modifier
                 .fillMaxSize()
+                .navigationBarsPadding()
                 .glassSource(glassState),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -299,7 +319,7 @@ fun SourceDetailScreenContent(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header Bar & Controls
-            item(span = { GridItemSpan(3) }) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(modifier = Modifier.statusBarsPadding()) {
                     // Top App Bar
                     Row(
@@ -311,10 +331,10 @@ fun SourceDetailScreenContent(
                     ) {
                         PanelCircleIconButton(
                             icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
                             size = 40.dp,
                             iconSize = 20.dp,
-                            backgroundColor = Color.White.copy(alpha = 0.08f),
-                            borderColor = Color.White.copy(alpha = 0.18f),
+                            glassState = glassState,
                             onClick = onBack
                         )
 
@@ -322,16 +342,21 @@ fun SourceDetailScreenContent(
                             text = sourceInfo.name,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp)
                         )
 
                         Box {
                             PanelCircleIconButton(
                                 icon = Icons.Default.Tune,
+                                contentDescription = "Filter source",
                                 size = 40.dp,
                                 iconSize = 20.dp,
-                                backgroundColor = if (hasActiveFilters) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f),
-                                borderColor = if (hasActiveFilters) Color.White.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.18f),
+                                glassState = glassState,
                                 onClick = { isFilterSheetOpen = true }
                             )
                             if (hasActiveFilters) {
@@ -340,7 +365,7 @@ fun SourceDetailScreenContent(
                                         .size(10.dp)
                                         .align(Alignment.TopEnd)
                                         .clip(CircleShape)
-                                        .background(Color.White)
+                                        .background(MaterialTheme.colorScheme.primary)
                                 )
                             }
                         }
@@ -354,14 +379,7 @@ fun SourceDetailScreenContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(bannerShape)
-                            .background(
-                                brush = Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.10f),
-                                        Color.White.copy(alpha = 0.04f)
-                                    )
-                                )
-                            )
+                            .background(tokens.regularTint)
                             .border(1.dp, GlassBorderStrong, bannerShape)
                             .padding(16.dp)
                     ) {
@@ -381,7 +399,7 @@ fun SourceDetailScreenContent(
                                     text = sourceInfo.name.take(2).uppercase(),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 16.sp,
-                                    color = Color.White
+                                    color = avatarColor
                                 )
                             }
 
@@ -390,18 +408,20 @@ fun SourceDetailScreenContent(
                                     text = sourceInfo.name,
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Row(
+                                FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(CapsuleShape)
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                            .clip(tokens.shapeSm)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
                                         Text(
                                             text = sourceInfo.type,
@@ -413,15 +433,15 @@ fun SourceDetailScreenContent(
                                     sourceInfo.languages.forEach { lang ->
                                         Box(
                                             modifier = Modifier
-                                                .clip(CapsuleShape)
-                                                .background(Color.White.copy(alpha = 0.08f))
-                                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                .clip(tokens.shapeSm)
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                                .padding(horizontal = 8.dp, vertical = 3.dp)
                                         ) {
                                             Text(
                                                 text = lang,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Color.White
+                                                color = tokens.textOnGlass
                                             )
                                         }
                                     }
@@ -465,7 +485,7 @@ fun SourceDetailScreenContent(
 
             // Manga Grid Items & Infinite Scroll States
             if (isInitialLoading) {
-                item(span = { GridItemSpan(3) }) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -490,7 +510,7 @@ fun SourceDetailScreenContent(
                     }
                 }
             } else if (mangaItems.isEmpty()) {
-                item(span = { GridItemSpan(3) }) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -512,22 +532,11 @@ fun SourceDetailScreenContent(
                             )
                             if (loadError != null) {
                                 Spacer(modifier = Modifier.height(14.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CapsuleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.25f), CapsuleShape)
-                                        .clickable { refreshTrigger++ }
-                                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Retry",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = TextPrimary
-                                    )
-                                }
+                                GlassButton(
+                                    text = "Retry",
+                                    variant = GlassButtonVariant.GLASS,
+                                    onClick = { refreshTrigger++ }
+                                )
                             }
                         }
                     }
@@ -548,7 +557,7 @@ fun SourceDetailScreenContent(
 
                 // Loading More Indicator
                 if (isLoadingMore) {
-                    item(span = { GridItemSpan(3) }) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -557,9 +566,9 @@ fun SourceDetailScreenContent(
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .clip(CapsuleShape)
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(1.dp, GlassBorder, CapsuleShape)
+                                    .clip(tokens.shapeSm)
+                                    .background(tokens.regularTint)
+                                    .border(1.dp, GlassBorder, tokens.shapeSm)
                                     .padding(horizontal = 20.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -582,7 +591,7 @@ fun SourceDetailScreenContent(
 
                 // Retry Button if Loading More Failed
                 if (loadError != null && !isLoadingMore) {
-                    item(span = { GridItemSpan(3) }) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -592,11 +601,13 @@ fun SourceDetailScreenContent(
                             val retryInteraction = remember { MutableInteractionSource() }
                             Row(
                                 modifier = Modifier
-                                    .clip(CapsuleShape)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(tokens.shapeSm)
                                     .glassPress(retryInteraction)
-                                    .background(Color(0xFFEF4444).copy(alpha = 0.15f))
-                                    .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f), CapsuleShape)
+                                    .background(tokens.destructiveTint)
+                                    .border(1.dp, tokens.destructiveBorder, tokens.shapeSm)
                                     .clickable(
+                                        role = Role.Button,
                                         interactionSource = retryInteraction,
                                         indication = null,
                                         onClick = retryLoadMore
@@ -609,7 +620,7 @@ fun SourceDetailScreenContent(
                                     text = "Couldn't load more. Tap to retry",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
+                                    color = tokens.destructiveContent
                                 )
                             }
                         }
@@ -618,7 +629,7 @@ fun SourceDetailScreenContent(
 
                 // End of Catalogue Indicator
                 if (!hasMorePages && mangaItems.size >= 8) {
-                    item(span = { GridItemSpan(3) }) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
