@@ -12,8 +12,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +24,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.Role
+import core.platform.PlatformBackHandler
+import ui.theme.LocalGlassTokens
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +70,7 @@ import ui.theme.TextPrimary
 import ui.theme.TextSecondary
 import ui.theme.TextTertiary
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExtensionDetailSheet(
     extension: ExtensionItem?,
@@ -76,8 +85,10 @@ fun ExtensionDetailSheet(
 ) {
     if (extension == null) return
 
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val tokens = LocalGlassTokens.current
     val brandColor = Color(extension.iconColorHex)
+
+    PlatformBackHandler(enabled = isVisible, onBack = onDismiss)
 
     AnimatedVisibility(
         visible = isVisible,
@@ -85,26 +96,29 @@ fun ExtensionDetailSheet(
         exit = fadeOut(),
         modifier = modifier.fillMaxSize()
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.60f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                ),
-            contentAlignment = Alignment.BottomCenter
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.60f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
             AnimatedVisibility(
                 visible = isVisible,
                 enter = slideInVertically(initialOffsetY = { it }),
-                exit = slideOutVertically(targetOffsetY = { it })
+                exit = slideOutVertically(targetOffsetY = { it }),
+                modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 GlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .widthIn(max = 600.dp)
                         .heightIn(max = 600.dp)
+                        .statusBarsPadding()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -125,8 +139,8 @@ fun ExtensionDetailSheet(
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
                                 .size(width = 36.dp, height = 4.dp)
-                                .clip(CapsuleShape)
-                                .background(Color.White.copy(alpha = 0.20f))
+                                .clip(RoundedCornerShape(50))
+                                .background(tokens.borderMid)
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -151,12 +165,7 @@ fun ExtensionDetailSheet(
                                     )
                                     .border(
                                         1.dp,
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.30f),
-                                                brandColor.copy(alpha = 0.20f)
-                                            )
-                                        ),
+                                        brandColor.copy(alpha = 0.35f),
                                         RoundedCornerShape(13.dp)
                                     ),
                                 contentAlignment = Alignment.Center
@@ -172,14 +181,18 @@ fun ExtensionDetailSheet(
                             Spacer(modifier = Modifier.width(14.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     Text(
                                         text = extension.name,
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = TextPrimary
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
                                     // Minimal Verified / Trust Indicator Pill
                                     when (extension.trustLevel) {
                                         ExtensionTrustLevel.OFFICIAL -> {
@@ -187,7 +200,7 @@ fun ExtensionDetailSheet(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier
                                                     .clip(CapsuleShape)
-                                                    .background(Color(0xFF00DC64).copy(alpha = 0.10f))
+                                                    .background(Color(0xFF00DC64).copy(alpha = 0.12f))
                                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                                             ) {
                                                 Icon(
@@ -210,13 +223,13 @@ fun ExtensionDetailSheet(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier
                                                     .clip(CapsuleShape)
-                                                    .background(Color(0xFF38BDF8).copy(alpha = 0.10f))
+                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
                                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Shield,
                                                     contentDescription = null,
-                                                    tint = Color(0xFF38BDF8),
+                                                    tint = MaterialTheme.colorScheme.primary,
                                                     modifier = Modifier.size(11.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(3.dp))
@@ -224,7 +237,7 @@ fun ExtensionDetailSheet(
                                                     text = "Community",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = Color(0xFF38BDF8)
+                                                    color = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
@@ -233,13 +246,13 @@ fun ExtensionDetailSheet(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 modifier = Modifier
                                                     .clip(CapsuleShape)
-                                                    .background(Color(0xFFEF4444).copy(alpha = 0.10f))
+                                                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
                                                     .padding(horizontal = 6.dp, vertical = 2.dp)
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Security,
                                                     contentDescription = null,
-                                                    tint = Color(0xFFEF4444),
+                                                    tint = MaterialTheme.colorScheme.error,
                                                     modifier = Modifier.size(11.dp)
                                                 )
                                                 Spacer(modifier = Modifier.width(3.dp))
@@ -247,7 +260,7 @@ fun ExtensionDetailSheet(
                                                     text = "Untrusted",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = Color(0xFFEF4444)
+                                                    color = MaterialTheme.colorScheme.error
                                                 )
                                             }
                                         }
@@ -257,16 +270,19 @@ fun ExtensionDetailSheet(
                                 Text(
                                     text = "v${extension.versionName} • ${extension.lang}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
 
+                            Spacer(modifier = Modifier.width(8.dp))
+
                             PanelCircleIconButton(
                                 icon = Icons.Default.Close,
-                                size = 34.dp,
-                                iconSize = 16.dp,
-                                backgroundColor = Color.White.copy(alpha = 0.06f),
-                                borderColor = Color.White.copy(alpha = 0.12f),
+                                contentDescription = "Close",
+                                size = 48.dp,
+                                iconSize = 18.dp,
+                                backgroundColor = tokens.clearTint,
+                                borderColor = tokens.borderMid,
                                 onClick = onDismiss
                             )
                         }
@@ -284,7 +300,7 @@ fun ExtensionDetailSheet(
                                 Text(
                                     text = extension.description,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     lineHeight = 18.sp
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
@@ -295,8 +311,8 @@ fun ExtensionDetailSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White.copy(alpha = 0.035f))
-                                    .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
+                                    .background(tokens.clearTint)
+                                    .border(1.dp, tokens.borderMid, RoundedCornerShape(16.dp))
                                     .padding(horizontal = 16.dp, vertical = 8.dp)
                             ) {
                                 Column {
@@ -307,7 +323,7 @@ fun ExtensionDetailSheet(
                                             label = "Sources",
                                             value = sourcesText
                                         )
-                                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                                        HorizontalDivider(color = tokens.borderMid, thickness = 0.5.dp)
                                     }
 
                                     // Row 2: Whitelisted Host / Network
@@ -316,47 +332,53 @@ fun ExtensionDetailSheet(
                                         label = "Host",
                                         value = domainText
                                     )
-                                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                                    HorizontalDivider(color = tokens.borderMid, thickness = 0.5.dp)
 
                                     // Row 3: Cache Storage
                                     val cacheMb = extension.cachedBytes / (1024 * 1024)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 11.dp),
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .padding(vertical = 8.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = "Storage",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextTertiary,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 13.sp
                                         )
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
                                                 text = if (cacheMb > 0) "$cacheMb MB" else "Zero cache",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = TextPrimary,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = FontWeight.Medium,
                                                 fontSize = 13.sp
                                             )
                                             if (cacheMb > 0) {
                                                 Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = "Clear",
-                                                    color = Color(0xFFEF4444),
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
+                                                Box(
                                                     modifier = Modifier
-                                                        .clip(CapsuleShape)
-                                                        .clickable { onClearCache(extension) }
-                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                                )
+                                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .clickable(role = Role.Button) { onClearCache(extension) }
+                                                        .padding(horizontal = 8.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = "Clear",
+                                                        color = MaterialTheme.colorScheme.error,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                }
                                             }
                                         }
                                     }
-                                    HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp)
+                                    HorizontalDivider(color = tokens.borderMid, thickness = 0.5.dp)
 
                                     // Row 4: Package identifier (clean mono)
                                     MinimalInfoRow(
@@ -379,8 +401,8 @@ fun ExtensionDetailSheet(
                                 ) {
                                     PrimarySheetButton(
                                         text = "Update (${extension.updateVersion ?: ""})",
-                                        backgroundColor = Color.White,
-                                        contentColor = Color(0xFF090D15),
+                                        backgroundColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.weight(1f),
                                         onClick = { onUpdate(extension) }
                                     )
@@ -394,8 +416,8 @@ fun ExtensionDetailSheet(
                             ExtensionStatus.AVAILABLE -> {
                                 PrimarySheetButton(
                                     text = "Install Extension",
-                                    backgroundColor = Color.White,
-                                    contentColor = Color(0xFF090D15),
+                                    backgroundColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = { onInstall(extension) }
                                 )
@@ -408,8 +430,8 @@ fun ExtensionDetailSheet(
                                     ) {
                                         PrimarySheetButton(
                                             text = "Browse Source",
-                                            backgroundColor = Color.White,
-                                            contentColor = Color(0xFF090D15),
+                                            backgroundColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier.weight(1f),
                                             onClick = { onBrowse(extension) }
                                         )
@@ -430,8 +452,9 @@ fun ExtensionDetailSheet(
                             ExtensionStatus.INSTALLING -> {
                                 PrimarySheetButton(
                                     text = "Installing ${(extension.installProgress * 100).toInt()}%...",
-                                    backgroundColor = Color.White.copy(alpha = 0.15f),
-                                    contentColor = Color.White,
+                                    backgroundColor = tokens.clearTint,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    enabled = false,
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = {}
                                 )
@@ -439,8 +462,9 @@ fun ExtensionDetailSheet(
                             ExtensionStatus.UNINSTALLING -> {
                                 PrimarySheetButton(
                                     text = "Uninstalling...",
-                                    backgroundColor = Color.White.copy(alpha = 0.15f),
-                                    contentColor = Color.White,
+                                    backgroundColor = tokens.clearTint,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    enabled = false,
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = {}
                                 )
@@ -463,24 +487,39 @@ private fun MinimalInfoRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 11.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = TextTertiary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall,
-            color = TextPrimary,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.End
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subValue.isNullOrBlank() && subValue != value) {
+                Text(
+                    text = subValue,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -490,22 +529,32 @@ private fun PrimarySheetButton(
     backgroundColor: Color,
     contentColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(backgroundColor)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 13.dp),
+            .clickable(
+                enabled = enabled,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             color = contentColor,
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -516,21 +565,30 @@ private fun SecondarySheetButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 13.dp),
+            .background(tokens.clearTint)
+            .border(1.dp, tokens.borderMid, RoundedCornerShape(14.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp, vertical = 13.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
-            color = Color.White.copy(alpha = 0.90f),
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
