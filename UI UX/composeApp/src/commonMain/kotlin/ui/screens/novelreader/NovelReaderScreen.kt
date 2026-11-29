@@ -11,18 +11,29 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import core.logging.AppCoroutineExceptionHandler
+import core.logging.launchSafe
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -183,7 +194,9 @@ data class NovelReaderScreen(
         val resolvedTitleKey = remember(mangaDetails?.title, targetMangaUrl) {
             canonicalTitleKey(mangaDetails?.title ?: targetMangaUrl, isNovel = true)
         }
-        val chapters by repository.getChapters(targetMangaUrl, sourceId).collectAsState(initial = emptyList())
+        val chapters by remember(targetMangaUrl, sourceId) {
+            repository.getChapters(targetMangaUrl, sourceId)
+        }.collectAsState(initial = emptyList())
         var isLoading by remember(currentChapterUrl, refreshTrigger) { mutableStateOf(true) }
         var loadingTimedOut by remember(currentChapterUrl, refreshTrigger) { mutableStateOf(false) }
         val novelContent by remember(currentChapterUrl, sourceId, refreshTrigger) {
@@ -220,12 +233,13 @@ data class NovelReaderScreen(
             currentChapterIndex > 0
         } else false
 
-        val coroutineScope = rememberCoroutineScope()
+        val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         LaunchedEffect(currentChapterUrl) {
             repository.recordHistory(currentChapterUrl)
         }
 
         NovelReaderScreenContent(
+            chapterUrl = currentChapterUrl,
             chapterNumber = currentChapterNumber,
             chapterTitle = currentChapterTitle,
             novelContent = novelContent,
@@ -253,7 +267,7 @@ data class NovelReaderScreen(
             hasNextChapter = hasNext,
             isLoading = isLoading && !loadingTimedOut,
             onProgressChange = { paragraphIndex, isCompleted ->
-                coroutineScope.launch {
+                coroutineScope.launchSafe(tag = "NovelReaderScreen", onError = {}) {
                     repository.updateChapterProgress(currentChapterUrl, paragraphIndex, isCompleted)
                 }
             },
@@ -266,13 +280,14 @@ data class NovelReaderScreen(
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NovelReaderScreenContent(
     chapterNumber: String,
     chapterTitle: String,
     novelContent: NovelContent?,
     onBack: () -> Unit,
+    chapterUrl: String = "",
     settingsRepository: SettingsRepository? = null,
     titleKey: String? = null,
     readerPrefsRepository: ReaderPrefsRepository? = null,
@@ -288,7 +303,8 @@ fun NovelReaderScreenContent(
     val glassState = rememberPanelGlassState()
     val repo = settingsRepository ?: remember { FakeSettingsRepository() }
     val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
-    val uiScope = rememberCoroutineScope()
+    val uiScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
+    val chapterKey = chapterUrl.ifBlank { chapterTitle }
 
     var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsScope by rememberSaveable(titleKey) {
@@ -323,17 +339,28 @@ fun NovelReaderScreenContent(
     val lineHeight = (fontSize * lineHeightMultiplier).sp
 
     val tts = rememberPlatformTts()
-    DisposableEffect(tts) {
-        onDispose { tts.stop() }
-    }
-    var isAudioPlayerVisible by remember { mutableStateOf(false) }
-    var isListening by remember { mutableStateOf(false) }
-    var currentSpeakingIndex by remember { mutableIntStateOf(-1) }
+    var isAudioPlayerVisible by remember(chapterKey) { mutableStateOf(false) }
+    var isListening by remember(chapterKey) { mutableStateOf(false) }
+    var currentSpeakingIndex by remember(chapterKey) { mutableIntStateOf(-1) }
     var ttsSpeed by remember { mutableFloatStateOf(1.0f) }
     val listState = rememberLazyListState()
-    var savedScrollIndex by rememberSaveable(chapterTitle) { mutableIntStateOf(0) }
-    var savedScrollOffset by rememberSaveable(chapterTitle) { mutableIntStateOf(0) }
-    var restoredChapterScroll by remember(chapterTitle) { mutableStateOf(false) }
+    var savedScrollIndex by rememberSaveable(chapterKey) { mutableIntStateOf(0) }
+    var savedScrollOffset by rememberSaveable(chapterKey) { mutableIntStateOf(0) }
+    var restoredChapterScroll by remember(chapterKey) { mutableStateOf(false) }
+
+    DisposableEffect(tts, chapterKey) {
+        onDispose { tts.stop() }
+    }
+
+    LaunchedEffect(chapterKey) {
+        tts.stop()
+        isListening = false
+        isAudioPlayerVisible = false
+        currentSpeakingIndex = -1
+        if (savedScrollIndex == 0 && savedScrollOffset == 0) {
+            listState.scrollToItem(0)
+        }
+    }
 
     val parsedParagraphs: List<String> = remember(novelContent) {
         novelContent?.plainText
@@ -343,7 +370,7 @@ fun NovelReaderScreenContent(
             ?: emptyList()
     }
 
-    LaunchedEffect(parsedParagraphs.size) {
+    LaunchedEffect(chapterKey, parsedParagraphs.size) {
         if (!restoredChapterScroll && parsedParagraphs.isNotEmpty()) {
             restoredChapterScroll = true
             if (savedScrollIndex > 0) {
@@ -355,7 +382,10 @@ fun NovelReaderScreenContent(
         }
     }
 
-    LaunchedEffect(listState, parsedParagraphs.isNotEmpty()) {
+    var latestProgressIndex by remember(chapterKey) { mutableIntStateOf(0) }
+    var latestProgressCompleted by remember(chapterKey) { mutableStateOf(false) }
+
+    LaunchedEffect(listState, chapterKey, parsedParagraphs.isNotEmpty()) {
         if (parsedParagraphs.isNotEmpty()) {
             snapshotFlow {
                 val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
@@ -363,9 +393,18 @@ fun NovelReaderScreenContent(
             }.collect { (index, offset, lastVisible) ->
                 savedScrollIndex = index
                 savedScrollOffset = offset
-                val isCompleted = lastVisible >= parsedParagraphs.lastIndex
-                onProgressChange(index, isCompleted)
+                latestProgressIndex = index
+                latestProgressCompleted = lastVisible >= parsedParagraphs.lastIndex
             }
+        }
+    }
+
+    LaunchedEffect(chapterKey, latestProgressIndex, latestProgressCompleted, parsedParagraphs.isNotEmpty()) {
+        if (parsedParagraphs.isNotEmpty()) {
+            if (!latestProgressCompleted) {
+                delay(400L)
+            }
+            onProgressChange(latestProgressIndex, latestProgressCompleted)
         }
     }
 
@@ -535,11 +574,13 @@ fun NovelReaderScreenContent(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Box(
                                     modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Color.White.copy(alpha = 0.1f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                                        .clickable { onRetry() }
-                                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                                        .background(themeColors.textColor.copy(alpha = 0.08f))
+                                        .border(1.dp, themeColors.textColor.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                                        .clickable(role = Role.Button) { onRetry() }
+                                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "Retry",
@@ -706,185 +747,234 @@ fun NovelReaderScreenContent(
             }
 
             // Bottom Floating Glass Control Bar
-            GlassSurface(
-                shape = tokens.shapeMd,
-                style = GlassStyle.READER_HIGH_CONTRAST,
-                context = GlassSurfaceContext.READER_OVERLAY
-            ) {
-                Row(
+            val barContent = Color(0xFFF8FAFC)
+            val prevBtn: @Composable () -> Unit = {
+                PanelCircleIconButton(
+                    icon = Icons.AutoMirrored.Filled.NavigateBefore,
+                    contentDescription = "Previous chapter",
+                    size = 48.dp,
+                    iconSize = 20.dp,
+                    tint = if (hasPreviousChapter) barContent else barContent.copy(alpha = 0.35f),
+                    glassState = null,
+                    backgroundColor = Color.White.copy(alpha = 0.08f),
+                    borderColor = Color.White.copy(alpha = 0.14f),
+                    onClick = { if (hasPreviousChapter) onPreviousChapter() }
+                )
+            }
+            val aaBtn: @Composable () -> Unit = {
+                val aaInteraction = remember { MutableInteractionSource() }
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(CapsuleShape)
+                        .nonGlassPress(aaInteraction)
+                        .clickable(
+                            interactionSource = aaInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = {
+                                val nextSize = when {
+                                    fontSize < 15f -> 16f
+                                    fontSize < 17f -> 18f
+                                    fontSize < 19f -> 20f
+                                    fontSize < 21f -> 22f
+                                    else -> 14f
+                                }
+                                if (isTitleScope) {
+                                    uiScope.launchSafe(tag = "NovelReaderScreen", onError = {}) {
+                                        prefsRepo.updatePrefs(titleKey) { it.copy(novelFontSize = nextSize) }
+                                    }
+                                } else {
+                                    repo.setNovelFontSize(nextSize)
+                                }
+                            }
+                        )
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Aa",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = barContent,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+            val themeDotsRow: @Composable () -> Unit = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Previous chapter button
-                    PanelCircleIconButton(
-                        icon = Icons.AutoMirrored.Filled.NavigateBefore,
-                        size = 30.dp,
-                        iconSize = 17.dp,
-                        tint = if (hasPreviousChapter) themeColors.textColor else themeColors.textColor.copy(alpha = 0.3f),
-                        glassState = null,
-                        backgroundColor = Color.White.copy(alpha = 0.08f),
-                        borderColor = Color.White.copy(alpha = 0.12f),
-                        onClick = { if (hasPreviousChapter) onPreviousChapter() }
-                    )
-
-                    // "Aa" Typography toggle: cycles font sizes
-                    val aaInteraction = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .clip(CapsuleShape)
-                            .nonGlassPress(aaInteraction)
-                            .clickable(
-                                interactionSource = aaInteraction,
-                                indication = null,
-                                onClick = {
-                                    val nextSize = when {
-                                        fontSize < 15f -> 16f
-                                        fontSize < 17f -> 18f
-                                        fontSize < 19f -> 20f
-                                        fontSize < 21f -> 22f
-                                        else -> 14f
-                                    }
-                                    if (isTitleScope) {
-                                        uiScope.launch {
-                                            prefsRepo.updatePrefs(titleKey) { it.copy(novelFontSize = nextSize) }
+                    NovelReaderTheme.entries.forEach { theme ->
+                        val colors = theme.toColors()
+                        val isSelected = theme == selectedTheme
+                        val dotInteraction = remember { MutableInteractionSource() }
+                        val primaryAccent = MaterialTheme.colorScheme.primary
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .nonGlassPress(dotInteraction)
+                                .clickable(
+                                    interactionSource = dotInteraction,
+                                    indication = null,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        if (isTitleScope) {
+                                            uiScope.launchSafe(tag = "NovelReaderScreen", onError = {}) {
+                                                prefsRepo.updatePrefs(titleKey) { it.copy(novelTheme = theme) }
+                                            }
+                                        } else {
+                                            repo.setNovelTheme(theme)
                                         }
-                                    } else {
-                                        repo.setNovelFontSize(nextSize)
                                     }
-                                }
-                            )
-                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "Aa",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = themeColors.textColor,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    // 4 Color Theme Dots
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        NovelReaderTheme.entries.forEach { theme ->
-                            val colors = theme.toColors()
-                            val isSelected = theme == selectedTheme
-                            val dotInteraction = remember { MutableInteractionSource() }
-                            val primaryAccent = MaterialTheme.colorScheme.primary
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(16.dp)
+                                    .size(20.dp)
                                     .clip(CircleShape)
-                                    .nonGlassPress(dotInteraction)
                                     .background(colors.dotColor)
                                     .border(
                                         width = if (isSelected) 2.dp else 1.dp,
-                                        color = if (isSelected) primaryAccent else Color.White.copy(alpha = 0.25f),
+                                        color = if (isSelected) primaryAccent else Color.White.copy(alpha = 0.35f),
                                         shape = CircleShape
-                                    )
-                                    .clickable(
-                                        interactionSource = dotInteraction,
-                                        indication = null,
-                                        onClick = {
-                                            if (isTitleScope) {
-                                                uiScope.launch {
-                                                    prefsRepo.updatePrefs(titleKey) { it.copy(novelTheme = theme) }
-                                                }
-                                            } else {
-                                                repo.setNovelTheme(theme)
-                                            }
-                                        }
                                     )
                             )
                         }
                     }
-
-                    // TTS "Listen" Audio Button
-                    val ttsInteraction = remember { MutableInteractionSource() }
-                    val primaryAccent = MaterialTheme.colorScheme.primary
-                    Row(
-                        modifier = Modifier
-                            .clip(CapsuleShape)
-                            .background(if (isListening) primaryAccent.copy(alpha = 0.20f) else Color.Transparent)
-                            .border(
-                                width = if (isListening) 1.dp else 0.dp,
-                                color = if (isListening) primaryAccent.copy(alpha = 0.40f) else Color.Transparent,
-                                shape = CapsuleShape
-                            )
-                            .nonGlassPress(ttsInteraction)
-                            .clickable(
-                                interactionSource = ttsInteraction,
-                                indication = null,
-                                onClick = {
-                                    if (isListening) {
-                                        isListening = false
-                                        tts.pause()
-                                    } else if (isAudioPlayerVisible) {
-                                        isListening = true
-                                        tts.resume()
-                                    } else if (parsedParagraphs.isNotEmpty()) {
-                                        isAudioPlayerVisible = true
-                                        isListening = true
-                                        val startIdx = if (currentSpeakingIndex >= 0) currentSpeakingIndex else 0
-                                        tts.speak(
-                                            paragraphs = parsedParagraphs,
-                                            startIndex = startIdx,
-                                            listener = object : TtsListener {
-                                                override fun onParagraphStart(index: Int) {
-                                                    currentSpeakingIndex = index
-                                                }
-                                                override fun onComplete() {
-                                                    isListening = false
-                                                    isAudioPlayerVisible = false
-                                                    currentSpeakingIndex = -1
-                                                }
-                                                override fun onError(message: String) {
-                                                    isListening = false
-                                                }
+                }
+            }
+            val listenBtn: @Composable () -> Unit = {
+                val ttsInteraction = remember { MutableInteractionSource() }
+                val primaryAccent = MaterialTheme.colorScheme.primary
+                Row(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(CapsuleShape)
+                        .background(if (isListening) primaryAccent.copy(alpha = 0.20f) else Color.Transparent)
+                        .border(
+                            width = if (isListening) 1.dp else 0.dp,
+                            color = if (isListening) primaryAccent.copy(alpha = 0.40f) else Color.Transparent,
+                            shape = CapsuleShape
+                        )
+                        .nonGlassPress(ttsInteraction)
+                        .clickable(
+                            interactionSource = ttsInteraction,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = {
+                                if (isListening) {
+                                    isListening = false
+                                    tts.pause()
+                                } else if (isAudioPlayerVisible) {
+                                    isListening = true
+                                    tts.resume()
+                                } else if (parsedParagraphs.isNotEmpty()) {
+                                    isAudioPlayerVisible = true
+                                    isListening = true
+                                    val startIdx = if (currentSpeakingIndex >= 0) currentSpeakingIndex else 0
+                                    tts.speak(
+                                        paragraphs = parsedParagraphs,
+                                        startIndex = startIdx,
+                                        listener = object : TtsListener {
+                                            override fun onParagraphStart(index: Int) {
+                                                currentSpeakingIndex = index
                                             }
-                                        )
-                                    }
+                                            override fun onComplete() {
+                                                isListening = false
+                                                isAudioPlayerVisible = false
+                                                currentSpeakingIndex = -1
+                                            }
+                                            override fun onError(message: String) {
+                                                isListening = false
+                                            }
+                                        }
+                                    )
                                 }
-                            )
-                            .padding(horizontal = 6.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (isListening) Icons.Default.Pause else Icons.Default.Headphones,
-                            contentDescription = "Listen",
-                            tint = if (isListening) primaryAccent else themeColors.textColor,
-                            modifier = Modifier.size(14.dp)
+                            }
                         )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = if (isListening) "Playing" else "Listen",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isListening) primaryAccent else themeColors.textColor,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    // Next chapter button
-                    PanelCircleIconButton(
-                        icon = Icons.AutoMirrored.Filled.NavigateNext,
-                        size = 30.dp,
-                        iconSize = 17.dp,
-                        tint = if (hasNextChapter) themeColors.textColor else themeColors.textColor.copy(alpha = 0.3f),
-                        glassState = null,
-                        backgroundColor = Color.White.copy(alpha = 0.08f),
-                        borderColor = Color.White.copy(alpha = 0.12f),
-                        onClick = { if (hasNextChapter) onNextChapter() }
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (isListening) Icons.Default.Pause else Icons.Default.Headphones,
+                        contentDescription = "Listen",
+                        tint = if (isListening) primaryAccent else barContent,
+                        modifier = Modifier.size(16.dp)
                     )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (isListening) "Playing" else "Listen",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isListening) primaryAccent else barContent,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+            val nextBtn: @Composable () -> Unit = {
+                PanelCircleIconButton(
+                    icon = Icons.AutoMirrored.Filled.NavigateNext,
+                    contentDescription = "Next chapter",
+                    size = 48.dp,
+                    iconSize = 20.dp,
+                    tint = if (hasNextChapter) barContent else barContent.copy(alpha = 0.35f),
+                    glassState = null,
+                    backgroundColor = Color.White.copy(alpha = 0.08f),
+                    borderColor = Color.White.copy(alpha = 0.14f),
+                    onClick = { if (hasNextChapter) onNextChapter() }
+                )
+            }
+
+            GlassSurface(
+                modifier = Modifier.widthIn(max = 560.dp),
+                shape = tokens.shapeMd,
+                style = GlassStyle.READER_HIGH_CONTRAST,
+                context = GlassSurfaceContext.READER_OVERLAY
+            ) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    val wrapControls = maxWidth < 400.dp || LocalDensity.current.fontScale >= 1.4f
+                    if (wrapControls) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                prevBtn()
+                                aaBtn()
+                                listenBtn()
+                                nextBtn()
+                            }
+                            themeDotsRow()
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            prevBtn()
+                            aaBtn()
+                            themeDotsRow()
+                            listenBtn()
+                            nextBtn()
+                        }
+                    }
                 }
             }
         }
@@ -965,99 +1055,136 @@ fun NovelAudioPlayerBar(
                 // Prev paragraph
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .clickable(onClick = onPreviousParagraph),
+                        .clickable(role = Role.Button, onClick = onPreviousParagraph),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
-                        contentDescription = "Previous Paragraph",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
+                            contentDescription = "Previous Paragraph",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
 
                 // Play / Pause main button
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
                         .clickable(
                             interactionSource = playInteraction,
                             indication = null,
+                            role = Role.Button,
                             onClick = onTogglePlay
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Resume",
-                        tint = Color.Black,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Resume",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
 
                 // Next paragraph
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .clickable(onClick = onNextParagraph),
+                        .clickable(role = Role.Button, onClick = onNextParagraph),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.NavigateNext,
-                        contentDescription = "Next Paragraph",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                            contentDescription = "Next Paragraph",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
             // Right: Speed Stepper & Close
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 // Speed pill
                 Box(
                     modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CapsuleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .border(0.5.dp, GlassBorder, CapsuleShape)
-                        .clickable(onClick = onCycleSpeed)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .clickable(role = Role.Button, onClick = onCycleSpeed)
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "${speed}x",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CapsuleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .border(0.5.dp, GlassBorder, CapsuleShape)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "${speed}x",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
 
                 // Close button
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .clickable(onClick = onClose),
+                        .clickable(role = Role.Button, onClick = onClose),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close Audio Reader",
-                        tint = Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier.size(13.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close Audio Reader",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1098,7 +1225,7 @@ fun NovelEndOfChapterCard(
                 text = "Chapter Complete",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
-                color = textColor.copy(alpha = 0.6f),
+                color = Color(0xFFCBD5E1),
                 letterSpacing = 1.sp
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -1106,7 +1233,7 @@ fun NovelEndOfChapterCard(
                 text = "$currentChapterNumber Finished",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = textColor
+                color = Color(0xFFF8FAFC)
             )
             Spacer(modifier = Modifier.height(18.dp))
 
@@ -1114,15 +1241,17 @@ fun NovelEndOfChapterCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.85f)
-                        .height(48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .glassPress(buttonInteraction)
                         .background(MaterialTheme.colorScheme.primary)
                         .clickable(
                             interactionSource = buttonInteraction,
                             indication = null,
+                            role = Role.Button,
                             onClick = onNextChapter
-                        ),
+                        )
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -1133,13 +1262,13 @@ fun NovelEndOfChapterCard(
                             text = "Read Next Chapter",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1148,7 +1277,7 @@ fun NovelEndOfChapterCard(
                 Text(
                     text = "You're all caught up!",
                     fontSize = 14.sp,
-                    color = textColor.copy(alpha = 0.7f)
+                    color = Color(0xFFCBD5E1)
                 )
             }
         }

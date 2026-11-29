@@ -190,7 +190,9 @@ data class WebtoonReaderScreen(
         val mangaDetails by remember(mangaUrl, sourceId) {
             repository.getMangaDetails(mangaUrl, sourceId)
         }.collectAsState(initial = null)
-        val chapters by repository.getChapters(mangaUrl, sourceId).collectAsState(initial = emptyList())
+        val chapters by remember(mangaUrl, sourceId) {
+            repository.getChapters(mangaUrl, sourceId)
+        }.collectAsState(initial = emptyList())
         val pages by remember(currentChapterUrl, sourceId, pagesRefreshTrigger) {
             repository.getPages(currentChapterUrl, sourceId)
         }.collectAsState(initial = emptyList())
@@ -286,6 +288,7 @@ data class WebtoonReaderScreen(
                 titleKey = resolvedTitleKey,
                 readerPrefsRepository = readerPrefsRepository,
                 onOpenSettings = { isSettingsOpen = true },
+                onRetryPages = { pagesRefreshTrigger++ },
                 isOfflineCached = isDownloaded,
                 onProgressChange = { page, isCompleted ->
                     coroutineScope.launchSafe(
@@ -376,6 +379,7 @@ fun WebtoonReaderScreenContent(
     titleKey: String? = null,
     readerPrefsRepository: ReaderPrefsRepository? = null,
     onOpenSettings: () -> Unit = {},
+    onRetryPages: () -> Unit = {},
     isOfflineCached: Boolean = false,
     onProgressChange: (page: Int, isCompleted: Boolean) -> Unit = { _, _ -> },
     onPreviousChapter: () -> Unit = {},
@@ -683,6 +687,9 @@ fun WebtoonReaderScreenContent(
         }
 
         LaunchedEffect(currentPageIndex, isAtEndOfChapter) {
+            if (!isAtEndOfChapter) {
+                kotlinx.coroutines.delay(400L)
+            }
             onProgressChange(currentPageIndex, isAtEndOfChapter)
         }
 
@@ -759,7 +766,7 @@ fun WebtoonReaderScreenContent(
             if (displayPages.isNotEmpty() && (lastKnownMode != readingMode || lastKnownDual != isDualSpreadActive)) {
                 val targetPage = savedPageIndex.coerceIn(0, displayPages.lastIndex)
                 if (readingMode == DefaultReadingMode.WEBTOON) {
-                    listState.scrollToItem(targetPage)
+                    listState.scrollToItem(targetPage + 1)
                 } else if (isDualSpreadActive) {
                     val spreadIdx = DualPageEngine.findSpreadIndexForPage(spreads, targetPage)
                     pagerState.scrollToPage(spreadIdx)
@@ -870,6 +877,7 @@ fun WebtoonReaderScreenContent(
                                     onClick = {
                                         loadingTimedOut = false
                                         retryAttempt++
+                                        onRetryPages()
                                     }
                                 )
                             }
@@ -1013,7 +1021,7 @@ fun WebtoonReaderScreenContent(
                                     chapterTitle = chapterTitle,
                                     nextChapterTitle = nextChapterTitle,
                                     hasNextChapter = hasNextChapter,
-                                    onNextChapter = onNextChapter,
+                                    onNextChapter = safeNextChapter,
                                     glassState = glassState,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -1036,7 +1044,7 @@ fun WebtoonReaderScreenContent(
                                     chapterTitle = chapterTitle,
                                     nextChapterTitle = nextChapterTitle,
                                     hasNextChapter = hasNextChapter,
-                                    onNextChapter = onNextChapter,
+                                    onNextChapter = safeNextChapter,
                                     glassState = glassState,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -1077,7 +1085,7 @@ fun WebtoonReaderScreenContent(
                                     chapterTitle = chapterTitle,
                                     nextChapterTitle = nextChapterTitle,
                                     hasNextChapter = hasNextChapter,
-                                    onNextChapter = onNextChapter,
+                                    onNextChapter = safeNextChapter,
                                     glassState = glassState,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -1100,7 +1108,7 @@ fun WebtoonReaderScreenContent(
                                     chapterTitle = chapterTitle,
                                     nextChapterTitle = nextChapterTitle,
                                     hasNextChapter = hasNextChapter,
-                                    onNextChapter = onNextChapter,
+                                    onNextChapter = safeNextChapter,
                                     glassState = glassState,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -1136,7 +1144,7 @@ fun WebtoonReaderScreenContent(
                                 chapterTitle = chapterTitle,
                                 nextChapterTitle = nextChapterTitle,
                                 hasNextChapter = hasNextChapter,
-                                onNextChapter = onNextChapter,
+                                onNextChapter = safeNextChapter,
                                 glassState = glassState,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -1207,6 +1215,24 @@ fun WebtoonReaderScreenContent(
                         .weight(1f)
                         .padding(horizontal = 8.dp)
                 )
+
+                if (readingMode == DefaultReadingMode.WEBTOON) {
+                    PanelCircleIconButton(
+                        icon = if (isAutoscrollActive && !isAutoscrollPausedByTouch) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isAutoscrollActive) "Stop Autoscroll" else "Start Autoscroll",
+                        size = 48.dp,
+                        iconSize = 20.dp,
+                        tint = if (isAutoscrollActive) MaterialTheme.colorScheme.primary else barContent,
+                        glassState = null,
+                        backgroundColor = Color.Transparent,
+                        borderColor = Color.Transparent,
+                        modifier = Modifier.requiredSize(48.dp),
+                        onClick = {
+                            isAutoscrollActive = !isAutoscrollActive
+                            isAutoscrollPausedByTouch = false
+                        }
+                    )
+                }
 
                 PanelCircleIconButton(
                     icon = Icons.Default.Tune,
@@ -1706,7 +1732,7 @@ fun WebtoonEndOfChapterCard(
                 text = "$chapterTitle Finished",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = Color(0xFFF8FAFC)
             )
             Spacer(modifier = Modifier.height(6.dp))
             val nextLabel = if (nextChapterTitle.isNotBlank()) "Up Next: $nextChapterTitle" else "Up Next: Next Chapter"
@@ -1714,7 +1740,7 @@ fun WebtoonEndOfChapterCard(
                 text = if (hasNextChapter) nextLabel else "You have caught up to the latest chapter",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Normal,
-                color = TextSecondary
+                color = Color(0xFFCBD5E1)
             )
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -1722,7 +1748,7 @@ fun WebtoonEndOfChapterCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.85f)
-                        .height(50.dp)
+                        .heightIn(min = 50.dp)
                         .clip(CapsuleShape)
                         .glassPress(buttonInteraction)
                         .background(primaryAccent)
@@ -1730,7 +1756,8 @@ fun WebtoonEndOfChapterCard(
                             interactionSource = buttonInteraction,
                             indication = null,
                             onClick = onNextChapter
-                        ),
+                        )
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -1741,13 +1768,13 @@ fun WebtoonEndOfChapterCard(
                             text = "Read Next Chapter",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                     }

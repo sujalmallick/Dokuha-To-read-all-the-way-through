@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -44,6 +49,13 @@ fun DualPageSpreadCanvas(
     onZoomStateChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    var leftZoomed by remember(spread) { mutableStateOf(false) }
+    var rightZoomed by remember(spread) { mutableStateOf(false) }
+
+    LaunchedEffect(leftZoomed, rightZoomed) {
+        onZoomStateChanged(leftZoomed || rightZoomed)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -127,7 +139,7 @@ fun DualPageSpreadCanvas(
                             cropBorders = cropBorders,
                             page = pages.getOrNull(spread.leftPage),
                             colorFilter = colorFilter,
-                            onZoomStateChanged = onZoomStateChanged,
+                            onZoomStateChanged = { leftZoomed = it },
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
@@ -182,7 +194,7 @@ fun DualPageSpreadCanvas(
                             cropBorders = cropBorders,
                             page = pages.getOrNull(spread.rightPage),
                             colorFilter = colorFilter,
-                            onZoomStateChanged = onZoomStateChanged,
+                            onZoomStateChanged = { rightZoomed = it },
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
