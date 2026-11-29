@@ -76,13 +76,16 @@ object IosCrashHandler {
         if (!fs.exists(path)) return null
         return runCatching {
             val buffer = Buffer()
-            fs.source(path).buffer().use { source ->
+            val source = fs.source(path).buffer()
+            try {
                 var remaining = MAX_CRASH_BYTES
                 while (remaining > 0L) {
                     val read = source.read(buffer, remaining)
                     if (read <= 0L) break
                     remaining -= read
                 }
+            } finally {
+                runCatching { source.close() }
             }
             buffer.readUtf8().takeIf { it.isNotBlank() }
         }.getOrNull()
@@ -107,7 +110,7 @@ object IosCrashHandler {
             ?: scenes.firstOrNull { it is UIWindowScene } as? UIWindowScene
 
         val windows = activeScene?.windows.orEmpty()
-        val keyWin = windows.firstOrNull { (it as? UIWindow)?.isKeyWindow() == true } as? UIWindow
+        val keyWin = windows.firstOrNull { (it as? UIWindow)?.keyWindow == true } as? UIWindow
             ?: windows.firstOrNull() as? UIWindow
         @Suppress("DEPRECATION")
         return keyWin?.rootViewController ?: UIApplication.sharedApplication.keyWindow?.rootViewController
