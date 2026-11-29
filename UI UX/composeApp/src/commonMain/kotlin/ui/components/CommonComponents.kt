@@ -9,10 +9,14 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,8 +24,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -67,6 +73,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -81,11 +92,11 @@ import ui.glass.glassDimming
 import ui.glass.glassPress
 import ui.glass.glassSurface
 import ui.glass.nonGlassPress
-import ui.theme.CapsuleShape
 import ui.theme.CoverGradients
 import ui.theme.CoverImageShape
 import ui.theme.GlassBorder
 import ui.theme.GlassBorderStrong
+import ui.theme.LocalGlassTokens
 import ui.theme.PanelSurfaceGlass
 import ui.theme.PanelSurfaceGlassHigh
 import ui.theme.PanelSurfaceSubtle
@@ -94,7 +105,9 @@ import ui.theme.StarGold
 import ui.theme.StatusOngoingGreen
 import ui.theme.TextMuted
 import ui.theme.TextPrimary
+import ui.theme.TextPrimaryStatic
 import ui.theme.TextSecondary
+import ui.theme.TextSecondaryStatic
 import ui.theme.TextTertiary
 
 internal const val MIN_COVER_DIMENSION_PX = 64
@@ -209,7 +222,7 @@ fun PlaceholderCover(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                color = TextPrimary,
+                color = TextPrimaryStatic,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -218,7 +231,7 @@ fun PlaceholderCover(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = TextSecondaryStatic,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -233,11 +246,12 @@ fun StatusBadge(
     isOngoing: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val badgeShape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
-            .clip(CapsuleShape)
+            .clip(badgeShape)
             .background(PanelSurfaceGlassHigh)
-            .border(1.dp, GlassBorder, CapsuleShape)
+            .border(1.dp, GlassBorder, badgeShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -262,11 +276,12 @@ fun RatingBadge(
     ratingText: String = "4.8 (12.4K)",
     modifier: Modifier = Modifier
 ) {
+    val badgeShape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
-            .clip(CapsuleShape)
+            .clip(badgeShape)
             .background(PanelSurfaceGlassHigh)
-            .border(1.dp, GlassBorder, CapsuleShape)
+            .border(1.dp, GlassBorder, badgeShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -294,58 +309,74 @@ fun CategoryPillRow(
     modifier: Modifier = Modifier,
     onEditCategoriesClick: (() -> Unit)? = null
 ) {
+    val tokens = LocalGlassTokens.current
+    val pillShape = RoundedCornerShape(12.dp)
+    val distinctCategories = remember(categories) { categories.distinct() }
+    val selectedFill = if (tokens.isDark) Color.White else MaterialTheme.colorScheme.onBackground
+    val selectedInk = if (tokens.isDark) Color(0xFF090D15) else MaterialTheme.colorScheme.surface
+
     LazyRow(
-        modifier = modifier,
+        modifier = modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(categories, key = { it }) { category ->
+        items(distinctCategories, key = { it }) { category ->
             val isSelected = category == selectedCategory
             Box(
                 modifier = Modifier
-                    .clip(CapsuleShape)
-                    .background(if (isSelected) Color.White else Color.White.copy(alpha = 0.06f))
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(pillShape)
+                    .background(if (isSelected) selectedFill else PanelSurfaceGlassHigh)
                     .border(
                         width = 1.dp,
-                        color = if (isSelected) Color.White else Color.White.copy(alpha = 0.12f),
-                        shape = CapsuleShape
+                        color = if (isSelected) selectedFill else GlassBorder,
+                        shape = pillShape
                     )
+                    .semantics { selected = isSelected }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        role = Role.Tab,
                         onClick = { onCategorySelected(category) }
                     )
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = category,
-                    color = if (isSelected) Color(0xFF090D15) else TextSecondary,
+                    color = if (isSelected) selectedInk else TextSecondary,
                     fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
         if (onEditCategoriesClick != null) {
-            item {
+            item(key = "edit_categories") {
                 Box(
                     modifier = Modifier
-                        .clip(CapsuleShape)
-                        .background(Color.White.copy(alpha = 0.06f))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), CapsuleShape)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(pillShape)
+                        .background(PanelSurfaceGlassHigh)
+                        .border(1.dp, GlassBorder, pillShape)
+                        .semantics { contentDescription = "Edit categories" }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
+                            role = Role.Button,
                             onClick = onEditCategoriesClick
                         )
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "+ Edit",
                         color = TextSecondary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -369,17 +400,18 @@ fun MangaCoverCard(
     progress: Float? = null,
     onLongClick: (() -> Unit)? = null
 ) {
+    val rippleColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = Color.White.copy(alpha = 0.12f)),
+            indication = ripple(color = rippleColor),
             onClick = onClick,
             onLongClick = onLongClick
         )
     } else {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = Color.White.copy(alpha = 0.12f)),
+            indication = ripple(color = rippleColor),
             onClick = onClick
         )
     }
@@ -401,7 +433,7 @@ fun MangaCoverCard(
                 )
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) Color.White else Color.White.copy(alpha = 0.22f),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else GlassBorderStrong,
                     shape = CoverImageShape
                 )
         ) {
@@ -444,10 +476,13 @@ fun MangaCoverCard(
                         .padding(6.dp)
                         .size(24.dp)
                         .clip(CircleShape)
-                        .background(if (isSelected) Color.White else Color.Black.copy(alpha = 0.55f))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary
+                            else Color.Black.copy(alpha = 0.55f)
+                        )
                         .border(
                             1.dp,
-                            if (isSelected) Color.White else Color.White.copy(alpha = 0.45f),
+                            if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.45f),
                             CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -456,7 +491,7 @@ fun MangaCoverCard(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Selected",
-                            tint = Color(0xFF090D15),
+                            tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -467,14 +502,14 @@ fun MangaCoverCard(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
-                        .clip(CapsuleShape)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.primary)
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (unreadCount > 99) "99+" else unreadCount.toString(),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -529,13 +564,18 @@ fun GenreChip(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
+    val chipShape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
-            .clip(CapsuleShape)
-            .background(PanelSurfaceGlassHigh)
-            .border(1.dp, GlassBorder, CapsuleShape)
             .then(
-                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+                if (onClick != null) Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                else Modifier
+            )
+            .clip(chipShape)
+            .background(PanelSurfaceGlassHigh)
+            .border(1.dp, GlassBorder, chipShape)
+            .then(
+                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
             )
             .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
@@ -574,7 +614,7 @@ fun ChapterRowItem(
             .clip(RoundedCornerShape(12.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = Color.White.copy(alpha = 0.12f)),
+                indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
                 onClick = onClick
             )
             .padding(vertical = 10.dp, horizontal = 4.dp),
@@ -634,7 +674,7 @@ fun ChapterRowItem(
                         modifier = Modifier.size(40.dp),
                         strokeWidth = 2.dp,
                         color = TextSecondary.copy(alpha = 0.6f),
-                        trackColor = Color.White.copy(alpha = 0.08f)
+                        trackColor = PanelSurfaceSubtle
                     )
                 }
 
@@ -647,7 +687,14 @@ fun ChapterRowItem(
                         isDownloading -> Icons.Default.Pause
                         else -> Icons.Default.FileDownload
                     },
-                    contentDescription = if (isCompleted) "Delete downloaded chapter" else "Download chapter",
+                    contentDescription = when {
+                        isCompleted -> "Delete downloaded chapter"
+                        isError -> "Retry download"
+                        isPaused -> "Resume download"
+                        isDownloading -> "Pause download"
+                        isQueued -> "Queued for download"
+                        else -> "Download chapter"
+                    },
                     size = 36.dp,
                     iconSize = 18.dp,
                     tint = when {
@@ -660,18 +707,19 @@ fun ChapterRowItem(
                     backgroundColor = when {
                         isCompleted -> primaryColor.copy(alpha = 0.15f)
                         isError -> errorColor.copy(alpha = 0.15f)
-                        else -> Color.White.copy(alpha = 0.08f)
+                        else -> PanelSurfaceSubtle
                     },
                     borderColor = when {
                         isCompleted -> primaryColor.copy(alpha = 0.40f)
                         isError -> errorColor.copy(alpha = 0.45f)
-                        else -> Color.White.copy(alpha = 0.18f)
+                        else -> GlassBorderStrong
                     },
                     onClick = onDownloadClick
                 )
             }
             PanelCircleIconButton(
                 icon = Icons.Default.MoreVert,
+                contentDescription = "Chapter options",
                 size = 36.dp,
                 iconSize = 18.dp,
                 onClick = onOptionsClick
@@ -688,18 +736,19 @@ fun PanelProgressBar(
     trackColor: Color = PanelSurfaceSubtle,
     height: Dp = 4.dp
 ) {
+    val barShape = RoundedCornerShape(4.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(CapsuleShape)
+            .clip(barShape)
             .background(trackColor)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(progress.coerceIn(0f, 1f))
                 .height(height)
-                .clip(CapsuleShape)
+                .clip(barShape)
                 .background(fillColor)
         )
     }
@@ -714,6 +763,7 @@ fun PanelSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0
 ) {
+    val tokens = LocalGlassTokens.current
     Slider(
         value = value,
         onValueChange = onValueChange,
@@ -722,7 +772,7 @@ fun PanelSlider(
         colors = SliderDefaults.colors(
             thumbColor = MaterialTheme.colorScheme.primary,
             activeTrackColor = MaterialTheme.colorScheme.primary,
-            inactiveTrackColor = Color.White.copy(alpha = 0.15f)
+            inactiveTrackColor = tokens.subtextOnGlass.copy(alpha = 0.25f)
         ),
         modifier = modifier
     )
@@ -738,7 +788,7 @@ fun PanelSwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         colors = SwitchDefaults.colors(
-            checkedThumbColor = Color.White,
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
             checkedTrackColor = MaterialTheme.colorScheme.primary,
             uncheckedThumbColor = TextSecondary,
             uncheckedTrackColor = PanelSurfaceSubtle,
@@ -756,18 +806,23 @@ fun ReaderModeTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tileShape = RoundedCornerShape(14.dp)
+    val contentTint = if (isSelected) MaterialTheme.colorScheme.onPrimary else TextSecondary
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(tileShape)
             .background(if (isSelected) MaterialTheme.colorScheme.primary else PanelSurfaceGlassHigh)
             .border(
                 width = 1.dp,
-                color = if (isSelected) Color.White.copy(alpha = 0.3f) else GlassBorder,
-                shape = RoundedCornerShape(14.dp)
+                color = if (isSelected) MaterialTheme.colorScheme.primary else GlassBorder,
+                shape = tileShape
             )
+            .semantics { selected = isSelected }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = Color.White.copy(alpha = 0.12f)),
+                indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                role = Role.RadioButton,
                 onClick = onClick
             )
             .padding(vertical = 12.dp, horizontal = 6.dp),
@@ -779,14 +834,14 @@ fun ReaderModeTile(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = title,
-                tint = if (isSelected) TextPrimary else TextSecondary,
+                contentDescription = null,
+                tint = contentTint,
                 modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = title,
-                color = if (isSelected) TextPrimary else TextSecondary,
+                color = contentTint,
                 fontSize = 10.sp,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 textAlign = TextAlign.Center,
@@ -815,14 +870,50 @@ fun PanelSearchBar(
 }
 
 @Composable
+private fun cardContainerBackground(isDark: Boolean): Brush = if (isDark) {
+    Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = 0.12f),
+            Color.White.copy(alpha = 0.04f)
+        )
+    )
+} else {
+    val surface = MaterialTheme.colorScheme.surface
+    Brush.verticalGradient(listOf(surface, surface))
+}
+
+@Composable
+private fun cardContainerBorder(isDark: Boolean): Brush = if (isDark) {
+    Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = 0.35f),
+            Color.White.copy(alpha = 0.08f),
+            Color.White.copy(alpha = 0.18f)
+        )
+    )
+} else {
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Brush.verticalGradient(listOf(outline, outline))
+}
+
+@Composable
+private fun resolveCardAvatarColor(avatarColor: Color, isDark: Boolean): Color = when {
+    avatarColor == Color.Unspecified -> TextPrimary
+    !isDark && avatarColor == Color.White -> TextPrimary
+    else -> avatarColor
+}
+
+@Composable
 fun SourceCard(
     name: String,
     type: String,
     languages: List<String>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    avatarColor: Color = Color.White
+    avatarColor: Color = Color.Unspecified
 ) {
+    val tokens = LocalGlassTokens.current
+    val resolvedAvatarColor = resolveCardAvatarColor(avatarColor, tokens.isDark)
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
 
@@ -831,28 +922,12 @@ fun SourceCard(
             .fillMaxWidth()
             .glassPress(interactionSource)
             .clip(shape)
-            .background(
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.08f),
-                        Color.White.copy(alpha = 0.18f)
-                    )
-                ),
-                shape = shape
-            )
+            .background(cardContainerBackground(tokens.isDark))
+            .border(width = 1.dp, brush = cardContainerBorder(tokens.isDark), shape = shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
             )
             .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -869,8 +944,8 @@ fun SourceCard(
                     .background(
                         brush = Brush.verticalGradient(
                             listOf(
-                                avatarColor.copy(alpha = 0.22f),
-                                avatarColor.copy(alpha = 0.08f)
+                                resolvedAvatarColor.copy(alpha = 0.22f),
+                                resolvedAvatarColor.copy(alpha = 0.08f)
                             )
                         )
                     )
@@ -878,8 +953,8 @@ fun SourceCard(
                         1.dp,
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.35f),
-                                avatarColor.copy(alpha = 0.30f)
+                                if (tokens.isDark) Color.White.copy(alpha = 0.35f) else GlassBorderStrong,
+                                resolvedAvatarColor.copy(alpha = 0.30f)
                             )
                         ),
                         RoundedCornerShape(12.dp)
@@ -888,7 +963,7 @@ fun SourceCard(
             ) {
                 Text(
                     text = name.take(1),
-                    color = avatarColor,
+                    color = resolvedAvatarColor,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -902,23 +977,32 @@ fun SourceCard(
                     text = name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = type,
                     style = MaterialTheme.typography.bodyMedium,
                     fontSize = 12.sp,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             // Plain secondary text replacing language tags
             Text(
                 text = languages.joinToString(" · "),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                color = TextSecondary
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 100.dp)
             )
 
             Spacer(modifier = Modifier.width(6.dp))
@@ -926,7 +1010,7 @@ fun SourceCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.NavigateNext,
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.7f),
+                tint = TextSecondary,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -943,20 +1027,22 @@ fun ExtensionItemCard(
     onActionClick: () -> Unit,
     modifier: Modifier = Modifier,
     lang: String? = null,
-    avatarColor: Color = Color.White,
+    avatarColor: Color = Color.Unspecified,
     onDeleteClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null
 ) {
+    val tokens = LocalGlassTokens.current
+    val resolvedAvatarColor = resolveCardAvatarColor(avatarColor, tokens.isDark)
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
+    val pillShape = RoundedCornerShape(10.dp)
+    val primaryFill = if (tokens.isDark) Color.White else MaterialTheme.colorScheme.onBackground
+    val primaryInk = if (tokens.isDark) Color(0xFF090D15) else MaterialTheme.colorScheme.surface
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                // Long-press on the card body opens the repo picker; clip is applied first
-                // so the gesture stays bounded, and onClick is a no-op so the individual
-                // Install / Update buttons still handle primary taps on their own.
                 if (onLongClick != null)
                     Modifier
                         .clip(shape)
@@ -970,26 +1056,9 @@ fun ExtensionItemCard(
                     Modifier.clip(shape)
             )
             .glassPress(interactionSource)
-            .background(
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.08f),
-                        Color.White.copy(alpha = 0.18f)
-                    )
-                ),
-                shape = shape
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .background(cardContainerBackground(tokens.isDark))
+            .border(width = 1.dp, brush = cardContainerBorder(tokens.isDark), shape = shape)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1003,8 +1072,8 @@ fun ExtensionItemCard(
                     .background(
                         brush = Brush.verticalGradient(
                             listOf(
-                                avatarColor.copy(alpha = 0.22f),
-                                avatarColor.copy(alpha = 0.08f)
+                                resolvedAvatarColor.copy(alpha = 0.22f),
+                                resolvedAvatarColor.copy(alpha = 0.08f)
                             )
                         )
                     )
@@ -1012,8 +1081,8 @@ fun ExtensionItemCard(
                         1.dp,
                         Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.35f),
-                                avatarColor.copy(alpha = 0.30f)
+                                if (tokens.isDark) Color.White.copy(alpha = 0.35f) else GlassBorderStrong,
+                                resolvedAvatarColor.copy(alpha = 0.30f)
                             )
                         ),
                         RoundedCornerShape(12.dp)
@@ -1022,7 +1091,7 @@ fun ExtensionItemCard(
             ) {
                 Text(
                     text = name.take(2).uppercase(),
-                    color = avatarColor,
+                    color = resolvedAvatarColor,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -1038,6 +1107,8 @@ fun ExtensionItemCard(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (!lang.isNullOrBlank() && lang != "ALL") {
@@ -1064,63 +1135,89 @@ fun ExtensionItemCard(
                     text = version,
                     style = MaterialTheme.typography.bodyMedium,
                     fontSize = 12.sp,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            // Phase C: Professional Option A actions
+            Spacer(modifier = Modifier.width(8.dp))
+
             when {
                 hasUpdate -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // "Update" liquid glass mini capsule button
                         val actionInteraction = remember { MutableInteractionSource() }
                         Box(
                             modifier = Modifier
-                                .clip(CapsuleShape)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .glassPress(actionInteraction)
-                                .background(Color.White.copy(alpha = 0.15f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.35f), CapsuleShape)
                                 .clickable(
                                     interactionSource = actionInteraction,
                                     indication = null,
+                                    role = Role.Button,
                                     onClick = onActionClick
-                                )
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "Update",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(
+                                        if (tokens.isDark) Color.White.copy(alpha = 0.15f)
+                                        else MaterialTheme.colorScheme.primaryContainer
+                                    )
+                                    .border(
+                                        0.5.dp,
+                                        if (tokens.isDark) Color.White.copy(alpha = 0.35f)
+                                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                        pillShape
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Update",
+                                    color = if (tokens.isDark) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
                         if (onDeleteClick != null) {
                             val deleteInteraction = remember { MutableInteractionSource() }
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .glassPress(deleteInteraction)
-                                    .background(Color(0xFFEF4444).copy(alpha = 0.12f))
-                                    .border(0.5.dp, Color(0xFFEF4444).copy(alpha = 0.30f), CircleShape)
                                     .clickable(
                                         interactionSource = deleteInteraction,
                                         indication = null,
+                                        role = Role.Button,
                                         onClick = onDeleteClick
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteOutline,
-                                    contentDescription = "Uninstall $name",
-                                    tint = Color(0xFFF87171),
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(tokens.destructiveTint)
+                                        .border(0.5.dp, tokens.destructiveBorder, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = "Uninstall $name",
+                                        tint = tokens.destructiveContent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1128,21 +1225,22 @@ fun ExtensionItemCard(
                 isInstalled -> {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // "Installed" subtle pill
                         Box(
                             modifier = Modifier
-                                .clip(CapsuleShape)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(0.5.dp, Color.White.copy(alpha = 0.15f), CapsuleShape)
+                                .clip(pillShape)
+                                .background(PanelSurfaceSubtle)
+                                .border(0.5.dp, GlassBorder, pillShape)
                                 .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
                             Text(
                                 text = "Installed",
                                 color = TextSecondary,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -1150,50 +1248,65 @@ fun ExtensionItemCard(
                             val deleteInteraction = remember { MutableInteractionSource() }
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .glassPress(deleteInteraction)
-                                    .background(Color(0xFFEF4444).copy(alpha = 0.12f))
-                                    .border(0.5.dp, Color(0xFFEF4444).copy(alpha = 0.30f), CircleShape)
                                     .clickable(
                                         interactionSource = deleteInteraction,
                                         indication = null,
+                                        role = Role.Button,
                                         onClick = onDeleteClick
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteOutline,
-                                    contentDescription = "Uninstall $name",
-                                    tint = Color(0xFFF87171),
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(tokens.destructiveTint)
+                                        .border(0.5.dp, tokens.destructiveBorder, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DeleteOutline,
+                                        contentDescription = "Uninstall $name",
+                                        tint = tokens.destructiveContent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
                 else -> {
-                    // "Install" Crisp Luxe White button with dark ink
                     val actionInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .clip(CapsuleShape)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .glassPress(actionInteraction)
-                            .background(Color.White)
                             .clickable(
                                 interactionSource = actionInteraction,
                                 indication = null,
+                                role = Role.Button,
                                 onClick = onActionClick
-                            )
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Install",
-                            color = Color(0xFF090D15),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .background(primaryFill)
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Install",
+                                color = primaryInk,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -1212,119 +1325,116 @@ fun UpdateItemCard(
     thumbnailUrl: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
+    val fontScale = LocalDensity.current.fontScale
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
+    val primaryFill = if (tokens.isDark) Color.White else MaterialTheme.colorScheme.onBackground
+    val primaryInk = if (tokens.isDark) Color(0xFF090D15) else MaterialTheme.colorScheme.surface
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .glassPress(interactionSource)
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                )
-            )
-            .border(
-                width = 0.75.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                ),
-                shape = shape
-            )
+            .background(cardContainerBackground(tokens.isDark))
+            .border(width = 0.75.dp, brush = cardContainerBorder(tokens.isDark), shape = shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
             )
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Thumbnail with gradient artwork placeholder
-            val coverShape = RoundedCornerShape(10.dp)
-            Box(
-                modifier = Modifier
-                    .size(width = 46.dp, height = 58.dp)
-                    .clip(coverShape)
-                    .background(
-                        brush = Brush.verticalGradient(
-                            CoverGradients[gradientIndex.mod(CoverGradients.size)]
-                        )
-                    )
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.45f),
-                                Color.White.copy(alpha = 0.12f)
-                            )
-                        ),
-                        shape = coverShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                val remoteUrl = safeRemoteImageUrl(thumbnailUrl)
+        val stackActions = fontScale >= 1.5f && maxWidth < 360.dp
 
-                if (remoteUrl != null) {
-                    AsyncImage(
-                        model = rememberCoverImageRequest(remoteUrl, widthPx = 240, heightPx = 360),
-                        contentDescription = title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
+        @Composable
+        fun CoverAndInfo(rowModifier: Modifier) {
+            Row(
+                modifier = rowModifier,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val coverShape = RoundedCornerShape(10.dp)
+                Box(
+                    modifier = Modifier
+                        .size(width = 46.dp, height = 58.dp)
+                        .clip(coverShape)
+                        .background(
+                            brush = Brush.verticalGradient(
+                                CoverGradients[gradientIndex.mod(CoverGradients.size)]
+                            )
+                        )
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    if (tokens.isDark) Color.White.copy(alpha = 0.45f) else GlassBorderStrong,
+                                    if (tokens.isDark) Color.White.copy(alpha = 0.12f) else GlassBorder
+                                )
+                            ),
+                            shape = coverShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val remoteUrl = safeRemoteImageUrl(thumbnailUrl)
+
+                    if (remoteUrl != null) {
+                        AsyncImage(
+                            model = rememberCoverImageRequest(remoteUrl, widthPx = 240, heightPx = 360),
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            text = title.take(1),
+                            color = TextPrimaryStatic.copy(alpha = 0.45f),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = title.take(1),
-                        color = Color.White.copy(alpha = 0.35f),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        maxLines = if (stackActions) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = chapter,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 12.sp,
+                        color = TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // Title and Chapter Subtitle
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = chapter,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = 12.sp,
-                    color = TextSecondary
-                )
-            }
-
-            // Download icon button & Resume Luxe White CTA
+        @Composable
+        fun ActionControls() {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // TODO: re-enable update download once the blank-page download-integrity bug is fixed
                 if (onDownloadClick != null) {
                     PanelCircleIconButton(
                         icon = Icons.Default.FileDownload,
+                        contentDescription = "Download $title $chapter",
                         size = 36.dp,
                         iconSize = 18.dp,
-                        backgroundColor = Color.White.copy(alpha = 0.08f),
-                        borderColor = Color.White.copy(alpha = 0.18f),
+                        backgroundColor = PanelSurfaceSubtle,
+                        borderColor = GlassBorderStrong,
                         onClick = onDownloadClick
                     )
                 }
@@ -1332,25 +1442,53 @@ fun UpdateItemCard(
                 val resumeInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .glassPress(resumeInteraction)
                         .clickable(
                             interactionSource = resumeInteraction,
                             indication = null,
+                            role = Role.Button,
                             onClick = onResume
-                        )
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Resume",
-                        color = Color(0xFF090D15),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.2.sp
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(primaryFill)
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Resume",
+                            color = primaryInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.2.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
+            }
+        }
+
+        if (stackActions) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                CoverAndInfo(Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    ActionControls()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CoverAndInfo(Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(8.dp))
+                ActionControls()
             }
         }
     }
@@ -1389,156 +1527,182 @@ fun HistoryItemCard(
     thumbnailUrl: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
+    val fontScale = LocalDensity.current.fontScale
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
+    val primaryFill = if (tokens.isDark) Color.White else MaterialTheme.colorScheme.onBackground
+    val primaryInk = if (tokens.isDark) Color(0xFF090D15) else MaterialTheme.colorScheme.surface
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .glassPress(interactionSource)
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                )
-            )
-            .border(
-                width = 0.75.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                ),
-                shape = shape
-            )
+            .background(cardContainerBackground(tokens.isDark))
+            .border(width = 0.75.dp, brush = cardContainerBorder(tokens.isDark), shape = shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
             )
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val coverShape = RoundedCornerShape(10.dp)
-            Box(
-                modifier = Modifier
-                    .size(width = 48.dp, height = 62.dp)
-                    .clip(coverShape)
-                    .background(
-                        brush = Brush.verticalGradient(
-                            CoverGradients[gradientIndex.mod(CoverGradients.size)]
-                        )
-                    )
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.45f),
-                                Color.White.copy(alpha = 0.12f)
-                            )
-                        ),
-                        shape = coverShape
-                    ),
-                contentAlignment = Alignment.Center
+        val stackActions = fontScale >= 1.5f && maxWidth < 360.dp
+
+        @Composable
+        fun CoverAndInfo(rowModifier: Modifier) {
+            Row(
+                modifier = rowModifier,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val remoteUrl = safeRemoteImageUrl(thumbnailUrl)
+                val coverShape = RoundedCornerShape(10.dp)
+                Box(
+                    modifier = Modifier
+                        .size(width = 48.dp, height = 62.dp)
+                        .clip(coverShape)
+                        .background(
+                            brush = Brush.verticalGradient(
+                                CoverGradients[gradientIndex.mod(CoverGradients.size)]
+                            )
+                        )
+                        .border(
+                            width = 1.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    if (tokens.isDark) Color.White.copy(alpha = 0.45f) else GlassBorderStrong,
+                                    if (tokens.isDark) Color.White.copy(alpha = 0.12f) else GlassBorder
+                                )
+                            ),
+                            shape = coverShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val remoteUrl = safeRemoteImageUrl(thumbnailUrl)
 
-                if (remoteUrl != null) {
-                    AsyncImage(
-                        model = rememberCoverImageRequest(remoteUrl, widthPx = 240, heightPx = 360),
-                        contentDescription = title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Text(
-                        text = title.take(1),
-                        color = Color.White.copy(alpha = 0.35f),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (remoteUrl != null) {
+                        AsyncImage(
+                            model = rememberCoverImageRequest(remoteUrl, widthPx = 240, heightPx = 360),
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            text = title.take(1),
+                            color = TextPrimaryStatic.copy(alpha = 0.45f),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
-            }
 
-            Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = chapter,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = 12.sp,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                val metaText = listOfNotNull(
-                    progressText?.takeIf { it.isNotBlank() },
-                    timeText.takeIf { it.isNotBlank() }
-                ).joinToString(" · ")
-                if (metaText.isNotBlank()) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = metaText,
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        maxLines = if (stackActions) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = chapter,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontSize = 12.sp,
-                        color = TextSecondary.copy(alpha = 0.78f),
+                        color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    val metaText = listOfNotNull(
+                        progressText?.takeIf { it.isNotBlank() },
+                        timeText.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    if (metaText.isNotBlank()) {
+                        Text(
+                            text = metaText,
+                            fontSize = 12.sp,
+                            color = TextSecondary.copy(alpha = 0.78f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+        }
 
+        @Composable
+        fun ActionControls() {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PanelCircleIconButton(
                     icon = Icons.Default.DeleteOutline,
+                    contentDescription = "Remove $title from history",
                     size = 36.dp,
                     iconSize = 18.dp,
-                    backgroundColor = Color(0xFFEF4444).copy(alpha = 0.12f),
-                    borderColor = Color(0xFFEF4444).copy(alpha = 0.3f),
-                    tint = Color(0xFFFF6B6B),
+                    backgroundColor = tokens.destructiveTint,
+                    borderColor = tokens.destructiveBorder,
+                    tint = tokens.destructiveContent,
                     onClick = onDelete
                 )
 
                 val resumeInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .glassPress(resumeInteraction)
                         .clickable(
                             interactionSource = resumeInteraction,
                             indication = null,
+                            role = Role.Button,
                             onClick = onResume
-                        )
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Resume",
-                        color = Color(0xFF090D15),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.2.sp
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(primaryFill)
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Resume",
+                            color = primaryInk,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.2.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
+            }
+        }
+
+        if (stackActions) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                CoverAndInfo(Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    ActionControls()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CoverAndInfo(Modifier.weight(1f))
+                Spacer(modifier = Modifier.width(8.dp))
+                ActionControls()
             }
         }
     }
@@ -1553,18 +1717,22 @@ fun ContinueReadingCompactCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
+    val primaryFill = if (tokens.isDark) Color.White else MaterialTheme.colorScheme.onBackground
+    val primaryInk = if (tokens.isDark) Color(0xFF090D15) else MaterialTheme.colorScheme.surface
 
     Box(
         modifier = modifier
             .width(170.dp)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
+            .background(PanelSurfaceGlassHigh)
+            .border(1.dp, GlassBorder, shape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = Color.White.copy(alpha = 0.12f)),
+                indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                role = Role.Button,
                 onClick = onClick
             )
             .padding(10.dp)
@@ -1578,10 +1746,10 @@ fun ContinueReadingCompactCard(
                     .background(Color(0xFF1E2330)),
                 contentAlignment = Alignment.Center
             ) {
-                val imageUrl = manga.thumbnailUrl
-                if (!imageUrl.isNullOrBlank() && (imageUrl.startsWith("http://", ignoreCase = true) || imageUrl.startsWith("https://", ignoreCase = true))) {
+                val remoteUrl = safeRemoteImageUrl(manga.thumbnailUrl)
+                if (remoteUrl != null) {
                     AsyncImage(
-                        model = rememberCoverImageRequest(imageUrl, widthPx = 360, heightPx = 300),
+                        model = rememberCoverImageRequest(remoteUrl, widthPx = 360, heightPx = 300),
                         contentDescription = manga.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -1589,7 +1757,7 @@ fun ContinueReadingCompactCard(
                 } else {
                     Text(
                         text = manga.title.take(1),
-                        color = Color.White.copy(alpha = 0.25f),
+                        color = TextPrimaryStatic.copy(alpha = 0.35f),
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1598,19 +1766,25 @@ fun ContinueReadingCompactCard(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(6.dp)
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .clickable(onClick = onResume),
-                    contentAlignment = Alignment.Center
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clickable(role = Role.Button, onClick = onResume)
+                        .padding(6.dp),
+                    contentAlignment = Alignment.BottomEnd
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Resume",
-                        tint = Color(0xFF090D15),
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(primaryFill),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Resume ${manga.title}",
+                            tint = primaryInk,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
@@ -1641,11 +1815,14 @@ fun ContinueReadingCompactCard(
                     modifier = Modifier.weight(1f)
                 )
                 if (progressText.isNotBlank()) {
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = progressText,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF90CAF9)
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1656,33 +1833,51 @@ fun ContinueReadingCompactCard(
 internal data class StorageDonutSweeps(
     val mangaSweep: Float,
     val manhwaSweep: Float,
-    val novelsSweep: Float
+    val novelsSweep: Float,
+    val othersSweep: Float = 0f
 )
 
 internal fun computeStorageDonutSweeps(
     totalGb: Float,
     mangaMb: Float,
     manhwaMb: Float,
-    novelsMb: Float
+    novelsMb: Float,
+    othersMb: Float = 0f
 ): StorageDonutSweeps {
     if (!totalGb.isFinite() || totalGb <= 0f) {
-        return StorageDonutSweeps(mangaSweep = 0f, manhwaSweep = 0f, novelsSweep = 0f)
+        return StorageDonutSweeps(mangaSweep = 0f, manhwaSweep = 0f, novelsSweep = 0f, othersSweep = 0f)
     }
     val totalMb = totalGb * 1024f
     if (!totalMb.isFinite() || totalMb <= 0f) {
-        return StorageDonutSweeps(mangaSweep = 0f, manhwaSweep = 0f, novelsSweep = 0f)
+        return StorageDonutSweeps(mangaSweep = 0f, manhwaSweep = 0f, novelsSweep = 0f, othersSweep = 0f)
     }
     fun sweep(mb: Float, maxSweep: Float): Float {
         val safeMb = mb.takeIf { it.isFinite() && it > 0f } ?: 0f
         return ((safeMb / totalMb) * 360f * 6.5f).coerceIn(0f, maxSweep)
     }
+    val rawManga = sweep(mangaMb, 220f)
+    val rawManhwa = sweep(manhwaMb, 80f)
+    val rawNovels = sweep(novelsMb, 40f)
+    val rawOthers = sweep(othersMb, 80f)
+    val totalSweep = rawManga + rawManhwa + rawNovels + rawOthers
+    if (totalSweep > 360f && totalSweep.isFinite()) {
+        val scale = 360f / totalSweep
+        return StorageDonutSweeps(
+            mangaSweep = rawManga * scale,
+            manhwaSweep = rawManhwa * scale,
+            novelsSweep = rawNovels * scale,
+            othersSweep = rawOthers * scale
+        )
+    }
     return StorageDonutSweeps(
-        mangaSweep = sweep(mangaMb, 220f),
-        manhwaSweep = sweep(manhwaMb, 80f),
-        novelsSweep = sweep(novelsMb, 40f)
+        mangaSweep = rawManga,
+        manhwaSweep = rawManhwa,
+        novelsSweep = rawNovels,
+        othersSweep = rawOthers
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StorageDonutChart(
     usedGb: Float,
@@ -1691,92 +1886,171 @@ fun StorageDonutChart(
     manhwaMb: Float,
     novelsMb: Float,
     othersMb: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showLegend: Boolean = false
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
-    Box(
-        modifier = modifier.size(76.dp),
-        contentAlignment = Alignment.Center
+    val manhwaColor = Color(0xFF06B6D4)
+    val novelsColor = Color(0xFFA855F7)
+    val othersColor = Color(0xFF64748B)
+    val inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val safeUsedGb = if (usedGb.isFinite() && usedGb >= 0f) usedGb else 0f
+
+    @Composable
+    fun DonutCircle(donutModifier: Modifier) {
+        Box(
+            modifier = donutModifier
+                .size(76.dp)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "$safeUsedGb GB used"
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                if (!size.width.isFinite() || !size.height.isFinite() || size.minDimension <= 0f) {
+                    return@Canvas
+                }
+                val strokeWidth = 8.dp.toPx()
+                val diameter = size.minDimension - strokeWidth
+                if (diameter <= 0f) return@Canvas
+                val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
+                val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
+
+                // Background inactive track
+                drawArc(
+                    color = inactiveTrackColor,
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidth)
+                )
+
+                val sweeps = computeStorageDonutSweeps(
+                    totalGb = totalGb,
+                    mangaMb = mangaMb,
+                    manhwaMb = manhwaMb,
+                    novelsMb = novelsMb,
+                    othersMb = othersMb
+                )
+
+                var startAngle = -90f
+                if (sweeps.mangaSweep > 0f) {
+                    drawArc(
+                        color = primaryColor,
+                        startAngle = startAngle,
+                        sweepAngle = sweeps.mangaSweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    )
+                    startAngle += sweeps.mangaSweep
+                }
+
+                if (sweeps.manhwaSweep > 0f) {
+                    drawArc(
+                        color = manhwaColor,
+                        startAngle = startAngle,
+                        sweepAngle = sweeps.manhwaSweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    )
+                    startAngle += sweeps.manhwaSweep
+                }
+
+                if (sweeps.novelsSweep > 0f) {
+                    drawArc(
+                        color = novelsColor,
+                        startAngle = startAngle,
+                        sweepAngle = sweeps.novelsSweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    )
+                    startAngle += sweeps.novelsSweep
+                }
+
+                if (sweeps.othersSweep > 0f) {
+                    drawArc(
+                        color = othersColor,
+                        startAngle = startAngle,
+                        sweepAngle = sweeps.othersSweep,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    )
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            ) {
+                Text(
+                    text = "$safeUsedGb GB",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "used",
+                    fontSize = 9.sp,
+                    color = TextSecondary,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+
+    if (!showLegend) {
+        DonutCircle(modifier)
+    } else {
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            DonutCircle(Modifier)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                StorageLegendDot("Manga", primaryColor)
+                StorageLegendDot("Manhwa", manhwaColor)
+                StorageLegendDot("Novels", novelsColor)
+                StorageLegendDot("Others", othersColor)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StorageLegendDot(label: String, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 8.dp.toPx()
-            val diameter = size.minDimension - strokeWidth
-            if (diameter <= 0f) return@Canvas
-            val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
-            val topLeft = Offset(strokeWidth / 2, strokeWidth / 2)
-
-            // Background inactive track
-            drawArc(
-                color = Color.White.copy(alpha = 0.1f),
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth)
-            )
-
-            // Scaled sweeps for visual elegance
-            val sweeps = computeStorageDonutSweeps(
-                totalGb = totalGb,
-                mangaMb = mangaMb,
-                manhwaMb = manhwaMb,
-                novelsMb = novelsMb
-            )
-            val mangaSweep = sweeps.mangaSweep
-            val manhwaSweep = sweeps.manhwaSweep
-            val novelsSweep = sweeps.novelsSweep
-
-            var startAngle = -90f
-            // Manga arc (Primary Accent)
-            drawArc(
-                color = primaryColor,
-                startAngle = startAngle,
-                sweepAngle = mangaSweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-            startAngle += mangaSweep
-
-            // Manhwa arc (Cyan)
-            drawArc(
-                color = Color(0xFF06B6D4),
-                startAngle = startAngle,
-                sweepAngle = manhwaSweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-            startAngle += manhwaSweep
-
-            // Novels arc (Purple)
-            drawArc(
-                color = Color(0xFFA855F7),
-                startAngle = startAngle,
-                sweepAngle = novelsSweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-        }
-
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "$usedGb GB",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
-            Text(
-                text = "used",
-                fontSize = 9.sp,
-                color = TextSecondary
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -1796,6 +2070,7 @@ fun DownloadQueueCard(
     statusText: String? = null,
     onCancel: (() -> Unit)? = null
 ) {
+    val tokens = LocalGlassTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
 
@@ -1804,27 +2079,12 @@ fun DownloadQueueCard(
             .fillMaxWidth()
             .glassPress(interactionSource)
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                )
-            )
-            .border(
-                width = 0.75.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                ),
-                shape = shape
-            )
+            .background(cardContainerBackground(tokens.isDark))
+            .border(width = 0.75.dp, brush = cardContainerBorder(tokens.isDark), shape = shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
             )
             .padding(14.dp)
@@ -1848,8 +2108,8 @@ fun DownloadQueueCard(
                         width = 1.dp,
                         brush = Brush.verticalGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.45f),
-                                Color.White.copy(alpha = 0.12f)
+                                if (tokens.isDark) Color.White.copy(alpha = 0.45f) else GlassBorderStrong,
+                                if (tokens.isDark) Color.White.copy(alpha = 0.12f) else GlassBorder
                             )
                         ),
                         shape = coverShape
@@ -1858,7 +2118,7 @@ fun DownloadQueueCard(
             ) {
                 Text(
                     text = title.take(1),
-                    color = Color.White.copy(alpha = 0.35f),
+                    color = TextPrimaryStatic.copy(alpha = 0.45f),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -1881,7 +2141,9 @@ fun DownloadQueueCard(
                     text = chapter,
                     style = MaterialTheme.typography.bodyMedium,
                     fontSize = 12.sp,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(6.dp))
 
@@ -1893,8 +2155,8 @@ fun DownloadQueueCard(
                     PanelProgressBar(
                         progress = progress,
                         modifier = Modifier.weight(1f),
-                        fillColor = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.12f),
+                        fillColor = MaterialTheme.colorScheme.primary,
+                        trackColor = PanelSurfaceSubtle,
                         height = 4.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1912,7 +2174,9 @@ fun DownloadQueueCard(
                 Text(
                     text = statusText ?: "$downloadedMb MB of $totalMb MB • $etaMinutes mins left",
                     fontSize = 11.sp,
-                    color = TextTertiary
+                    color = TextTertiary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
@@ -1920,24 +2184,26 @@ fun DownloadQueueCard(
 
             // Action Buttons
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PanelCircleIconButton(
                     icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                    contentDescription = if (isPaused) "Resume download" else "Pause download",
                     size = 36.dp,
                     iconSize = 18.dp,
-                    backgroundColor = Color.White.copy(alpha = 0.08f),
-                    borderColor = Color.White.copy(alpha = 0.18f),
+                    backgroundColor = PanelSurfaceSubtle,
+                    borderColor = GlassBorderStrong,
                     onClick = onPauseToggle
                 )
                 if (onCancel != null) {
                     PanelCircleIconButton(
                         icon = Icons.Default.Close,
+                        contentDescription = "Cancel download",
                         size = 36.dp,
                         iconSize = 16.dp,
-                        backgroundColor = Color.White.copy(alpha = 0.08f),
-                        borderColor = Color.White.copy(alpha = 0.18f),
+                        backgroundColor = PanelSurfaceSubtle,
+                        borderColor = GlassBorderStrong,
                         onClick = onCancel
                     )
                 }

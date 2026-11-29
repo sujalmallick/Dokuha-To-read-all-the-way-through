@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ fun GlassTopBar(
     context: GlassSurfaceContext = GlassSurfaceContext.STANDARD,
     forcedQuality: GlassQuality? = null,
     shape: Shape = LocalGlassTokens.current.shapeMd,
+    backContentDescription: String = "Back",
     trailingActions: @Composable RowScope.() -> Unit = {}
 ) {
     val tokens = LocalGlassTokens.current
@@ -64,7 +67,7 @@ fun GlassTopBar(
             if (onBack != null) {
                 GlassIconButton(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = backContentDescription,
                     onClick = onBack,
                     style = GlassStyle.CLEAR,
                     backdropHint = GlassBackdropHint.AUTO,
@@ -82,6 +85,7 @@ fun GlassTopBar(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = if (onBack == null) 8.dp else 0.dp)
+                    .semantics { heading() }
             )
             trailingActions()
         }
@@ -103,13 +107,20 @@ fun GlassBottomDock(
         GlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
+                .heightIn(min = 64.dp),
             shape = CapsuleShape,
             style = GlassStyle.REGULAR,
             context = GlassSurfaceContext.STANDARD,
             glassState = glassState,
-            forcedQuality = forcedQuality,
-            content = content
-        )
+            forcedQuality = forcedQuality
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 64.dp),
+                contentAlignment = Alignment.Center,
+                content = content
+            )
+        }
     }
 }

@@ -100,8 +100,9 @@ fun GlassSurface(
     )
 
     val baseTint = when {
+        style == GlassStyle.READER_HIGH_CONTRAST ->
+            if (quality == GlassQuality.REDUCED) tokens.readerOverlayTint.copy(alpha = 0.94f) else tokens.readerOverlayTint
         quality == GlassQuality.REDUCED -> tokens.reducedTint
-        style == GlassStyle.READER_HIGH_CONTRAST -> tokens.readerOverlayTint
         style == GlassStyle.SHEET -> tokens.sheetTint
         style == GlassStyle.CLEAR -> tokens.clearTint
         else -> tokens.regularTint
@@ -113,7 +114,9 @@ fun GlassSurface(
         Color.Transparent
     }
 
-    val liveBlurModifier = if (quality == GlassQuality.FULL && glassState != null && style != GlassStyle.READER_HIGH_CONTRAST) {
+    val applyLiveBlur = quality == GlassQuality.FULL && glassState != null && style != GlassStyle.READER_HIGH_CONTRAST
+
+    val liveBlurModifier = if (applyLiveBlur) {
         val blurDp = when (style) {
             GlassStyle.CLEAR -> tokens.clearBlur
             GlassStyle.SHEET -> tokens.sheetBlur
@@ -140,10 +143,10 @@ fun GlassSurface(
         modifier = modifier
             .clip(shape)
             .then(liveBlurModifier)
-            .background(if (quality == GlassQuality.FULL && glassState != null) Color.Transparent else baseTint)
+            .background(if (applyLiveBlur) Color.Transparent else baseTint)
             .background(scrimColor)
             .drawWithCache {
-                if (size.minDimension <= 0f) {
+                if (!size.width.isFinite() || !size.height.isFinite() || size.minDimension <= 0f) {
                     return@drawWithCache onDrawWithContent { drawContent() }
                 }
                 val outline = shape.createOutline(size, layoutDirection, this)

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +44,7 @@ import ui.glass.glassSurface
 import ui.glass.nonGlassPress
 import ui.theme.GlassBorder
 import ui.theme.GlassBorderStrong
+import ui.theme.LocalGlassTokens
 import ui.theme.PanelSurfaceGlassHigh
 import ui.theme.PanelTheme
 import ui.theme.TextPrimary
@@ -56,7 +59,7 @@ val PanelButtonShape = RoundedCornerShape(12.dp)
 
 /**
  * Modern rounded-rectangle action button with 12.dp corner radius.
- * - Crisp Luxe White fill with dark charcoal ink on PRIMARY (professional minimalist luxury)
+ * - Crisp Luxe inversion fill on PRIMARY (White/Dark-ink in Dark mode, Dark-slate/Light-ink in Light mode)
  * - Liquid glass lens on GLASS variant
  * - Modern spring press feedback
  */
@@ -71,13 +74,17 @@ fun PanelButton(
     trailingIcon: ImageVector? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
 ) {
+    val tokens = LocalGlassTokens.current
     val interactionSource = remember { MutableInteractionSource() }
+
+    val primaryFill = if (tokens.isDark) Color.White else MaterialTheme.colorScheme.onBackground
+    val primaryInk = if (tokens.isDark) Color(0xFF090D15) else MaterialTheme.colorScheme.surface
 
     val surfaceModifier = when (variant) {
         ButtonVariant.PRIMARY -> Modifier
             .nonGlassPress(interactionSource)
             .clip(PanelButtonShape)
-            .background(Color.White)
+            .background(primaryFill)
         ButtonVariant.GLASS -> Modifier
             .glassPress(interactionSource)
             .glassSurface(
@@ -93,17 +100,18 @@ fun PanelButton(
     }
 
     val contentColor = when (variant) {
-        ButtonVariant.PRIMARY -> Color(0xFF090D15)
+        ButtonVariant.PRIMARY -> primaryInk
         else -> TextPrimary
     }
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .then(surfaceModifier)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
             )
             .padding(contentPadding),
@@ -129,7 +137,8 @@ fun PanelButton(
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (trailingIcon != null) {
                 Spacer(modifier = Modifier.width(8.dp))
@@ -186,6 +195,7 @@ fun PanelCircleIconButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center

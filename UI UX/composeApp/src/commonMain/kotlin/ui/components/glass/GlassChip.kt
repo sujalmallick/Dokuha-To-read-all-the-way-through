@@ -10,17 +10,20 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,8 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,10 +80,13 @@ fun GlassChip(
 
     Box(
         modifier = modifier
-            .defaultMinSize(minHeight = 36.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else tokens.disabledAlpha }
             .then(pressMod)
+            .semantics { this.selected = selected }
             .clickable(
                 enabled = enabled,
+                role = Role.Checkbox,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
@@ -147,7 +158,7 @@ fun <T> GlassSegmentedControl(
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp),
+            .heightIn(min = 48.dp),
         shape = outerShape,
         style = GlassStyle.REGULAR,
         context = GlassSurfaceContext.STANDARD,
@@ -155,7 +166,7 @@ fun <T> GlassSegmentedControl(
     ) {
         BoxWithConstraints(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(4.dp)
         ) {
             val segmentWidth = maxWidth / options.size
@@ -167,37 +178,54 @@ fun <T> GlassSegmentedControl(
 
             Box(
                 modifier = Modifier
-                    .offset(x = offsetX)
-                    .width(segmentWidth)
-                    .fillMaxHeight()
-                    .clip(indicatorShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                    .border(tokens.borderWidth, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), indicatorShape)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
             ) {
-                options.forEach { option ->
-                    val isSelected = option == selected
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(indicatorShape)
-                            .clickable { onSelect(option) }
-                            .padding(horizontal = 4.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = labelOf(option),
-                            color = if (isSelected) tokens.textOnGlass else tokens.subtextOnGlass,
-                            fontSize = 13.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                Box(
+                    modifier = Modifier
+                        .offset(x = offsetX)
+                        .width(segmentWidth)
+                        .fillMaxHeight()
+                        .clip(indicatorShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                        .border(tokens.borderWidth, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), indicatorShape)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 40.dp)
+                        .selectableGroup(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    options.forEach { option ->
+                        val isSelected = option == selected
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(indicatorShape)
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.Tab,
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { onSelect(option) }
+                                )
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = labelOf(option),
+                                color = if (isSelected) tokens.textOnGlass else tokens.subtextOnGlass,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

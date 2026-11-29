@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Restore
@@ -63,8 +65,10 @@ import ui.glass.PanelGlassState
 import ui.glass.GlassVariant
 import ui.glass.glassDimming
 import ui.glass.glassSurface
-import ui.theme.CapsuleShape
 import ui.theme.LocalGlassTokens
+
+private val ReaderPillOuterShape = RoundedCornerShape(12.dp)
+private val ReaderPillInnerShape = RoundedCornerShape(10.dp)
 
 /**
  * Applies adaptive sheet container styling: dark liquid-glass scrim in dark/OLED themes
@@ -113,7 +117,9 @@ fun ReaderScopeToggle(
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             scopeOptions.forEach { item ->
@@ -216,10 +222,11 @@ fun <T> AdaptiveReaderOptionSelector(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(CapsuleShape)
+                        .clip(ReaderPillOuterShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, CapsuleShape)
-                        .padding(4.dp),
+                        .border(1.dp, MaterialTheme.colorScheme.outline, ReaderPillOuterShape)
+                        .padding(4.dp)
+                        .selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items.forEachIndexed { index, item ->
@@ -227,8 +234,8 @@ fun <T> AdaptiveReaderOptionSelector(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 44.dp)
-                                .clip(CapsuleShape)
+                                .heightIn(min = 48.dp)
+                                .clip(ReaderPillInnerShape)
                                 .background(
                                     if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                     else Color.Transparent
@@ -254,7 +261,9 @@ fun <T> AdaptiveReaderOptionSelector(
                 }
             } else {
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     maxItemsInEachRow = 2
@@ -310,6 +319,7 @@ fun <T> AdaptiveReaderOptionSelector(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingLabelWithCustomBadge(
     label: String,
@@ -325,8 +335,9 @@ fun SettingLabelWithCustomBadge(
     } else {
         label
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.semantics(mergeDescendants = onReset == null) {
             contentDescription = a11yDescription
         }
@@ -336,36 +347,42 @@ fun SettingLabelWithCustomBadge(
             style = MaterialTheme.typography.labelMedium,
             color = labelColor,
             fontSize = fontSize.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.align(Alignment.CenterVertically)
         )
         if (isCustom) {
-            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = "· $customLabel",
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
             if (onReset != null) {
-                Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .heightIn(min = 32.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .align(Alignment.CenterVertically)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clickable(role = Role.Button, onClick = onReset)
-                        .semantics { contentDescription = "$resetLabel $label" }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center
+                        .semantics { contentDescription = "$resetLabel $label" },
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    Text(
-                        text = resetLabel,
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = resetLabel,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -412,7 +429,7 @@ fun ReaderMaskedOverridesNotice(
             )
             Box(
                 modifier = Modifier
-                    .heightIn(min = 36.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button, onClick = onSwitchToThisTitle)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -499,9 +516,9 @@ fun ReaderResetOverridesControl(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clip(CapsuleShape)
+                .clip(ReaderPillOuterShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .border(1.dp, MaterialTheme.colorScheme.outline, CapsuleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, ReaderPillOuterShape)
                 .clickable(role = Role.Button, onClick = onRequestReset)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
@@ -518,7 +535,8 @@ fun ReaderResetOverridesControl(
                 text = stringResource(Res.string.reader_reset_to_defaults),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
             )
         }
     } else {
@@ -530,9 +548,9 @@ fun ReaderResetOverridesControl(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .clip(CapsuleShape)
+                    .clip(ReaderPillOuterShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, CapsuleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, ReaderPillOuterShape)
                     .clickable(role = Role.Button, onClick = onCancelReset)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center
@@ -541,14 +559,15 @@ fun ReaderResetOverridesControl(
                     text = stringResource(Res.string.reader_cancel),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
                 )
             }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .clip(CapsuleShape)
+                    .clip(ReaderPillOuterShape)
                     .background(MaterialTheme.colorScheme.errorContainer)
                     .clickable(role = Role.Button, onClick = onConfirmReset)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -558,7 +577,8 @@ fun ReaderResetOverridesControl(
                     text = stringResource(Res.string.reader_confirm_reset),
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
                 )
             }
         }
