@@ -260,6 +260,7 @@ class MainTabScreen(
                             sources = sources,
                             trending = trending,
                             repository = repository,
+                            sharedGlassState = glassState,
                             onOpenSource = { source -> safePush(SourceDetailScreen(source.id, source.name)) },
                             onSeeAllSources = { safePush(ExtensionsScreen()) },
                             onOpenManga = { manga ->
