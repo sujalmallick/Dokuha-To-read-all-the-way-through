@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -55,8 +57,10 @@ import data.settings.ReaderSettingsScope
 import data.settings.SettingsRepository
 import data.settings.observeResolvedMangaSettings
 import data.settings.resolveReaderSettings
+import core.logging.AppCoroutineExceptionHandler
+import core.logging.launchSafe
+import core.platform.PlatformBackHandler
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
@@ -64,6 +68,7 @@ import panelreader.composeapp.generated.resources.Res
 import panelreader.composeapp.generated.resources.reader_global_settings_section
 import panelreader.composeapp.generated.resources.reader_settings_title
 import ui.components.AdaptiveReaderOptionSelector
+import ui.components.PanelCircleIconButton
 import ui.components.PanelSlider
 import ui.components.PanelSwitch
 import ui.components.PanelTab
@@ -122,7 +127,7 @@ fun ReaderSettingsSheetCard(
     val glassState = rememberPanelGlassState()
     val repo = settingsRepository ?: remember { FakeSettingsRepository() }
     val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
-    val coroutineScope = rememberCoroutineScope()
+    val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
 
     // Open on "All titles" by default so users don't create hidden overrides accidentally,
     // unless the title already has per-title overrides.
@@ -239,7 +244,7 @@ fun ReaderSettingsSheetCard(
                 isCustom = titleKey != null && resolved.isReadingModeCustom,
                 onReset = if (titleKey != null) {
                     {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                             prefsRepo.updatePrefs(titleKey) { it.copy(readingMode = null) }
                         }
                     }
@@ -254,7 +259,7 @@ fun ReaderSettingsSheetCard(
                 onItemSelected = { idx ->
                     val chosen = readingModes[idx]
                     if (isTitleScope) {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                             prefsRepo.updatePrefs(titleKey) { it.copy(readingMode = chosen) }
                         }
                     } else {
@@ -279,7 +284,7 @@ fun ReaderSettingsSheetCard(
                 isCustom = titleKey != null && resolved.isColorFilterCustom,
                 onReset = if (titleKey != null) {
                     {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                             prefsRepo.updatePrefs(titleKey) { it.copy(colorFilter = null) }
                         }
                     }
@@ -295,7 +300,7 @@ fun ReaderSettingsSheetCard(
                 onItemSelected = { idx ->
                     val chosen = colorFilters[idx]
                     if (isTitleScope) {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                             prefsRepo.updatePrefs(titleKey) { it.copy(colorFilter = chosen) }
                         }
                     } else {
@@ -326,7 +331,7 @@ fun ReaderSettingsSheetCard(
                         isCustom = titleKey != null && resolved.isSidePaddingCustom,
                         onReset = if (titleKey != null) {
                             {
-                                coroutineScope.launch {
+                                coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                                     prefsRepo.updatePrefs(titleKey) { it.copy(sidePadding = null) }
                                 }
                             }
@@ -343,7 +348,7 @@ fun ReaderSettingsSheetCard(
                     value = sidePadding,
                     onValueChange = { newPadding ->
                         if (isTitleScope) {
-                            coroutineScope.launch {
+                            coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                                 prefsRepo.updatePrefs(titleKey) { it.copy(sidePadding = newPadding) }
                             }
                         } else {
@@ -372,7 +377,7 @@ fun ReaderSettingsSheetCard(
                         fontSize = 14,
                         onReset = if (titleKey != null) {
                             {
-                                coroutineScope.launch {
+                                coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                                     prefsRepo.updatePrefs(titleKey) { it.copy(splitDoubleSpread = null) }
                                 }
                             }
@@ -388,7 +393,7 @@ fun ReaderSettingsSheetCard(
                     checked = splitDoubleSpread,
                     onCheckedChange = { enabled ->
                         if (isTitleScope) {
-                            coroutineScope.launch {
+                            coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                                 prefsRepo.updatePrefs(titleKey) { it.copy(splitDoubleSpread = enabled) }
                             }
                         } else {
@@ -417,7 +422,7 @@ fun ReaderSettingsSheetCard(
                             fontSize = 14,
                             onReset = if (titleKey != null) {
                                 {
-                                    coroutineScope.launch {
+                                    coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                                         prefsRepo.updatePrefs(titleKey) { it.copy(dualPageOffset = null) }
                                     }
                                 }
@@ -433,7 +438,7 @@ fun ReaderSettingsSheetCard(
                         checked = dualPageOffset,
                         onCheckedChange = { enabled ->
                             if (isTitleScope) {
-                                coroutineScope.launch {
+                                coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                                     prefsRepo.updatePrefs(titleKey) { it.copy(dualPageOffset = enabled) }
                                 }
                             } else {
@@ -453,7 +458,7 @@ fun ReaderSettingsSheetCard(
                     onCancelReset = { pendingResetConfirm = false },
                     onConfirmReset = {
                         pendingResetConfirm = false
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "ReaderSettingsSheet", onError = {}) {
                             prefsRepo.resetPrefs(titleKey)
                         }
                     }
@@ -637,20 +642,51 @@ fun ReaderSettingsScreenContent(
     onTabSelected: (PanelTab) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Box(
+    PlatformBackHandler(onBack = onDismiss)
+
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.BottomCenter
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        ReaderSettingsSheetCard(
-            settingsRepository = settingsRepository,
-            titleKey = titleKey,
-            readerPrefsRepository = readerPrefsRepository,
+        Row(
             modifier = Modifier
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp)
-        )
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PanelCircleIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                size = 48.dp,
+                iconSize = 20.dp,
+                onClick = onDismiss
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = stringResource(Res.string.reader_settings_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            ReaderSettingsSheetCard(
+                settingsRepository = settingsRepository,
+                titleKey = titleKey,
+                readerPrefsRepository = readerPrefsRepository,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+        }
     }
 }
 

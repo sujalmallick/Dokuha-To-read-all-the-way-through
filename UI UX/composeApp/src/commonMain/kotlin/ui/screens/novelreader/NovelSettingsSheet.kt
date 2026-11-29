@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.sp
 import data.settings.FakeReaderPrefsRepository
 import data.settings.FakeSettingsRepository
 import data.settings.NovelFont
+import core.logging.AppCoroutineExceptionHandler
+import core.logging.launchSafe
 import data.settings.NovelReaderTheme
 import data.settings.ReaderPrefsRepository
 import data.settings.ReaderSettingsScope
@@ -106,7 +108,7 @@ fun NovelSettingsSheetCard(
     val glassState = rememberPanelGlassState()
     val repo = settingsRepository ?: remember { FakeSettingsRepository() }
     val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
-    val coroutineScope = rememberCoroutineScope()
+    val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
 
     var pendingResetConfirm by rememberSaveable(titleKey) { mutableStateOf(false) }
 
@@ -183,7 +185,7 @@ fun NovelSettingsSheetCard(
                 isCustom = titleKey != null && resolved.isNovelThemeCustom,
                 onReset = if (titleKey != null) {
                     {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                             prefsRepo.updatePrefs(titleKey) { it.copy(novelTheme = null) }
                         }
                     }
@@ -199,7 +201,7 @@ fun NovelSettingsSheetCard(
                 onItemSelected = { idx ->
                     val chosen = themes[idx]
                     if (isTitleScope) {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                             prefsRepo.updatePrefs(titleKey) { it.copy(novelTheme = chosen) }
                         }
                     } else {
@@ -217,7 +219,7 @@ fun NovelSettingsSheetCard(
                 isCustom = titleKey != null && resolved.isNovelFontCustom,
                 onReset = if (titleKey != null) {
                     {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                             prefsRepo.updatePrefs(titleKey) { it.copy(novelFont = null) }
                         }
                     }
@@ -233,7 +235,7 @@ fun NovelSettingsSheetCard(
                 onItemSelected = { idx ->
                     val chosen = fonts[idx]
                     if (isTitleScope) {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                             prefsRepo.updatePrefs(titleKey) { it.copy(novelFont = chosen) }
                         }
                     } else {
@@ -264,7 +266,7 @@ fun NovelSettingsSheetCard(
                         isCustom = titleKey != null && resolved.isNovelFontSizeCustom,
                         onReset = if (titleKey != null) {
                             {
-                                coroutineScope.launch {
+                                coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                                     prefsRepo.updatePrefs(titleKey) { it.copy(novelFontSize = null) }
                                 }
                             }
@@ -282,7 +284,7 @@ fun NovelSettingsSheetCard(
                     onValueChange = { fraction ->
                         val size = (12f + fraction * 14f).roundToInt().toFloat().coerceIn(12f, 26f)
                         if (isTitleScope) {
-                            coroutineScope.launch {
+                            coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                                 prefsRepo.updatePrefs(titleKey) { it.copy(novelFontSize = size) }
                             }
                         } else {
@@ -307,7 +309,7 @@ fun NovelSettingsSheetCard(
                         isCustom = titleKey != null && resolved.isNovelLineHeightCustom,
                         onReset = if (titleKey != null) {
                             {
-                                coroutineScope.launch {
+                                coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                                     prefsRepo.updatePrefs(titleKey) { it.copy(novelLineHeight = null) }
                                 }
                             }
@@ -326,7 +328,7 @@ fun NovelSettingsSheetCard(
                     onValueChange = { fraction ->
                         val lh = (1.2f + fraction * 1.0f).coerceIn(1.2f, 2.2f)
                         if (isTitleScope) {
-                            coroutineScope.launch {
+                            coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                                 prefsRepo.updatePrefs(titleKey) { it.copy(novelLineHeight = lh) }
                             }
                         } else {
@@ -346,7 +348,7 @@ fun NovelSettingsSheetCard(
                     onCancelReset = { pendingResetConfirm = false },
                     onConfirmReset = {
                         pendingResetConfirm = false
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(tag = "NovelSettingsSheet", onError = {}) {
                             prefsRepo.resetPrefs(titleKey)
                         }
                     }

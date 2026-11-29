@@ -335,7 +335,7 @@ internal fun MangaPageErrorCard(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(PanelSurfaceSubtle)
                     .border(1.dp, GlassBorderStrong, RoundedCornerShape(10.dp))
