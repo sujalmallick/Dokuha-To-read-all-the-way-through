@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,11 +22,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -47,27 +52,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import core.platform.PlatformBackHandler
 import core.source.SourceChapter
 import core.source.SourceManga
 import core.download.DownloadManager
-import core.download.DownloadStatus
 import ui.components.PanelCircleIconButton
 import ui.components.glass.GlassStyle
 import ui.components.glass.GlassSurface
 import ui.glass.GlassSurfaceContext
 import ui.theme.BottomSheetShape
-import ui.theme.CapsuleShape
-import ui.theme.GlassBorder
-import ui.theme.GlassBorderStrong
-import ui.theme.PanelBackground
-import ui.theme.TextMuted
-import ui.theme.TextPrimary
-import ui.theme.TextSecondary
-import ui.theme.TextTertiary
+import ui.theme.LocalGlassTokens
 
 enum class DownloadPreset {
     NEXT_1,
@@ -94,12 +93,12 @@ fun BatchDownloadSheet(
     val customSelectedUrls = remember(visible) { mutableStateListOf<String>() }
 
     // Helper to determine un-downloaded chapters
-    val undownloadedChapters = remember(chapters, queue, completed) {
+    val undownloadedChapters = remember(chapters, queue, completed, manga.url) {
         chapters.filter { ch ->
-            val jobId = "${manga.url}::${ch.url}"
-            val isCompleted = completed.any { it.id == jobId }
-            val isQueued = queue.any { it.id == jobId }
-            !isCompleted && !isQueued
+            val isDownloaded = downloadManager.isChapterDownloaded(manga.url, ch.url)
+            val isCompleted = completed.any { it.chapter.url == ch.url && it.manga.url == manga.url }
+            val isQueued = queue.any { it.chapter.url == ch.url && it.manga.url == manga.url }
+            !isDownloaded && !isCompleted && !isQueued
         }
     }
 
@@ -116,22 +115,26 @@ fun BatchDownloadSheet(
 
     val estimatedMb = targetChapters.size * 24
     val freeGb = (storageInfo.totalGb - storageInfo.usedGb).coerceAtLeast(0f)
+    val tokens = LocalGlassTokens.current
+
+    PlatformBackHandler(enabled = visible, onBack = onDismiss)
 
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
         exit = fadeOut()
     ) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.60f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-        ) {
+        Box(modifier = modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.60f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
             AnimatedVisibility(
                 visible = visible,
                 enter = slideInVertically(initialOffsetY = { it }),
@@ -141,6 +144,9 @@ fun BatchDownloadSheet(
                 GlassSurface(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .widthIn(max = 600.dp)
+                        .heightIn(max = 640.dp)
+                        .statusBarsPadding()
                         .navigationBarsPadding()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -154,6 +160,7 @@ fun BatchDownloadSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
                             .padding(horizontal = 20.dp, vertical = 14.dp)
                     ) {
                         // Sheet Drag Handle
@@ -161,8 +168,8 @@ fun BatchDownloadSheet(
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
                                 .size(width = 38.dp, height = 4.dp)
-                                .clip(CapsuleShape)
-                                .background(Color.White.copy(alpha = 0.25f))
+                                .clip(RoundedCornerShape(50))
+                                .background(tokens.borderMid)
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -173,29 +180,32 @@ fun BatchDownloadSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Batch Download",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = manga.title,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
 
+                            Spacer(modifier = Modifier.width(8.dp))
+
                             PanelCircleIconButton(
                                 icon = Icons.Default.Close,
-                                size = 36.dp,
-                                iconSize = 18.dp,
-                                backgroundColor = Color.White.copy(alpha = 0.08f),
-                                borderColor = Color.White.copy(alpha = 0.16f),
+                                size = 48.dp,
+                                iconSize = 20.dp,
+                                backgroundColor = tokens.clearTint,
+                                borderColor = tokens.borderMid,
+                                contentDescription = "Close",
                                 onClick = onDismiss
                             )
                         }
@@ -207,8 +217,8 @@ fun BatchDownloadSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.05f))
-                                .border(0.75.dp, GlassBorder, RoundedCornerShape(12.dp))
+                                .background(tokens.clearTint)
+                                .border(0.75.dp, tokens.borderMid, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -223,13 +233,17 @@ fun BatchDownloadSheet(
                                 text = "Est. Download: ~${estimatedMb} MB",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
-                            Spacer(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Free: ${(kotlin.math.round(freeGb * 10) / 10.0)} GB",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
 
@@ -240,7 +254,7 @@ fun BatchDownloadSheet(
                             text = "Download Preset",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -316,8 +330,8 @@ fun BatchDownloadSheet(
                                     .fillMaxWidth()
                                     .heightIn(max = 160.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.03f))
-                                    .border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp))
+                                    .background(tokens.clearTint)
+                                    .border(0.5.dp, tokens.borderMid, RoundedCornerShape(12.dp))
                                     .padding(vertical = 4.dp)
                             ) {
                                 items(chapters, key = { it.url }) { ch ->
@@ -327,7 +341,8 @@ fun BatchDownloadSheet(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable(enabled = !isDownloaded) {
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .clickable(enabled = !isDownloaded, role = Role.Checkbox) {
                                                 if (isSelected) customSelectedUrls.remove(ch.url)
                                                 else customSelectedUrls.add(ch.url)
                                             }
@@ -341,11 +356,11 @@ fun BatchDownloadSheet(
                                                 .clip(RoundedCornerShape(6.dp))
                                                 .background(
                                                     if (isSelected || isDownloaded) primaryColor
-                                                    else Color.White.copy(alpha = 0.08f)
+                                                    else tokens.clearTint
                                                 )
                                                 .border(
                                                     1.dp,
-                                                    if (isSelected || isDownloaded) primaryColor else GlassBorder,
+                                                    if (isSelected || isDownloaded) primaryColor else tokens.borderMid,
                                                     RoundedCornerShape(6.dp)
                                                 ),
                                             contentAlignment = Alignment.Center
@@ -354,7 +369,7 @@ fun BatchDownloadSheet(
                                                 Icon(
                                                     imageVector = Icons.Default.Check,
                                                     contentDescription = null,
-                                                    tint = Color.White,
+                                                    tint = MaterialTheme.colorScheme.onPrimary,
                                                     modifier = Modifier.size(14.dp)
                                                 )
                                             }
@@ -365,11 +380,14 @@ fun BatchDownloadSheet(
                                         Text(
                                             text = ch.name,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = if (isDownloaded) TextMuted else TextPrimary,
-                                            modifier = Modifier.weight(1f)
+                                            color = if (isDownloaded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
 
                                         if (isDownloaded) {
+                                            Spacer(modifier = Modifier.width(8.dp))
                                             Text(
                                                 text = "Downloaded",
                                                 style = MaterialTheme.typography.labelSmall,
@@ -395,29 +413,22 @@ fun BatchDownloadSheet(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp)
+                                .heightIn(min = 50.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(
-                                    if (canDownload) {
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color.White,
-                                                Color(0xFFE2E8F0)
-                                            )
-                                        )
-                                    } else {
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.2f),
-                                                Color.White.copy(alpha = 0.1f)
-                                            )
-                                        )
-                                    }
+                                    if (canDownload) MaterialTheme.colorScheme.primary
+                                    else tokens.clearTint
                                 )
-                                .clickable(enabled = canDownload) {
+                                .border(
+                                    width = if (canDownload) 0.dp else 1.dp,
+                                    color = if (canDownload) Color.Transparent else tokens.borderMid,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .clickable(enabled = canDownload, role = Role.Button) {
                                     downloadManager.enqueue(manga, targetChapters)
                                     onDismiss()
-                                },
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
@@ -427,15 +438,17 @@ fun BatchDownloadSheet(
                                 Icon(
                                     imageVector = Icons.Default.Download,
                                     contentDescription = null,
-                                    tint = if (canDownload) Color.Black else TextMuted,
+                                    tint = if (canDownload) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = buttonText,
-                                    color = if (canDownload) Color.Black else TextMuted,
+                                    color = if (canDownload) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -459,22 +472,23 @@ private fun PresetSelectionRow(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(14.dp)
-
+    val tokens = LocalGlassTokens.current
     val primaryColor = MaterialTheme.colorScheme.primary
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .clip(shape)
             .background(
-                if (isSelected) Color.White.copy(alpha = 0.10f)
-                else Color.White.copy(alpha = 0.03f)
+                if (isSelected) primaryColor.copy(alpha = 0.14f)
+                else tokens.clearTint
             )
             .border(
                 width = if (isSelected) 1.dp else 0.75.dp,
-                color = if (isSelected) primaryColor else GlassBorder,
+                color = if (isSelected) primaryColor else tokens.borderMid,
                 shape = shape
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -485,7 +499,7 @@ private fun PresetSelectionRow(
                 .clip(CircleShape)
                 .border(
                     width = 1.5.dp,
-                    color = if (isSelected) primaryColor else GlassBorderStrong,
+                    color = if (isSelected) primaryColor else tokens.borderMid,
                     shape = CircleShape
                 ),
             contentAlignment = Alignment.Center
@@ -507,13 +521,13 @@ private fun PresetSelectionRow(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (enabled) TextPrimary else TextMuted
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -525,7 +539,7 @@ private fun PresetSelectionRow(
             text = sizeEstimate,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Medium,
-            color = if (isSelected) primaryColor else TextTertiary
+            color = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
