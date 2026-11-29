@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -20,12 +23,15 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.ViewCarousel
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.screen.Screen
@@ -54,19 +60,25 @@ class SettingsScreen : Screen {
         val defaultReadingMode by repository.defaultReadingMode.collectAsState()
         val cacheSize by repository.cacheSize.collectAsState()
 
+        val pushUnique: (Screen) -> Unit = { target ->
+            if (navigator.lastItem::class != target::class) {
+                navigator.push(target)
+            }
+        }
+
         SettingsScreenContent(
             themeModeName = themeMode.name.lowercase().replaceFirstChar { it.uppercase() },
             readingModeName = defaultReadingMode.label,
             cacheSize = cacheSize,
             onBack = { navigator.pop() },
-            onNavigateAppearance = { navigator.push(AppearanceSettingsScreen()) },
-            onNavigateReader = { navigator.push(GlobalReaderSettingsScreen()) },
-            onNavigateLibrary = { navigator.push(LibrarySettingsScreen()) },
-            onNavigateDownloads = { navigator.push(DownloadsSettingsScreen()) },
-            onNavigateSources = { navigator.push(SourcesSettingsScreen()) },
-            onNavigateBackup = { navigator.push(BackupSettingsScreen()) },
-            onNavigateStorage = { navigator.push(StorageSettingsScreen()) },
-            onNavigateAbout = { navigator.push(AboutSettingsScreen()) }
+            onNavigateAppearance = { pushUnique(AppearanceSettingsScreen()) },
+            onNavigateReader = { pushUnique(GlobalReaderSettingsScreen()) },
+            onNavigateLibrary = { pushUnique(LibrarySettingsScreen()) },
+            onNavigateDownloads = { pushUnique(DownloadsSettingsScreen()) },
+            onNavigateSources = { pushUnique(SourcesSettingsScreen()) },
+            onNavigateBackup = { pushUnique(BackupSettingsScreen()) },
+            onNavigateStorage = { pushUnique(StorageSettingsScreen()) },
+            onNavigateAbout = { pushUnique(AboutSettingsScreen()) }
         )
     }
 }
@@ -88,22 +100,27 @@ fun SettingsScreenContent(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberLazyListState()
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             state = scrollState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
         ) {
             // Glass search field at top of Settings
             item {
                 Box(
                     modifier = Modifier
+                        .widthIn(max = 680.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 8.dp)
                 ) {
@@ -128,11 +145,14 @@ fun SettingsScreenContent(
 
             if (!anyMatch) {
                 item {
-                    androidx.compose.material3.Text(
+                    Text(
                         text = "No matching settings for \"$q\"",
-                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                        color = ui.theme.TextSecondary,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 20.dp)
                     )
                 }
             }
@@ -140,8 +160,13 @@ fun SettingsScreenContent(
             // General & Experience Group
             if (showAppearance || showReader || showLibrary) {
                 item {
-                    SectionHeader(text = "Experience")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxWidth()
+                    ) {
+                        SectionHeader(text = "Experience")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         SettingsGroup {
                             var needsSep = false
                             if (showAppearance) {
@@ -174,6 +199,7 @@ fun SettingsScreenContent(
                                     onClick = onNavigateLibrary
                                 )
                             }
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
@@ -183,8 +209,13 @@ fun SettingsScreenContent(
             // Content & Storage Group
             if (showDownloads || showSources || showBackup || showStorage) {
                 item {
-                    SectionHeader(text = "Content & Storage")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxWidth()
+                    ) {
+                        SectionHeader(text = "Content & Storage")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         SettingsGroup {
                             var needsSep = false
                             if (showDownloads) {
@@ -226,6 +257,7 @@ fun SettingsScreenContent(
                                     onClick = onNavigateStorage
                                 )
                             }
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
@@ -235,15 +267,21 @@ fun SettingsScreenContent(
             // Information
             if (showAbout) {
                 item {
-                    SectionHeader(text = "Application")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
-                            SettingsRow.Navigation(
-                                title = "About",
-                                subtitle = "v1.0.0 (Dokuha) • Open source licenses",
-                                icon = Icons.Default.Info,
-                                onClick = onNavigateAbout
-                            )
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxWidth()
+                    ) {
+                        SectionHeader(text = "Application")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                SettingsRow.Navigation(
+                                    title = "About",
+                                    subtitle = "v1.0.0 (Dokuha) • Open source licenses",
+                                    icon = Icons.Default.Info,
+                                    onClick = onNavigateAbout
+                                )
+                            }
                         }
                     }
                 }
