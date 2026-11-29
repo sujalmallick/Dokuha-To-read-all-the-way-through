@@ -8,7 +8,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,7 +30,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -63,8 +70,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
@@ -75,7 +84,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,16 +98,20 @@ import core.source.SourceChapter
 import core.source.SourceManga
 import core.download.DownloadManager
 import core.download.DownloadStatus
+import core.platform.PlatformBackHandler
+import core.platform.currentTimeMillis
 import data.mock.PanelRepository
 import kotlinx.coroutines.flow.onEach
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
+import ui.components.ButtonVariant
 import ui.components.ChapterRowItem
 import ui.components.PanelCircleIconButton
 import ui.components.glass.GlassDialog
 import ui.components.glass.GlassSnackbarHost
 import ui.theme.LocalGlassTokens
 import ui.components.PanelButton
+import ui.glass.BindGlassScrollState
 import ui.glass.glassPress
 import ui.glass.glassSource
 import ui.glass.nonGlassPress
@@ -127,8 +142,18 @@ data class TitleDetailsScreen(
         val repository: PanelRepository = koinInject()
         val downloadManager: DownloadManager = koinInject()
         val trackerRepository: data.tracker.TrackerRepository = koinInject()
+        val settingsRepository: data.settings.SettingsRepository = koinInject()
+        val isIncognito by settingsRepository.incognitoMode.collectAsState()
         val scope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         val snackbarHostState = remember { SnackbarHostState() }
+        var lastNavMs by remember { mutableLongStateOf(0L) }
+        val runGuardedNav: (() -> Unit) -> Unit = { action ->
+            val now = currentTimeMillis()
+            if (now - lastNavMs > 500L) {
+                lastNavMs = now
+                action()
+            }
+        }
         var refreshTrigger by remember { mutableIntStateOf(0) }
         var isLoadingDetails by remember(mangaUrl, sourceId, refreshTrigger) { mutableStateOf(true) }
         var isLoadingChapters by remember(mangaUrl, sourceId, refreshTrigger) { mutableStateOf(true) }
@@ -180,18 +205,25 @@ data class TitleDetailsScreen(
             isLoadingChapters = isLoadingChapters,
             downloadManager = downloadManager,
             isInLibrary = isInLibrary,
+            isIncognito = isIncognito,
             trackerRepository = trackerRepository,
             onRefresh = { refreshTrigger++ },
             onMarkChaptersRead = { urls, isRead ->
-                scope.launchSafe(
-                    tag = "TitleDetailsScreen",
-                    onError = {
-                        scope.launchSafe("TitleDetailsScreen", onError = {}) {
-                            snackbarHostState.showSnackbar("Could not update chapter status. Please try again.")
-                        }
+                if (isIncognito) {
+                    scope.launchSafe("TitleDetailsScreen", onError = {}) {
+                        snackbarHostState.showSnackbar("Incognito mode active — chapter read status won't be saved.")
                     }
-                ) {
-                    repository.markChaptersRead(urls, isRead)
+                } else {
+                    scope.launchSafe(
+                        tag = "TitleDetailsScreen",
+                        onError = {
+                            scope.launchSafe("TitleDetailsScreen", onError = {}) {
+                                snackbarHostState.showSnackbar("Could not update chapter status. Please try again.")
+                            }
+                        }
+                    ) {
+                        repository.markChaptersRead(urls, isRead)
+                    }
                 }
             },
             onToggleLibrary = {
@@ -213,26 +245,30 @@ data class TitleDetailsScreen(
                 }
             },
             snackbarHostState = snackbarHostState,
-            onBack = { navigator.pop() },
+            onBack = { runGuardedNav { navigator.pop() } },
             onReadChapter = { chapter ->
-                val effectiveSourceId = manga?.sourceId?.takeIf { it != 0L }?.toString()
-                    ?: sourceId
-                    ?: initialSourceId.takeIf { it != 0L }?.toString()
-                if (manga?.isNovel == true) {
-                    navigator.push(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, mangaUrl, effectiveSourceId))
-                } else {
-                    navigator.push(WebtoonReaderScreen(mangaUrl, chapter.url, chapter.name, effectiveSourceId))
+                runGuardedNav {
+                    val effectiveSourceId = manga?.sourceId?.takeIf { it != 0L }?.toString()
+                        ?: sourceId
+                        ?: initialSourceId.takeIf { it != 0L }?.toString()
+                    if (manga?.isNovel == true) {
+                        navigator.push(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, mangaUrl, effectiveSourceId))
+                    } else {
+                        navigator.push(WebtoonReaderScreen(mangaUrl, chapter.url, chapter.name, effectiveSourceId))
+                    }
                 }
             },
             onOpenAdaptation = { target ->
-                navigator.push(
-                    TitleDetailsScreen(
-                        mangaUrl = target.url,
-                        initialTitle = target.title,
-                        initialThumbnailUrl = target.thumbnailUrl,
-                        sourceId = if (target.sourceId != 0L) target.sourceId.toString() else null
+                runGuardedNav {
+                    navigator.push(
+                        TitleDetailsScreen(
+                            mangaUrl = target.url,
+                            initialTitle = target.title,
+                            initialThumbnailUrl = target.thumbnailUrl,
+                            sourceId = if (target.sourceId != 0L) target.sourceId.toString() else null
+                        )
                     )
-                )
+                }
             },
             onDownloadChapter = { chapter ->
                 val targetManga = manga ?: SourceManga(
@@ -264,6 +300,7 @@ enum class ChapterFilterMode(val label: String) {
     DOWNLOADED("Downloaded")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TitleDetailsScreenContent(
     manga: SourceManga?,
@@ -273,6 +310,7 @@ fun TitleDetailsScreenContent(
     isLoadingDetails: Boolean = false,
     isLoadingChapters: Boolean = false,
     isInLibrary: Boolean = false,
+    isIncognito: Boolean = false,
     onRefresh: () -> Unit = {},
     onMarkChaptersRead: (List<String>, Boolean) -> Unit = { _, _ -> },
     onToggleLibrary: () -> Unit = {},
@@ -286,16 +324,36 @@ fun TitleDetailsScreenContent(
     downloadManager: DownloadManager = koinInject(),
     trackerRepository: data.tracker.TrackerRepository? = null
 ) {
+    val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
-    var isDescriptionExpanded by remember { mutableStateOf(false) }
-    var showBatchDownloadSheet by remember { mutableStateOf(false) }
-    var showCatchUpSheet by remember { mutableStateOf(false) }
-    var showTrackSheet by remember { mutableStateOf(false) }
+    val lazyListState = rememberLazyListState()
+    BindGlassScrollState(glassState, lazyListState)
+
+    var isDescriptionExpanded by rememberSaveable { mutableStateOf(false) }
+    var showBatchDownloadSheet by rememberSaveable { mutableStateOf(false) }
+    var showCatchUpSheet by rememberSaveable { mutableStateOf(false) }
+    var showTrackSheet by rememberSaveable { mutableStateOf(false) }
     var chapterToDeleteDownload by remember { mutableStateOf<SourceChapter?>(null) }
     var showDeleteAllDownloadsDialog by remember { mutableStateOf(false) }
     var downloadMutationTick by remember { mutableIntStateOf(0) }
-    var chapterFilter by remember { mutableStateOf(ChapterFilterMode.ALL) }
-    var sortAscending by remember { mutableStateOf(false) }
+    var chapterFilterName by rememberSaveable { mutableStateOf(ChapterFilterMode.ALL.name) }
+    val chapterFilter = ChapterFilterMode.entries.firstOrNull { it.name == chapterFilterName } ?: ChapterFilterMode.ALL
+    var sortAscending by rememberSaveable { mutableStateOf(false) }
+
+    val hasAnyModalOpen = showBatchDownloadSheet ||
+        showCatchUpSheet ||
+        showTrackSheet ||
+        chapterToDeleteDownload != null ||
+        showDeleteAllDownloadsDialog
+    PlatformBackHandler(enabled = hasAnyModalOpen) {
+        when {
+            chapterToDeleteDownload != null -> chapterToDeleteDownload = null
+            showDeleteAllDownloadsDialog -> showDeleteAllDownloadsDialog = false
+            showTrackSheet -> showTrackSheet = false
+            showCatchUpSheet -> showCatchUpSheet = false
+            showBatchDownloadSheet -> showBatchDownloadSheet = false
+        }
+    }
 
     val downloadQueue by downloadManager.queue.collectAsState()
     val completedDownloads by downloadManager.completedDownloads.collectAsState()
@@ -333,13 +391,16 @@ fun TitleDetailsScreenContent(
         if (sortAscending) filtered.reversed() else filtered
     }
 
+    val backgroundColor = MaterialTheme.colorScheme.background
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(backgroundColor)
     ) {
         // LAYER 1: Scrolling Content Layer (Glass Sampling Source)
         LazyColumn(
+            state = lazyListState,
             modifier = Modifier
                 .fillMaxSize()
                 .glassSource(glassState),
@@ -359,7 +420,7 @@ fun TitleDetailsScreenContent(
                         modifier = Modifier.fillMaxSize()
                     )
 
-                    // Vertical bottom gradient overlay into dark navy
+                    // Vertical bottom gradient overlay into theme background
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -367,8 +428,8 @@ fun TitleDetailsScreenContent(
                                 brush = Brush.verticalGradient(
                                     0.0f to Color.Transparent,
                                     0.4f to Color.Transparent,
-                                    0.75f to PanelBackground.copy(alpha = 0.8f),
-                                    1.0f to PanelBackground
+                                    0.75f to backgroundColor.copy(alpha = 0.8f),
+                                    1.0f to backgroundColor
                                 )
                             )
                     )
@@ -388,7 +449,7 @@ fun TitleDetailsScreenContent(
                         text = displayManga.title,
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         fontSize = 26.sp
                     )
 
@@ -406,7 +467,7 @@ fun TitleDetailsScreenContent(
                     }
                     Text(
                         text = statusText,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -416,7 +477,7 @@ fun TitleDetailsScreenContent(
                     // Secondary text replacing genre chips
                     Text(
                         text = displayManga.genres.joinToString(" · "),
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 13.sp
                     )
 
@@ -424,7 +485,7 @@ fun TitleDetailsScreenContent(
 
                     // Primary CTA Row: "Start Reading" / "Continue Reading Ch. X" & "Recap"
                     val ctaLabel = when {
-                        ctaTargetChapter == null -> "No Chapters"
+                        ctaTargetChapter == null -> if (isLoadingChapters) "Loading..." else "No Chapters"
                         lastReadChronoIndex >= 0 -> {
                             val chLabel = if (ctaTargetChapter.chapterNumber > 0f) {
                                 "Ch. ${ctaTargetChapter.chapterNumber.toString().removeSuffix(".0")}"
@@ -436,34 +497,29 @@ fun TitleDetailsScreenContent(
                         else -> "Start Reading"
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    val ctaButton: @Composable (Modifier) -> Unit = { btnModifier ->
                         PanelButton(
                             text = ctaLabel,
                             icon = Icons.Default.PlayArrow,
+                            variant = if (ctaTargetChapter != null) ButtonVariant.PRIMARY else ButtonVariant.OUTLINE,
                             onClick = {
                                 if (ctaTargetChapter != null) {
                                     onReadChapter(ctaTargetChapter)
                                 }
                             },
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = btnModifier.heightIn(min = 50.dp)
                         )
-
-                        // Feature 5: "Previously On..." Catch-up Button
+                    }
+                    val recapButton: @Composable (Modifier) -> Unit = { btnModifier ->
                         Box(
-                            modifier = Modifier
-                                .height(50.dp)
+                            modifier = btnModifier
+                                .heightIn(min = 50.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, GlassBorderStrong, RoundedCornerShape(12.dp))
-                                .clickable { showCatchUpSheet = true }
-                                .padding(horizontal = 14.dp),
+                                .background(tokens.clearTint)
+                                .border(1.dp, tokens.borderMid, RoundedCornerShape(12.dp))
+                                .clickable(role = Role.Button) { showCatchUpSheet = true }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
@@ -481,8 +537,32 @@ fun TitleDetailsScreenContent(
                                     text = "Recap",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                        }
+                    }
+
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val stackCtaRow = maxWidth < 340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+                        if (stackCtaRow) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                ctaButton(Modifier.fillMaxWidth())
+                                recapButton(Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ctaButton(Modifier.weight(1f))
+                                recapButton(Modifier)
                             }
                         }
                     }
@@ -526,12 +606,12 @@ fun TitleDetailsScreenContent(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(primaryColor.copy(alpha = 0.14f))
                                     .border(1.dp, primaryColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                    .clickable { onReadChapter(firstChapter) }
-                                    .padding(horizontal = 12.dp),
+                                    .clickable(role = Role.Button) { onReadChapter(firstChapter) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -546,12 +626,12 @@ fun TitleDetailsScreenContent(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(primaryColor.copy(alpha = 0.14f))
                                     .border(1.dp, primaryColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                    .clickable { onReadChapter(latestChapter) }
-                                    .padding(horizontal = 12.dp),
+                                    .clickable(role = Role.Button) { onReadChapter(latestChapter) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -566,15 +646,17 @@ fun TitleDetailsScreenContent(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (adaptationManga != null) {
+                        Spacer(modifier = Modifier.height(16.dp))
 
-                    // Feature 4: Comic ↔ Novel Adaptation Bridge Card
-                    AdaptationBridgeCard(
-                        currentManga = displayManga,
-                        adaptationManga = adaptationManga,
-                        onOpenAdaptation = onOpenAdaptation,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        // Feature 4: Comic ↔ Novel Adaptation Bridge Card
+                        AdaptationBridgeCard(
+                            currentManga = displayManga,
+                            adaptationManga = adaptationManga,
+                            onOpenAdaptation = onOpenAdaptation,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(24.dp))
 
@@ -583,7 +665,7 @@ fun TitleDetailsScreenContent(
                         text = "About",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -594,22 +676,27 @@ fun TitleDetailsScreenContent(
                         Text(
                             text = description,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = if (isDescriptionExpanded) Int.MAX_VALUE else 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (description.length > 80) {
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isDescriptionExpanded) "Show Less" else "More",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                            Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable { isDescriptionExpanded = !isDescriptionExpanded }
-                                    .padding(vertical = 2.dp)
-                            )
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable(role = Role.Button) { isDescriptionExpanded = !isDescriptionExpanded }
+                                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    text = if (isDescriptionExpanded) "Show Less" else "More",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
 
@@ -625,15 +712,19 @@ fun TitleDetailsScreenContent(
                             text = if (isLoadingChapters && chapters.isEmpty()) "Chapters" else "Chapters (${chapters.size})",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         PanelCircleIconButton(
                             icon = Icons.Default.FileDownload,
-                            size = 36.dp,
-                            iconSize = 18.dp,
-                            backgroundColor = Color.White.copy(alpha = 0.08f),
-                            borderColor = Color.White.copy(alpha = 0.16f),
+                            size = 48.dp,
+                            iconSize = 20.dp,
+                            backgroundColor = tokens.clearTint,
+                            borderColor = tokens.borderMid,
+                            contentDescription = "Batch download chapters",
                             onClick = { showBatchDownloadSheet = true }
                         )
                     }
@@ -703,56 +794,57 @@ fun TitleDetailsScreenContent(
             // Chapter Filter & Sort Bar
             if (chapters.isNotEmpty()) {
                 item {
-                    Row(
+                    FlowRow(
                         modifier = Modifier
                             .widthIn(max = 820.dp)
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ChapterFilterMode.entries.forEach { mode ->
-                                val selected = chapterFilter == mode
-                                val primaryColor = MaterialTheme.colorScheme.primary
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CapsuleShape)
-                                        .background(
-                                            if (selected) primaryColor.copy(alpha = 0.22f)
-                                            else Color.White.copy(alpha = 0.06f)
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (selected) primaryColor else GlassBorder,
-                                            CapsuleShape
-                                        )
-                                        .clickable { chapterFilter = mode }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = mode.label,
-                                        color = if (selected) primaryColor else TextSecondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        ChapterFilterMode.entries.forEach { mode ->
+                            val selected = chapterFilter == mode
+                            val primaryColor = MaterialTheme.colorScheme.primary
+                            val chipShape = tokens.shapeSm
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(chipShape)
+                                    .background(
+                                        if (selected) primaryColor.copy(alpha = 0.22f)
+                                        else tokens.clearTint
                                     )
-                                }
+                                    .border(
+                                        1.dp,
+                                        if (selected) primaryColor else tokens.borderMid,
+                                        chipShape
+                                    )
+                                    .clickable(role = Role.Tab) { chapterFilterName = mode.name }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = mode.label,
+                                    color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                )
                             }
                         }
 
                         Box(
                             modifier = Modifier
-                                .clip(CapsuleShape)
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .border(1.dp, GlassBorder, CapsuleShape)
-                                .clickable { sortAscending = !sortAscending }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(tokens.shapeSm)
+                                .background(tokens.clearTint)
+                                .border(1.dp, tokens.borderMid, tokens.shapeSm)
+                                .clickable(role = Role.Button) { sortAscending = !sortAscending }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = if (sortAscending) "Oldest" else "Newest",
-                                color = TextSecondary,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -781,7 +873,7 @@ fun TitleDetailsScreenContent(
                             Text(
                                 text = "Loading chapters...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -797,16 +889,18 @@ fun TitleDetailsScreenContent(
                         val retryInteraction = remember { MutableInteractionSource() }
                         Row(
                             modifier = Modifier
-                                .clip(CapsuleShape)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(tokens.shapeSm)
                                 .glassPress(retryInteraction)
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, GlassBorder, CapsuleShape)
+                                .background(tokens.clearTint)
+                                .border(1.dp, tokens.borderMid, tokens.shapeSm)
                                 .clickable(
                                     interactionSource = retryInteraction,
                                     indication = null,
+                                    role = Role.Button,
                                     onClick = onRefresh
                                 )
-                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -820,7 +914,7 @@ fun TitleDetailsScreenContent(
                                 text = "No chapters found. Tap to reload",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -922,8 +1016,9 @@ fun TitleDetailsScreenContent(
             PanelCircleIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Back",
-                size = 40.dp,
+                size = 48.dp,
                 iconSize = 20.dp,
+                tint = Color.White,
                 glassState = glassState,
                 hasDimming = true,
                 onClick = onBack
@@ -931,9 +1026,9 @@ fun TitleDetailsScreenContent(
             PanelCircleIconButton(
                 icon = if (isInLibrary) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                 contentDescription = if (isInLibrary) "Remove from library" else "Add to library",
-                size = 40.dp,
+                size = 48.dp,
                 iconSize = 20.dp,
-                tint = if (isInLibrary) MaterialTheme.colorScheme.primary else TextPrimary,
+                tint = if (isInLibrary) MaterialTheme.colorScheme.primary else Color.White,
                 glassState = glassState,
                 hasDimming = true,
                 onClick = onToggleLibrary
@@ -972,6 +1067,7 @@ fun TitleDetailsScreenContent(
                 latestReadChapterNumber = chapters
                     .filter { it.url in readChapterUrls }
                     .maxOfOrNull { it.chapterNumber.toInt().coerceAtLeast(0) } ?: 0,
+                isIncognito = isIncognito,
                 trackerRepository = trackerRepository,
                 onDismiss = { showTrackSheet = false }
             )
@@ -1040,6 +1136,7 @@ fun AdaptationBridgeCard(
     onOpenAdaptation: (SourceManga) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val cardShape = RoundedCornerShape(14.dp)
     val buttonInteraction = remember { MutableInteractionSource() }
 
@@ -1050,13 +1147,15 @@ fun AdaptationBridgeCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
             .clip(cardShape)
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, GlassBorder, cardShape)
+            .background(tokens.clearTint)
+            .border(1.dp, tokens.borderMid, cardShape)
             .clickable(
                 enabled = adaptationManga != null,
                 interactionSource = buttonInteraction,
                 indication = null,
+                role = Role.Button,
                 onClick = {
                     if (adaptationManga != null) {
                         onOpenAdaptation(adaptationManga)
@@ -1093,14 +1192,14 @@ fun AdaptationBridgeCard(
                     text = adaptationManga?.title ?: targetType,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1114,13 +1213,13 @@ fun AdaptationBridgeCard(
                 text = if (isNovel) "Read Comic" else "Read Novel",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (adaptationManga != null) MaterialTheme.colorScheme.primary else TextSecondary
+                color = if (adaptationManga != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = if (adaptationManga != null) MaterialTheme.colorScheme.primary else TextSecondary,
+                tint = if (adaptationManga != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(14.dp)
             )
         }
@@ -1139,10 +1238,11 @@ fun PreviouslyOnBottomSheet(
     onDismiss: () -> Unit,
     onResumeReading: () -> Unit
 ) {
+    val tokens = LocalGlassTokens.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xF50B0E17),
+        containerColor = tokens.sheetTint,
         dragHandle = null,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
@@ -1150,14 +1250,15 @@ fun PreviouslyOnBottomSheet(
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 18.dp)
                 .navigationBarsPadding()
         ) {
             Box(
                 modifier = Modifier
                     .size(width = 36.dp, height = 4.dp)
-                    .clip(CapsuleShape)
-                    .background(Color.White.copy(alpha = 0.25f))
+                    .clip(RoundedCornerShape(50))
+                    .background(tokens.borderMid)
                     .align(Alignment.CenterHorizontally)
             )
 
@@ -1172,20 +1273,25 @@ fun PreviouslyOnBottomSheet(
                     text = "RECAP",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.4.sp
                 )
 
-                Text(
-                    text = "Close",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextSecondary,
+                Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onDismiss)
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
-                )
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = onDismiss)
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Close",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -1194,7 +1300,7 @@ fun PreviouslyOnBottomSheet(
                 text = "Previously on $mangaTitle",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 lineHeight = 28.sp
             )
 
@@ -1203,7 +1309,7 @@ fun PreviouslyOnBottomSheet(
             Text(
                 text = "Left off at $lastReadChapterTitle",
                 fontSize = 13.sp,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -1212,7 +1318,7 @@ fun PreviouslyOnBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(tokens.borderMid)
             )
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -1220,7 +1326,7 @@ fun PreviouslyOnBottomSheet(
             Text(
                 text = "Pick up right where you paused in $lastReadChapterTitle. Your reading progress and chapter position are synced so you can jump back into the story immediately.",
                 fontSize = 15.sp,
-                color = Color.White.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                 lineHeight = 23.sp
             )
 
@@ -1252,6 +1358,7 @@ fun ActionGlassButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
 
@@ -1260,11 +1367,12 @@ fun ActionGlassButton(
             .defaultMinSize(minHeight = 64.dp)
             .nonGlassPress(interactionSource)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, GlassBorder, shape)
+            .background(tokens.clearTint)
+            .border(1.dp, tokens.borderMid, shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Button,
                 onClick = onClick
             )
             .padding(vertical = 12.dp, horizontal = 8.dp),
@@ -1277,17 +1385,17 @@ fun ActionGlassButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = TextPrimary,
+                tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = text,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1388,11 +1496,12 @@ private fun QuickDownloadChip(
     val chipShape = tokens.shapeSm
     Box(
         modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
             .clip(chipShape)
             .background(tokens.regularTint)
             .border(tokens.borderWidth, tokens.borderMid, chipShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -1407,7 +1516,7 @@ private fun QuickDownloadChip(
             )
             Text(
                 text = label,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -1420,16 +1529,18 @@ private fun QuickDownloadChip(
 private fun TrackModalSheet(
     manga: SourceManga,
     latestReadChapterNumber: Int,
+    isIncognito: Boolean = false,
     trackerRepository: data.tracker.TrackerRepository,
     onDismiss: () -> Unit
 ) {
+    val tokens = LocalGlassTokens.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope { AppCoroutineExceptionHandler }
     val trackers by trackerRepository.trackers.collectAsState()
-    var selectedService by remember { mutableStateOf(data.profile.TrackerService.ANILIST) }
+    var selectedService by rememberSaveable { mutableStateOf(data.profile.TrackerService.ANILIST) }
     val activeAccount = trackers.firstOrNull { it.service == selectedService }
     var tokenInput by remember { mutableStateOf("") }
-    var searchQuery by remember(manga.title) { mutableStateOf(manga.title) }
+    var searchQuery by rememberSaveable(manga.title) { mutableStateOf(manga.title) }
     var searchResults by remember { mutableStateOf<List<data.tracker.TrackSearchResult>>(emptyList()) }
     var currentBinding by remember(manga.url, selectedService) {
         mutableStateOf(trackerRepository.getBinding(manga.url, selectedService))
@@ -1440,22 +1551,42 @@ private fun TrackModalSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = ui.theme.PanelSurface,
-        contentColor = TextPrimary
+        containerColor = tokens.sheetTint,
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(
             modifier = Modifier
+                .widthIn(max = 560.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .navigationBarsPadding(),
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = "Track Progress",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
+
+            if (isIncognito) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = "Incognito mode is active — tracker changes and sync are paused.",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
@@ -1466,16 +1597,17 @@ private fun TrackModalSheet(
                     val primary = MaterialTheme.colorScheme.primary
                     Box(
                         modifier = Modifier
-                            .clip(CapsuleShape)
-                            .background(if (isSelected) primary.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.06f))
-                            .border(1.dp, if (isSelected) primary else GlassBorder, CapsuleShape)
-                            .clickable { selectedService = service; statusMessage = null }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(tokens.shapeSm)
+                            .background(if (isSelected) primary.copy(alpha = 0.2f) else tokens.clearTint)
+                            .border(1.dp, if (isSelected) primary else tokens.borderMid, tokens.shapeSm)
+                            .clickable(role = Role.Tab) { selectedService = service; statusMessage = null }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
-                            color = if (isSelected) primary else TextSecondary,
+                            color = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1487,27 +1619,40 @@ private fun TrackModalSheet(
                 Text(
                     text = "Paste your ${if (selectedService == data.profile.TrackerService.ANILIST) "AniList" else "MyAnimeList"} OAuth access token to sync:",
                     fontSize = 13.sp,
-                    color = TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 androidx.compose.material3.OutlinedTextField(
                     value = tokenInput,
                     onValueChange = { tokenInput = it },
-                    placeholder = { Text("Access token", color = TextSecondary) },
+                    placeholder = { Text("Access token", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 PanelButton(
                     text = if (isBusy) "Connecting..." else "Connect",
+                    variant = if (isIncognito) ButtonVariant.OUTLINE else ButtonVariant.PRIMARY,
                     onClick = {
-                        if (!isBusy) {
+                        if (isIncognito) {
+                            statusMessage = "Paused while Incognito mode is active."
+                        } else if (!isBusy) {
                             isBusy = true
-                            scope.launch {
-                                val res = trackerRepository.connectWithToken(selectedService, tokenInput)
-                                isBusy = false
-                                statusMessage = res.fold(
-                                    onSuccess = { "Connected as ${it.username ?: "User"}" },
-                                    onFailure = { it.message ?: "Connection failed" }
-                                )
+                            scope.launchSafe(
+                                tag = "TrackModalSheet",
+                                onError = { err ->
+                                    isBusy = false
+                                    statusMessage = err.message ?: "Connection failed"
+                                }
+                            ) {
+                                try {
+                                    val res = trackerRepository.connectWithToken(selectedService, tokenInput)
+                                    statusMessage = res.fold(
+                                        onSuccess = { "Connected as ${it.username ?: "User"}" },
+                                        onFailure = { it.message ?: "Connection failed" }
+                                    )
+                                } finally {
+                                    isBusy = false
+                                }
                             }
                         }
                     },
@@ -1539,11 +1684,20 @@ private fun TrackModalSheet(
                             onClick = {
                                 if (!isBusy) {
                                     isBusy = true
-                                    scope.launch {
-                                        val res = trackerRepository.searchMedia(selectedService, searchQuery)
-                                        isBusy = false
-                                        res.onSuccess { searchResults = it }
-                                            .onFailure { statusMessage = it.message }
+                                    scope.launchSafe(
+                                        tag = "TrackModalSheet",
+                                        onError = { err ->
+                                            isBusy = false
+                                            statusMessage = err.message ?: "Search failed"
+                                        }
+                                    ) {
+                                        try {
+                                            val res = trackerRepository.searchMedia(selectedService, searchQuery)
+                                            res.onSuccess { searchResults = it }
+                                                .onFailure { statusMessage = it.message }
+                                        } finally {
+                                            isBusy = false
+                                        }
                                     }
                                 }
                             }
@@ -1554,10 +1708,15 @@ private fun TrackModalSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color.White.copy(alpha = 0.06f))
-                                .border(1.dp, GlassBorder, RoundedCornerShape(12.dp))
-                                .clickable {
+                                .background(tokens.clearTint)
+                                .border(1.dp, tokens.borderMid, RoundedCornerShape(12.dp))
+                                .clickable(role = Role.Button) {
+                                    if (isIncognito) {
+                                        statusMessage = "Paused while Incognito mode is active."
+                                        return@clickable
+                                    }
                                     val newBinding = data.tracker.TrackBinding(
                                         mangaUrl = manga.url,
                                         service = selectedService,
@@ -1576,13 +1735,14 @@ private fun TrackModalSheet(
                         ) {
                             Text(
                                 text = result.title,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Bind",
                                 color = MaterialTheme.colorScheme.primary,
@@ -1596,7 +1756,7 @@ private fun TrackModalSheet(
                         text = binding.remoteTitle,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1605,13 +1765,13 @@ private fun TrackModalSheet(
                     ) {
                         Text(
                             text = "Chapters: ${binding.lastChapterRead}${binding.totalChapters?.let { " / $it" } ?: ""}",
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                             modifier = Modifier.weight(1f)
                         )
                         PanelButton(
                             text = "Use Read ($latestReadChapterNumber)",
-                            variant = ui.components.ButtonVariant.OUTLINE,
+                            variant = ButtonVariant.OUTLINE,
                             onClick = {
                                 currentBinding = binding.copy(lastChapterRead = latestReadChapterNumber)
                             }
@@ -1619,19 +1779,31 @@ private fun TrackModalSheet(
                     }
                     PanelButton(
                         text = if (isBusy) "Syncing..." else "Sync Progress",
+                        variant = if (isIncognito) ButtonVariant.OUTLINE else ButtonVariant.PRIMARY,
                         onClick = {
-                            if (!isBusy) {
+                            if (isIncognito) {
+                                statusMessage = "Paused while Incognito mode is active."
+                            } else if (!isBusy) {
                                 isBusy = true
-                                scope.launch {
-                                    val res = trackerRepository.syncProgress(binding)
-                                    isBusy = false
-                                    statusMessage = res.fold(
-                                        onSuccess = {
-                                            currentBinding = it
-                                            "Synced chapter ${it.lastChapterRead}"
-                                        },
-                                        onFailure = { it.message ?: "Sync failed" }
-                                    )
+                                scope.launchSafe(
+                                    tag = "TrackModalSheet",
+                                    onError = { err ->
+                                        isBusy = false
+                                        statusMessage = err.message ?: "Sync failed"
+                                    }
+                                ) {
+                                    try {
+                                        val res = trackerRepository.syncProgress(binding)
+                                        statusMessage = res.fold(
+                                            onSuccess = {
+                                                currentBinding = it
+                                                "Synced chapter ${it.lastChapterRead}"
+                                            },
+                                            onFailure = { it.message ?: "Sync failed" }
+                                        )
+                                    } finally {
+                                        isBusy = false
+                                    }
                                 }
                             }
                         },
@@ -1643,7 +1815,7 @@ private fun TrackModalSheet(
             statusMessage?.let { msg ->
                 Text(
                     text = msg,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
             }
