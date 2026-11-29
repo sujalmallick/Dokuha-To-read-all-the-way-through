@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -99,13 +100,13 @@ fun MainViewController(): UIViewController {
                                 IosCrashHandler.copyToClipboard(currentCrash)
                                 copied = true
                             },
-                            modifier = Modifier.weight(1f).height(48.dp)
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                         ) {
                             Text(if (copied) "Copied" else "Copy", color = Color.White)
                         }
                         OutlinedButton(
                             onClick = { IosCrashHandler.shareCrashTrace(currentCrash) },
-                            modifier = Modifier.weight(1f).height(48.dp)
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                         ) {
                             Text("Share", color = Color.White)
                         }
@@ -117,7 +118,7 @@ fun MainViewController(): UIViewController {
                             crashLog = null
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF238636)),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
                     ) {
                         Text("Clear & Launch Dokuha", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }

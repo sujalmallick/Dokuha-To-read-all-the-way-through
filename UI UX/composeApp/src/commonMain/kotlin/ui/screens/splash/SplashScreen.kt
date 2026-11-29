@@ -154,11 +154,11 @@ class SplashScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.65f))
                             .border(1.dp, GlassBorder, CircleShape)
-                            .clickable { navigator.pop() },
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { navigator.pop() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -171,11 +171,11 @@ class SplashScreen(
 
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.65f))
                             .border(1.dp, GlassBorder, CircleShape)
-                            .clickable { replayKey++ },
+                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { replayKey++ },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -243,17 +243,18 @@ fun SplashScreenContent(
     val inkRipple = remember { Animatable(if (reduceMotion) 0.7f else 0f) }
     val prismAngle = remember { Animatable(0f) }
 
-    // Breathing motion for background ribbon curves
+    // Breathing motion for background ribbon curves (disabled when reduceMotion is active)
     val infiniteTransition = rememberInfiniteTransition(label = "ambient_breathe")
-    val ribbonBreathe by infiniteTransition.animateFloat(
+    val animatedRibbonBreathe by infiniteTransition.animateFloat(
         initialValue = 0f,
-        targetValue = 1f,
+        targetValue = if (reduceMotion) 0f else 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(3600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "ribbon_breathe"
     )
+    val ribbonBreathe = if (reduceMotion) 0f else animatedRibbonBreathe
 
     val logoPulse by infiniteTransition.animateFloat(
         initialValue = 1f,
@@ -454,7 +455,7 @@ fun SplashScreenContent(
                 onClick = safeFinish
             )
     ) {
-        val isCompact = maxHeight < 360.dp
+        val isCompact = maxHeight < 420.dp
         val logoSize = if (isCompact) {
             (maxHeight * 0.36f).coerceIn(52.dp, 82.dp)
         } else {
@@ -949,7 +950,8 @@ fun SplashScreenContent(
                 style = staticTaglineStyle,
                 color = WordmarkColor.copy(alpha = 0.56f),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             Spacer(modifier = Modifier.width(if (isCompact) 5.dp else 7.dp))
             SplashTickerWordSlot(

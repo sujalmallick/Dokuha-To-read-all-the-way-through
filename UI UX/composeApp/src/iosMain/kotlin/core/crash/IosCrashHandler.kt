@@ -1,9 +1,11 @@
 package core.crash
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import okio.Buffer
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
+import okio.buffer
 import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
@@ -12,6 +14,10 @@ import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIPasteboard
+import platform.UIKit.UISceneActivationStateForegroundActive
+import platform.UIKit.UIViewController
+import platform.UIKit.UIWindow
+import platform.UIKit.UIWindowScene
 import platform.UIKit.popoverPresentationController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.setUnhandledExceptionHook
@@ -24,6 +30,7 @@ import kotlin.native.setUnhandledExceptionHook
 @OptIn(ExperimentalForeignApi::class, ExperimentalNativeApi::class)
 object IosCrashHandler {
     private const val CRASH_FILE_NAME = "dokuha_last_crash.txt"
+    private const val MAX_CRASH_BYTES = 64L * 1024L
     private val fs = FileSystem.SYSTEM
     private var hookInstalled = false
     private var cachedCrashPath: Path? = null
@@ -68,7 +75,16 @@ object IosCrashHandler {
         val path = runCatching { resolveCrashFilePath() }.getOrNull() ?: return null
         if (!fs.exists(path)) return null
         return runCatching {
-            fs.read(path) { readUtf8() }.takeIf { it.isNotBlank() }
+            val buffer = Buffer()
+            fs.source(path).buffer().use { source ->
+                var remaining = MAX_CRASH_BYTES
+                while (remaining > 0L) {
+                    val read = source.read(buffer, remaining)
+                    if (read <= 0L) break
+                    remaining -= read
+                }
+            }
+            buffer.readUtf8().takeIf { it.isNotBlank() }
         }.getOrNull()
     }
 
@@ -83,8 +99,22 @@ object IosCrashHandler {
         UIPasteboard.generalPasteboard.string = text
     }
 
+    private fun resolveActiveRootViewController(): UIViewController? {
+        val scenes = UIApplication.sharedApplication.connectedScenes
+        val activeScene = scenes.firstOrNull { scene ->
+            scene is UIWindowScene && scene.activationState == UISceneActivationStateForegroundActive
+        } as? UIWindowScene
+            ?: scenes.firstOrNull { it is UIWindowScene } as? UIWindowScene
+
+        val windows = activeScene?.windows.orEmpty()
+        val keyWin = windows.firstOrNull { (it as? UIWindow)?.isKeyWindow() == true } as? UIWindow
+            ?: windows.firstOrNull() as? UIWindow
+        @Suppress("DEPRECATION")
+        return keyWin?.rootViewController ?: UIApplication.sharedApplication.keyWindow?.rootViewController
+    }
+
     fun shareCrashTrace(text: String) {
-        val rootViewController = UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
+        val rootViewController = resolveActiveRootViewController() ?: return
         val activityViewController = UIActivityViewController(listOf(text), null)
         activityViewController.popoverPresentationController?.let { popover ->
             popover.sourceView = rootViewController.view
