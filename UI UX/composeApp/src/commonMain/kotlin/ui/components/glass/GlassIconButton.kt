@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ui.glass.GlassQuality
@@ -31,7 +33,7 @@ import ui.theme.LocalReduceMotion
 @Composable
 fun GlassIconButton(
     icon: ImageVector,
-    contentDescription: String?,
+    contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -60,6 +62,11 @@ fun GlassIconButton(
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .graphicsLayer { alpha = if (enabled) 1f else tokens.disabledAlpha }
             .then(pressMod)
+            .semantics {
+                if (contentDescription.isNotBlank()) {
+                    this.contentDescription = contentDescription
+                }
+            }
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -80,7 +87,7 @@ fun GlassIconButton(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = contentDescription,
+                contentDescription = null,
                 tint = tint,
                 modifier = Modifier
                     .requiredSize(iconSize)

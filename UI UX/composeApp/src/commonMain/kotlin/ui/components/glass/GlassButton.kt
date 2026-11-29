@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,8 +105,10 @@ fun GlassButton(
                 color = contentColor,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (trailingIcon != null) {
                 Spacer(modifier = Modifier.width(8.dp))
@@ -119,11 +123,12 @@ fun GlassButton(
     }
 
     val baseModifier = modifier
-        .defaultMinSize(minHeight = 48.dp)
+        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
         .graphicsLayer { alpha = if (enabled) 1f else tokens.disabledAlpha }
         .then(pressMod)
         .clickable(
             enabled = enabled,
+            role = Role.Button,
             interactionSource = interactionSource,
             indication = null,
             onClick = onClick

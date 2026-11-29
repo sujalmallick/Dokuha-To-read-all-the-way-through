@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +33,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,6 +56,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,7 +74,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,7 +95,6 @@ import ui.motion.rememberControlThumbSpring
 import ui.motion.rememberSegmentedIndicatorSpring
 import ui.theme.BadgeRed
 import ui.theme.BottomSheetShape
-import ui.theme.CapsuleShape
 import ui.theme.GlassBorder
 import ui.theme.GlassBorderStrong
 import ui.theme.PanelBackground
@@ -99,7 +107,14 @@ import ui.theme.TextSecondary
 
 // Inset grouped corner radius (concentric 22dp)
 val SettingsGroupShape = RoundedCornerShape(22.dp)
-val SettingsGroupFill = Color.White.copy(alpha = 0.07f)
+val SettingsGroupFill: Color
+    @Composable
+    @ReadOnlyComposable
+    get() = if (LocalGlassTokens.current.isDark) {
+        Color.White.copy(alpha = 0.07f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
 
 /**
  * Inset grouped container with quiet translucent fill and concentric corner radius.
@@ -167,7 +182,7 @@ private fun BaseSettingsRow(
     val clickableModifier = if (onClick != null) {
         Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = Color.White.copy(alpha = 0.1f)),
+            indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
             onClick = onClick
         )
     } else {
@@ -206,7 +221,7 @@ object SettingsRow {
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f)
                 ) {
                     if (icon != null) {
                         Icon(
@@ -222,7 +237,9 @@ object SettingsRow {
                             text = title,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
-                            color = TextPrimary
+                            color = TextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (subtitle != null) {
                             Spacer(modifier = Modifier.height(2.dp))
@@ -237,13 +254,19 @@ object SettingsRow {
                     }
                 }
 
+                Spacer(modifier = Modifier.width(12.dp))
+
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (value != null) {
                         Text(
                             text = value,
                             fontSize = 14.sp,
                             color = TextSecondary,
-                            modifier = Modifier.padding(end = 4.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .widthIn(max = 140.dp)
+                                .padding(end = 4.dp)
                         )
                     }
                     Icon(
@@ -352,10 +375,13 @@ object SettingsRow {
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = value,
                     fontSize = 14.sp,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -373,6 +399,7 @@ object SettingsRow {
         modifier: Modifier = Modifier,
         valueDisplay: String = "${(value * 100).toInt()}%"
     ) {
+        val tokens = LocalGlassTokens.current
         BaseSettingsRow(onClick = null, modifier = modifier) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -384,7 +411,12 @@ object SettingsRow {
                         text = title,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
                     )
                     Text(
                         text = valueDisplay,
@@ -403,7 +435,7 @@ object SettingsRow {
                     colors = SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,
                         activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = Color.White.copy(alpha = 0.15f)
+                        inactiveTrackColor = tokens.subtextOnGlass.copy(alpha = 0.25f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -428,7 +460,10 @@ object SettingsRow {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     if (icon != null) {
                         Icon(
                             imageVector = icon,
@@ -442,14 +477,19 @@ object SettingsRow {
                         text = text,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (secondaryText != null) {
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = secondaryText,
                         fontSize = 13.sp,
-                        color = TextSecondary
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -501,11 +541,14 @@ fun GlassSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    var isPressed by remember { mutableStateOf(false) }
+    val tokens = LocalGlassTokens.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     val switchWidth = 50.dp
     val switchHeight = 28.dp
     val thumbSize = 22.dp
+    val switchShape = RoundedCornerShape(14.dp)
 
     val springSpec = rememberControlThumbSpring<Dp>()
     val thumbOffset by animateDpAsState(
@@ -516,48 +559,47 @@ fun GlassSwitch(
     val trackColor = when {
         !enabled -> PanelSurfaceSubtle
         checked -> MaterialTheme.colorScheme.primary
-        else -> Color.White.copy(alpha = 0.12f)
+        tokens.isDark -> Color.White.copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
     }
-
-    val currentChecked by rememberUpdatedState(checked)
-    val currentOnCheckedChange by rememberUpdatedState(onCheckedChange)
 
     Box(
         modifier = modifier
-            .size(width = switchWidth, height = switchHeight)
-            .clip(CapsuleShape)
-            .background(trackColor)
-            .border(1.dp, GlassBorder, CapsuleShape)
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
-                detectTapGestures(
-                    onPress = {
-                        isPressed = true
-                        val released = tryAwaitRelease()
-                        isPressed = false
-                        if (released) {
-                            currentOnCheckedChange(!currentChecked)
-                        }
-                    }
-                )
-            },
-        contentAlignment = Alignment.CenterStart
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = null,
+                onValueChange = onCheckedChange
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        // Switch Knob
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(thumbSize)
-                .clip(CircleShape)
-                .background(if (isPressed) Color.White.copy(alpha = 0.9f) else Color.White)
-                .border(0.5.dp, if (isPressed) Color.White else GlassBorderStrong, CircleShape)
-        )
+                .size(width = switchWidth, height = switchHeight)
+                .clip(switchShape)
+                .background(trackColor)
+                .border(1.dp, GlassBorder, switchShape),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            // Switch Knob
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .size(thumbSize)
+                    .clip(CircleShape)
+                    .background(if (isPressed) Color.White.copy(alpha = 0.9f) else Color.White)
+                    .border(0.5.dp, if (isPressed) Color.White else GlassBorderStrong, CircleShape)
+            )
+        }
     }
 }
 
 /**
  * Segmented control with Apple-style continuous slide-over dragging,
- * frosted glass capsule indicator, and zero-overshoot spring physics.
+ * rounded-rectangle lens indicator, and zero-overshoot spring physics.
  */
 @Composable
 fun <T> GlassSegmentedControl(
@@ -567,29 +609,69 @@ fun <T> GlassSegmentedControl(
     modifier: Modifier = Modifier,
     labelProvider: (T) -> String = { it.toString() }
 ) {
+    if (items.isEmpty()) return
+    val tokens = LocalGlassTokens.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
+    val safeSelectedIndex = selectedIndex.coerceIn(0, items.lastIndex)
+    val outerShape = RoundedCornerShape(12.dp)
+    val indicatorShape = RoundedCornerShape(10.dp)
+    val trackBackground = if (tokens.isDark) {
+        Color.White.copy(alpha = 0.06f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val indicatorBrush = if (tokens.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.22f),
+                Color.White.copy(alpha = 0.12f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.surface,
+                MaterialTheme.colorScheme.surface
+            )
+        )
+    }
+    val indicatorBorderBrush = if (tokens.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.45f),
+                Color.White.copy(alpha = 0.18f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.outlineVariant,
+                MaterialTheme.colorScheme.outlineVariant
+            )
+        )
+    }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(CapsuleShape)
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, GlassBorder, CapsuleShape)
+            .clip(outerShape)
+            .background(trackBackground)
+            .border(1.dp, GlassBorder, outerShape)
             .padding(3.dp),
         contentAlignment = Alignment.CenterStart
     ) {
-        val segmentCount = items.size.coerceAtLeast(1)
+        val segmentCount = items.size
         val segmentWidth = maxWidth / segmentCount
         val segmentWidthPx = with(density) { segmentWidth.toPx() }
         val maxWidthPx = with(density) { maxWidth.toPx() }
 
         var isDragging by remember { mutableStateOf(false) }
         var dragOffsetXPx by remember { mutableFloatStateOf(0f) }
-        var lastHoveredIndex by remember { mutableIntStateOf(selectedIndex) }
+        var lastHoveredIndex by remember(safeSelectedIndex) { mutableIntStateOf(safeSelectedIndex) }
 
-        val restingOffset = segmentWidth * selectedIndex
+        val restingOffset = segmentWidth * safeSelectedIndex
 
         val indicatorOffset by animateDpAsState(
             targetValue = if (isDragging) {
@@ -616,24 +698,12 @@ fun <T> GlassSegmentedControl(
                     .offset(x = indicatorOffset)
                     .width(segmentWidth)
                     .fillMaxHeight()
-                    .clip(CapsuleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.22f),
-                                Color.White.copy(alpha = 0.12f)
-                            )
-                        )
-                    )
+                    .clip(indicatorShape)
+                    .background(indicatorBrush)
                     .border(
-                        width = 0.5.dp,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.45f),
-                                Color.White.copy(alpha = 0.18f)
-                            )
-                        ),
-                        shape = CapsuleShape
+                        width = if (tokens.isDark) 0.5.dp else 1.dp,
+                        brush = indicatorBorderBrush,
+                        shape = indicatorShape
                     )
             )
 
@@ -641,7 +711,8 @@ fun <T> GlassSegmentedControl(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .pointerInput(items.size) {
+                    .pointerInput(items.size, safeSelectedIndex, segmentWidthPx, maxWidthPx) {
+                        if (segmentWidthPx <= 0f) return@pointerInput
                         detectHorizontalDragGestures(
                             onDragStart = { offset ->
                                 isDragging = true
@@ -655,7 +726,7 @@ fun <T> GlassSegmentedControl(
                             onDragEnd = {
                                 isDragging = false
                                 val finalIdx = ((dragOffsetXPx + segmentWidthPx / 2f) / segmentWidthPx).toInt().coerceIn(0, segmentCount - 1)
-                                if (finalIdx != selectedIndex) {
+                                if (finalIdx != safeSelectedIndex) {
                                     triggerLightHaptic(haptic)
                                     onItemSelected(finalIdx)
                                 }
@@ -681,26 +752,30 @@ fun <T> GlassSegmentedControl(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 42.dp),
+                    .heightIn(min = 42.dp)
+                    .selectableGroup(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEachIndexed { index, item ->
-                    val isSelected = index == if (isDragging) lastHoveredIndex else selectedIndex
+                    val isSelected = index == if (isDragging) lastHoveredIndex else safeSelectedIndex
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clickable(
+                            .clip(indicatorShape)
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.Tab,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = {
-                                    if (index != selectedIndex) {
+                                    if (index != safeSelectedIndex) {
                                         triggerLightHaptic(haptic)
                                         onItemSelected(index)
                                     }
                                 }
                             )
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -708,13 +783,25 @@ fun <T> GlassSegmentedControl(
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (isSelected) TextPrimary else TextSecondary,
-                            maxLines = 1
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
         }
     }
+}
+
+internal fun computeCollapseProgress(
+    scrollOffset: Float,
+    collapseThreshold: Float
+): Float {
+    if (!scrollOffset.isFinite() || !collapseThreshold.isFinite() || collapseThreshold <= 0f) {
+        return 0f
+    }
+    return (scrollOffset / collapseThreshold).coerceIn(0f, 1f)
 }
 
 /**
@@ -729,18 +816,20 @@ fun GlassCollapsingTopBar(
     collapseThreshold: Float = 60f,
     trailingActions: @Composable () -> Unit = {}
 ) {
-    val collapseProgress = (scrollOffset / collapseThreshold).coerceIn(0f, 1f)
+    val collapseProgress = computeCollapseProgress(scrollOffset, collapseThreshold)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
+            .height(IntrinsicSize.Min)
     ) {
         // Collapsed Glass Background surface (fades in via graphicsLayer)
         GlassSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .fillMaxHeight()
+                .heightIn(min = 56.dp)
                 .graphicsLayer { alpha = collapseProgress },
             shape = RoundedCornerShape(0.dp),
             style = GlassStyle.REGULAR,
@@ -750,14 +839,15 @@ fun GlassCollapsingTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 16.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             // Circular Lens Glass Back Button
             PanelCircleIconButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
                 size = 38.dp,
                 iconSize = 18.dp,
                 onClick = onBack
