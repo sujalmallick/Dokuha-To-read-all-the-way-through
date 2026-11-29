@@ -61,7 +61,17 @@ import ui.theme.GlassBorderStrong
 import ui.theme.TextMuted
 import ui.theme.TextPrimary
 import ui.theme.TextSecondary
-import ui.theme.TextTertiary
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import core.platform.PlatformBackHandler
+import ui.theme.LocalGlassTokens
 
 @Composable
 fun CategoryEditSheet(
@@ -71,13 +81,17 @@ fun CategoryEditSheet(
     onAddCategory: (String) -> Unit,
     onDeleteCategory: (String) -> Unit,
     onMoveCategory: (fromIndex: Int, toIndex: Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAddCategoryResult: ((String) -> Result<*>)? = null
 ) {
-    if (!isVisible) return
-
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    var newCategoryName by remember { mutableStateOf("") }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val tokens = LocalGlassTokens.current
+    var newCategoryName by rememberSaveable { mutableStateOf("") }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+
+    PlatformBackHandler(enabled = isVisible) {
+        onDismiss()
+    }
 
     AnimatedVisibility(
         visible = isVisible,
@@ -89,6 +103,7 @@ fun CategoryEditSheet(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.65f))
+                .statusBarsPadding()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -103,21 +118,19 @@ fun CategoryEditSheet(
             ) {
                 Box(
                     modifier = Modifier
+                        .widthIn(max = 600.dp)
                         .fillMaxWidth()
                         .heightIn(max = 620.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
+                        .pointerInput(Unit) { detectTapGestures { } }
                         .clip(sheetShape)
-                        .background(Color(0xF50F1219))
+                        .background(tokens.sheetTint)
                         .border(1.dp, GlassBorderStrong, sheetShape)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
+                            .imePadding()
                             .padding(horizontal = 20.dp, vertical = 14.dp)
                     ) {
                         // Drag Handle
@@ -126,7 +139,7 @@ fun CategoryEditSheet(
                                 .align(Alignment.CenterHorizontally)
                                 .size(width = 38.dp, height = 4.dp)
                                 .clip(CapsuleShape)
-                                .background(Color.White.copy(alpha = 0.25f))
+                                .background(tokens.subtextOnGlass.copy(alpha = 0.25f))
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -137,27 +150,32 @@ fun CategoryEditSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Edit Categories",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "Reorder, create, or remove library tabs",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
+                            Spacer(modifier = Modifier.width(8.dp))
+
                             PanelCircleIconButton(
                                 icon = Icons.Default.Close,
+                                contentDescription = "Close",
                                 size = 36.dp,
                                 iconSize = 18.dp,
-                                backgroundColor = Color.White.copy(alpha = 0.08f),
-                                borderColor = Color.White.copy(alpha = 0.16f),
                                 onClick = onDismiss
                             )
                         }
@@ -172,16 +190,18 @@ fun CategoryEditSheet(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.05f))
-                                    .border(1.dp, GlassBorder, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(tokens.shapeSm)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                    .border(1.dp, GlassBorder, tokens.shapeSm)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.CenterStart
                             ) {
                                 if (newCategoryName.isEmpty()) {
                                     Text(
                                         text = "New category name...",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = TextMuted
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 BasicTextField(
@@ -194,7 +214,7 @@ fun CategoryEditSheet(
                                         color = TextPrimary,
                                         fontSize = 14.sp
                                     ),
-                                    cursorBrush = SolidColor(Color.White),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true
                                 )
@@ -202,14 +222,30 @@ fun CategoryEditSheet(
 
                             Spacer(modifier = Modifier.width(10.dp))
 
+                            val canAdd = newCategoryName.isNotBlank()
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (newCategoryName.isNotBlank()) Color.White else Color.White.copy(alpha = 0.15f))
-                                    .clickable(enabled = newCategoryName.isNotBlank()) {
-                                        if (newCategoryName.isNotBlank()) {
-                                            onAddCategory(newCategoryName.trim())
-                                            newCategoryName = ""
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(tokens.shapeSm)
+                                    .background(
+                                        if (canAdd) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    )
+                                    .clickable(enabled = canAdd, role = Role.Button) {
+                                        val trimmed = newCategoryName.trim()
+                                        if (trimmed.isNotEmpty()) {
+                                            if (onAddCategoryResult != null) {
+                                                val result = onAddCategoryResult(trimmed)
+                                                if (result.isFailure) {
+                                                    errorMessage = result.exceptionOrNull()?.message ?: "Could not add category"
+                                                } else {
+                                                    newCategoryName = ""
+                                                    errorMessage = null
+                                                }
+                                            } else {
+                                                onAddCategory(trimmed)
+                                                newCategoryName = ""
+                                            }
                                         }
                                     }
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -218,8 +254,8 @@ fun CategoryEditSheet(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         imageVector = Icons.Default.Add,
-                                        contentDescription = "Add",
-                                        tint = if (newCategoryName.isNotBlank()) Color(0xFF090D15) else Color.White.copy(alpha = 0.4f),
+                                        contentDescription = null,
+                                        tint = if (canAdd) MaterialTheme.colorScheme.onPrimary else tokens.subtextOnGlass.copy(alpha = tokens.disabledAlpha),
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -227,7 +263,7 @@ fun CategoryEditSheet(
                                         text = "Add",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
-                                        color = if (newCategoryName.isNotBlank()) Color(0xFF090D15) else Color.White.copy(alpha = 0.4f)
+                                        color = if (canAdd) MaterialTheme.colorScheme.onPrimary else tokens.subtextOnGlass.copy(alpha = tokens.disabledAlpha)
                                     )
                                 }
                             }
@@ -237,7 +273,7 @@ fun CategoryEditSheet(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = msg,
-                                color = Color(0xFFEF4444),
+                                color = tokens.destructiveContent,
                                 fontSize = 12.sp
                             )
                         }
@@ -318,27 +354,31 @@ private fun CategoryListItemRow(
 
         Spacer(modifier = Modifier.width(12.dp))
 
+        val tokens = LocalGlassTokens.current
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = category.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (category.isDefault) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
-                            .clip(CapsuleShape)
-                            .background(Color.White.copy(alpha = 0.08f))
+                            .clip(tokens.shapeSm)
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = "Default",
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
-                            color = TextTertiary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -349,61 +389,62 @@ private fun CategoryListItemRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = canMoveUp, onClick = onMoveUp),
+                    .clickable(enabled = canMoveUp, role = Role.Button, onClick = onMoveUp),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.ArrowUpward,
-                    contentDescription = "Move Up",
-                    tint = if (canMoveUp) TextSecondary else Color.White.copy(alpha = 0.15f),
-                    modifier = Modifier.size(16.dp)
+                    contentDescription = "Move Up ${category.name}",
+                    tint = if (canMoveUp) TextSecondary else tokens.subtextOnGlass.copy(alpha = tokens.disabledAlpha),
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(4.dp))
-
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = canMoveDown, onClick = onMoveDown),
+                    .clickable(enabled = canMoveDown, role = Role.Button, onClick = onMoveDown),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.ArrowDownward,
-                    contentDescription = "Move Down",
-                    tint = if (canMoveDown) TextSecondary else Color.White.copy(alpha = 0.15f),
-                    modifier = Modifier.size(16.dp)
+                    contentDescription = "Move Down ${category.name}",
+                    tint = if (canMoveDown) TextSecondary else tokens.subtextOnGlass.copy(alpha = tokens.disabledAlpha),
+                    modifier = Modifier.size(18.dp)
                 )
             }
-
-            Spacer(modifier = Modifier.width(8.dp))
 
             // Delete action (protected for default categories)
             if (category.id != DefaultCategories.ALL) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onDelete),
+                        .clickable(role = Role.Button, onClick = onDelete),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
-                        tint = Color(0xFFEF4444).copy(alpha = 0.85f),
-                        modifier = Modifier.size(16.dp)
+                        contentDescription = "Delete ${category.name}",
+                        tint = tokens.destructiveContent,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             } else {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = "Locked",
-                    tint = TextTertiary,
-                    modifier = Modifier.size(14.dp)
-                )
+                Box(
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Locked",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
     }
