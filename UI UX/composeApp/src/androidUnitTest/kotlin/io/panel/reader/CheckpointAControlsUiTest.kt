@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.Navigator
@@ -378,7 +379,7 @@ class CheckpointAControlsUiTest {
         // Open Filter sheet, toggle Downloaded Only, Apply -> shows empty state even though recentlyReadItems is non-empty
         composeTestRule.onNodeWithContentDescription("Filter library").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Downloaded Only").performClick()
+        composeTestRule.onNodeWithText("Downloaded Only").performScrollTo().performClick()
         composeTestRule.onNodeWithText("Apply Filters", substring = true).performClick()
         composeTestRule.waitUntil(timeoutMillis = 3_000) {
             composeTestRule.onAllNodesWithText("No matching titles").fetchSemanticsNodes().isNotEmpty()

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,8 +24,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -68,10 +76,13 @@ fun LibraryFilterSheet(
     onApply: (LibraryFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!isVisible) return
-
     var draftFilter by remember(filter, isVisible) { mutableStateOf(filter) }
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val tokens = ui.theme.LocalGlassTokens.current
+
+    core.platform.PlatformBackHandler(enabled = isVisible) {
+        onDismiss()
+    }
 
     AnimatedVisibility(
         visible = isVisible,
@@ -82,14 +93,19 @@ fun LibraryFilterSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.65f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                ),
+                .statusBarsPadding(),
             contentAlignment = Alignment.BottomCenter
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
             AnimatedVisibility(
                 visible = isVisible,
                 enter = slideInVertically(initialOffsetY = { it }),
@@ -97,15 +113,11 @@ fun LibraryFilterSheet(
             ) {
                 Box(
                     modifier = Modifier
+                        .widthIn(max = 600.dp)
                         .fillMaxWidth()
                         .heightIn(max = 620.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {}
-                        )
                         .clip(sheetShape)
-                        .background(Color(0xF50F1219))
+                        .background(tokens.sheetTint)
                         .border(1.dp, GlassBorderStrong, sheetShape)
                 ) {
                     Column(
@@ -120,7 +132,7 @@ fun LibraryFilterSheet(
                                 .align(Alignment.CenterHorizontally)
                                 .size(width = 38.dp, height = 4.dp)
                                 .clip(CapsuleShape)
-                                .background(Color.White.copy(alpha = 0.25f))
+                                .background(tokens.subtextOnGlass.copy(alpha = 0.25f))
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -133,11 +145,14 @@ fun LibraryFilterSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.FilterList,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = tokens.textOnGlass,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -145,21 +160,24 @@ fun LibraryFilterSheet(
                                     text = "Filter & Sort",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 if (draftFilter.activeFilterCount > 0) {
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .background(Color(0xFF3B82F6))
+                                            .background(MaterialTheme.colorScheme.primary)
                                             .padding(horizontal = 7.dp, vertical = 2.dp)
                                     ) {
                                         Text(
                                             text = "${draftFilter.activeFilterCount}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = MaterialTheme.colorScheme.onPrimary
                                         )
                                     }
                                 }
@@ -169,15 +187,17 @@ fun LibraryFilterSheet(
                                 if (draftFilter.isActive) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(CapsuleShape)
-                                            .background(Color.White.copy(alpha = 0.08f))
-                                            .clickable { draftFilter = LibraryFilter() }
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .clip(tokens.shapeSm)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                            .clickable(role = androidx.compose.ui.semantics.Role.Button) { draftFilter = LibraryFilter() }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(
                                                 imageVector = Icons.Default.RestartAlt,
-                                                contentDescription = "Reset",
+                                                contentDescription = null,
                                                 tint = TextSecondary,
                                                 modifier = Modifier.size(14.dp)
                                             )
@@ -195,6 +215,7 @@ fun LibraryFilterSheet(
 
                                 PanelCircleIconButton(
                                     icon = Icons.Default.Close,
+                                    contentDescription = "Close",
                                     size = 34.dp,
                                     iconSize = 16.dp,
                                     onClick = onDismiss
@@ -210,13 +231,14 @@ fun LibraryFilterSheet(
                         )
 
                         // Scrollable filter options
-                        LazyColumn(
+                        Column(
                             modifier = Modifier
                                 .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            item {
+                            Column {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 // SECTION 1: Sort By & Direction
                                 FilterSectionHeader(title = "Sort By")
@@ -259,7 +281,7 @@ fun LibraryFilterSheet(
                                 }
                             }
 
-                            item {
+                            Column {
                                 // SECTION 2: Publication Status
                                 FilterSectionHeader(title = "Status")
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -278,7 +300,7 @@ fun LibraryFilterSheet(
                                 }
                             }
 
-                            item {
+                            Column {
                                 // SECTION 3: Content Format
                                 FilterSectionHeader(title = "Format")
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -297,7 +319,7 @@ fun LibraryFilterSheet(
                                 }
                             }
 
-                            item {
+                            Column {
                                 // SECTION 4: Reading Progress
                                 FilterSectionHeader(title = "Reading Progress")
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -316,17 +338,22 @@ fun LibraryFilterSheet(
                                 }
                             }
 
-                            item {
+                            Column {
                                 // SECTION 5: Offline Downloaded Only
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(Color.White.copy(alpha = 0.05f))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                                         .border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
-                                        .clickable {
-                                            draftFilter = draftFilter.copy(downloadedOnly = !draftFilter.downloadedOnly)
-                                        }
+                                        .toggleable(
+                                            value = draftFilter.downloadedOnly,
+                                            role = androidx.compose.ui.semantics.Role.Switch,
+                                            onValueChange = {
+                                                draftFilter = draftFilter.copy(downloadedOnly = it)
+                                            }
+                                        )
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -347,14 +374,12 @@ fun LibraryFilterSheet(
                                     }
                                     Switch(
                                         checked = draftFilter.downloadedOnly,
-                                        onCheckedChange = {
-                                            draftFilter = draftFilter.copy(downloadedOnly = it)
-                                        },
+                                        onCheckedChange = null,
                                         colors = SwitchDefaults.colors(
                                             checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                                             checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                            uncheckedThumbColor = Color.White.copy(alpha = 0.6f),
-                                            uncheckedTrackColor = Color.White.copy(alpha = 0.12f)
+                                            uncheckedThumbColor = tokens.subtextOnGlass,
+                                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
                                         )
                                     )
                                 }
@@ -369,9 +394,10 @@ fun LibraryFilterSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp)
-                                .clip(CapsuleShape)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(tokens.shapeSm)
                                 .background(MaterialTheme.colorScheme.primary)
-                                .clickable {
+                                .clickable(role = androidx.compose.ui.semantics.Role.Button) {
                                     onApply(draftFilter)
                                     onDismiss()
                                 }
@@ -411,18 +437,20 @@ fun FilterChoiceChip(
     modifier: Modifier = Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null
 ) {
-    val shape = CapsuleShape
-    val backgroundColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.08f)
-    val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else Color.White.copy(alpha = 0.85f)
-    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.16f)
+    val tokens = ui.theme.LocalGlassTokens.current
+    val shape = tokens.shapeSm
+    val backgroundColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else tokens.textOnGlass
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else GlassBorder
 
     Box(
         modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(shape)
             .background(backgroundColor)
             .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
+            .clickable(role = androidx.compose.ui.semantics.Role.Checkbox, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -442,7 +470,9 @@ fun FilterChoiceChip(
                 text = label,
                 color = contentColor,
                 fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
     }
@@ -456,6 +486,7 @@ fun ActiveFilterPillRow(
     modifier: Modifier = Modifier
 ) {
     if (!filter.isActive) return
+    val tokens = ui.theme.LocalGlassTokens.current
 
     androidx.compose.foundation.lazy.LazyRow(
         modifier = modifier.fillMaxWidth(),
@@ -463,7 +494,7 @@ fun ActiveFilterPillRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (filter.status != MangaStatusFilter.ALL) {
-            item {
+            item(key = "filter_status") {
                 ActiveFilterChip(
                     label = filter.status.label,
                     onDismiss = { onUpdateFilter(filter.copy(status = MangaStatusFilter.ALL)) }
@@ -472,7 +503,7 @@ fun ActiveFilterPillRow(
         }
 
         if (filter.contentType != ContentTypeFilter.ALL) {
-            item {
+            item(key = "filter_content") {
                 ActiveFilterChip(
                     label = filter.contentType.label,
                     onDismiss = { onUpdateFilter(filter.copy(contentType = ContentTypeFilter.ALL)) }
@@ -481,7 +512,7 @@ fun ActiveFilterPillRow(
         }
 
         if (filter.readStatus != ReadStatusFilter.ALL) {
-            item {
+            item(key = "filter_read") {
                 ActiveFilterChip(
                     label = filter.readStatus.label,
                     onDismiss = { onUpdateFilter(filter.copy(readStatus = ReadStatusFilter.ALL)) }
@@ -490,7 +521,7 @@ fun ActiveFilterPillRow(
         }
 
         if (filter.downloadedOnly) {
-            item {
+            item(key = "filter_downloaded") {
                 ActiveFilterChip(
                     label = "Downloaded",
                     onDismiss = { onUpdateFilter(filter.copy(downloadedOnly = false)) }
@@ -499,7 +530,7 @@ fun ActiveFilterPillRow(
         }
 
         if (filter.sortBy != LibrarySort.TITLE || !filter.sortAscending) {
-            item {
+            item(key = "filter_sort") {
                 val dirLabel = if (filter.sortAscending) "Asc" else "Desc"
                 ActiveFilterChip(
                     label = "${filter.sortBy.label} ($dirLabel)",
@@ -508,19 +539,20 @@ fun ActiveFilterPillRow(
             }
         }
 
-        item {
+        item(key = "filter_clear_all") {
             Box(
                 modifier = Modifier
-                    .clip(CapsuleShape)
-                    .background(Color(0xFFEF4444).copy(alpha = 0.15f))
-                    .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f), CapsuleShape)
-                    .clickable(onClick = onResetAll)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(tokens.shapeSm)
+                    .background(tokens.destructiveTint)
+                    .border(1.dp, tokens.destructiveBorder, tokens.shapeSm)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onResetAll)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "Clear All",
-                    color = Color(0xFFEF4444),
+                    color = tokens.destructiveContent,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -534,13 +566,15 @@ private fun ActiveFilterChip(
     label: String,
     onDismiss: () -> Unit
 ) {
+    val tokens = ui.theme.LocalGlassTokens.current
     Box(
         modifier = Modifier
-            .clip(CapsuleShape)
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(1.dp, Color.White.copy(alpha = 0.25f), CapsuleShape)
-            .clickable(onClick = onDismiss)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(tokens.shapeSm)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+            .border(1.dp, GlassBorder, tokens.shapeSm)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onDismiss)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -549,14 +583,16 @@ private fun ActiveFilterChip(
         ) {
             Text(
                 text = label,
-                color = Color.White,
+                color = tokens.textOnGlass,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Remove $label filter",
-                tint = Color.White.copy(alpha = 0.7f),
+                tint = tokens.subtextOnGlass,
                 modifier = Modifier.size(12.dp)
             )
         }

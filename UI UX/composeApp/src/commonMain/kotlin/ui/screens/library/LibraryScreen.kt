@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -59,9 +62,15 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,12 +104,16 @@ import ui.components.PanelBottomNavBar
 import ui.components.PanelCircleIconButton
 import ui.components.PanelProgressBar
 import ui.components.PanelTab
+import ui.components.glass.GlassButton
+import ui.components.glass.GlassButtonVariant
 import ui.components.glass.GlassChip
 import ui.components.glass.GlassDialog
 import ui.components.glass.GlassSnackbarHost
 import ui.components.glass.GlassStyle
 import ui.components.glass.GlassSurface
+import ui.glass.BindGlassScrollState
 import ui.glass.GlassSurfaceContext
+import ui.glass.PanelGlassState
 import ui.glass.glassPress
 import ui.glass.glassSource
 import ui.glass.rememberPanelGlassState
@@ -135,21 +148,25 @@ class LibraryScreen : Screen {
             settingsRepository = koinInject(),
             downloadManager = koinInject(),
             onOpenManga = { manga ->
-                navigator.push(
-                    TitleDetailsScreen(
-                        mangaUrl = manga.url,
-                        initialTitle = manga.title,
-                        initialThumbnailUrl = manga.thumbnailUrl,
-                        sourceId = if (manga.sourceId != 0L) manga.sourceId.toString() else null
+                if (navigator.lastItem is LibraryScreen) {
+                    navigator.push(
+                        TitleDetailsScreen(
+                            mangaUrl = manga.url,
+                            initialTitle = manga.title,
+                            initialThumbnailUrl = manga.thumbnailUrl,
+                            sourceId = if (manga.sourceId != 0L) manga.sourceId.toString() else null
+                        )
                     )
-                )
+                }
             },
             onResumeChapter = { manga, chapter ->
-                val sid = if (manga.sourceId != 0L) manga.sourceId.toString() else null
-                if (manga.isNovel) {
-                    navigator.push(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, manga.url, sid))
-                } else {
-                    navigator.push(WebtoonReaderScreen(manga.url, chapter.url, chapter.name, sid))
+                if (navigator.lastItem is LibraryScreen) {
+                    val sid = if (manga.sourceId != 0L) manga.sourceId.toString() else null
+                    if (manga.isNovel) {
+                        navigator.push(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, manga.url, sid))
+                    } else {
+                        navigator.push(WebtoonReaderScreen(manga.url, chapter.url, chapter.name, sid))
+                    }
                 }
             },
             onTabSelected = { tab ->
@@ -177,14 +194,19 @@ fun LibraryScreenContent(
     modifier: Modifier = Modifier,
     initialSelectionMode: Boolean = false,
     initialSelectedUrls: Set<String> = emptySet(),
-    onModalSheetVisibilityChanged: (Boolean) -> Unit = {}
+    onModalSheetVisibilityChanged: (Boolean) -> Unit = {},
+    sharedGlassState: PanelGlassState? = null
 ) {
+    val tokens = LocalGlassTokens.current
     val showUnreadCount = settingsRepository?.showUnreadCount?.collectAsState()?.value ?: true
     val catRepo = remember(categoryRepository) {
         categoryRepository ?: DefaultCategoryRepository()
     }
 
-    val glassState = rememberPanelGlassState()
+    val glassState = sharedGlassState ?: rememberPanelGlassState()
+    val gridState = rememberLazyGridState()
+    BindGlassScrollState(glassState, gridState)
+
     val categories by catRepo.categories.collectAsState()
     val selectedCategory by catRepo.selectedCategory.collectAsState()
     val mappings by catRepo.mangaCategoryMappings.collectAsState()
@@ -192,7 +214,11 @@ fun LibraryScreenContent(
     val currentCategory = categories.find { it.id == selectedCategory }
     val categoryName = currentCategory?.name ?: "All"
 
-    val allLibraryItems by repository.getLibrary("All").collectAsState(initial = emptyList())
+    var hasLoadedLibrary by remember { mutableStateOf(false) }
+    val libraryFlow = remember(repository) {
+        repository.getLibrary("All").onEach { hasLoadedLibrary = true }
+    }
+    val allLibraryItems by libraryFlow.collectAsState(initial = emptyList())
     val libraryStats by repository.getLibraryStats().collectAsState(initial = emptyMap())
     val continueReadingPair by repository.getContinueReading().collectAsState(initial = null)
     val recentlyReadItems by repository.getRecentlyReadManga(limit = 10L).collectAsState(initial = emptyList())
@@ -225,10 +251,34 @@ fun LibraryScreenContent(
     }
 
     // Filter & Sorting State
-    var libraryFilter by remember { mutableStateOf(LibraryFilter()) }
-    var isFilterSheetVisible by remember { mutableStateOf(false) }
-    var isSearchActive by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    val libraryFilterSaver = remember {
+        Saver<LibraryFilter, List<Any>>(
+            save = {
+                listOf(
+                    it.status.name,
+                    it.contentType.name,
+                    it.readStatus.name,
+                    it.downloadedOnly,
+                    it.sortBy.name,
+                    it.sortAscending
+                )
+            },
+            restore = { saved ->
+                LibraryFilter(
+                    status = MangaStatusFilter.entries.firstOrNull { e -> e.name == saved.getOrNull(0) } ?: MangaStatusFilter.ALL,
+                    contentType = ContentTypeFilter.entries.firstOrNull { e -> e.name == saved.getOrNull(1) } ?: ContentTypeFilter.ALL,
+                    readStatus = ReadStatusFilter.entries.firstOrNull { e -> e.name == saved.getOrNull(2) } ?: ReadStatusFilter.ALL,
+                    downloadedOnly = (saved.getOrNull(3) as? Boolean) ?: false,
+                    sortBy = LibrarySort.entries.firstOrNull { e -> e.name == saved.getOrNull(4) } ?: LibrarySort.TITLE,
+                    sortAscending = (saved.getOrNull(5) as? Boolean) ?: true
+                )
+            }
+        )
+    }
+    var libraryFilter by rememberSaveable(stateSaver = libraryFilterSaver) { mutableStateOf(LibraryFilter()) }
+    var isFilterSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var isSearchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     val completedDownloads by (
         downloadManager?.completedDownloads
@@ -259,25 +309,45 @@ fun LibraryScreenContent(
     }
 
     // Batch Selection Mode State
-    var isSelectionMode by remember { mutableStateOf(initialSelectionMode) }
-    var selectedMangaUrls by remember { mutableStateOf(initialSelectedUrls) }
-
-    core.platform.PlatformBackHandler(enabled = isSelectionMode || isSearchActive) {
-        if (isSelectionMode) {
-            isSelectionMode = false
-            selectedMangaUrls = emptySet()
-        } else if (isSearchActive) {
-            isSearchActive = false
-            searchQuery = ""
-        }
+    val selectedUrlsSaver = remember {
+        listSaver<Set<String>, String>(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
     }
+    var isSelectionMode by rememberSaveable { mutableStateOf(initialSelectionMode) }
+    var selectedMangaUrls by rememberSaveable(stateSaver = selectedUrlsSaver) { mutableStateOf(initialSelectedUrls) }
 
     // Modal Sheets & Dialogs State
-    var isCategoryEditSheetVisible by remember { mutableStateOf(false) }
-    var isBatchMoveSheetVisible by remember { mutableStateOf(false) }
-    var showRemoveConfirmDialog by remember { mutableStateOf(false) }
+    var isCategoryEditSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var isBatchMoveSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var showRemoveConfirmDialog by rememberSaveable { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    core.platform.PlatformBackHandler(
+        enabled = showRemoveConfirmDialog ||
+            isBatchMoveSheetVisible ||
+            isCategoryEditSheetVisible ||
+            isFilterSheetVisible ||
+            isSelectionMode ||
+            isSearchActive
+    ) {
+        when {
+            showRemoveConfirmDialog -> showRemoveConfirmDialog = false
+            isBatchMoveSheetVisible -> isBatchMoveSheetVisible = false
+            isCategoryEditSheetVisible -> isCategoryEditSheetVisible = false
+            isFilterSheetVisible -> isFilterSheetVisible = false
+            isSelectionMode -> {
+                isSelectionMode = false
+                selectedMangaUrls = emptySet()
+            }
+            isSearchActive -> {
+                isSearchActive = false
+                searchQuery = ""
+            }
+        }
+    }
 
     val isAnyModalSheetOpen = isFilterSheetVisible || isCategoryEditSheetVisible || isBatchMoveSheetVisible
     LaunchedEffect(isAnyModalSheetOpen, isSelectionMode) {
@@ -291,6 +361,7 @@ fun LibraryScreenContent(
     ) {
         // Main scrollable content (glass sampling source)
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Adaptive(minSize = 112.dp),
             modifier = Modifier
                 .fillMaxSize()
@@ -316,9 +387,13 @@ fun LibraryScreenContent(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 PanelCircleIconButton(
                                     icon = Icons.Default.Close,
+                                    contentDescription = "Exit selection mode",
                                     size = 38.dp,
                                     iconSize = 18.dp,
                                     glassState = glassState,
@@ -332,9 +407,14 @@ fun LibraryScreenContent(
                                     text = "${selectedMangaUrls.size} Selected",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = TextPrimary
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
+
+                            Spacer(modifier = Modifier.width(8.dp))
 
                             // Select All / Deselect All
                             val allSelected = filteredLibraryItems.isNotEmpty() &&
@@ -365,7 +445,10 @@ fun LibraryScreenContent(
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary,
-                                letterSpacing = (-0.5).sp
+                                letterSpacing = (-0.5).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -386,8 +469,8 @@ fun LibraryScreenContent(
                                                 .padding(top = 4.dp, end = 4.dp)
                                                 .size(10.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0xFF3B82F6))
-                                                .border(1.5.dp, Color(0xFF0F1219), CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary)
+                                                .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
                                         )
                                     }
                                 }
@@ -590,7 +673,7 @@ fun LibraryScreenContent(
                 }
             }
 
-            // Empty Library / Filter State
+            // Empty / Loading Library State
             if (filteredLibraryItems.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(
@@ -599,54 +682,54 @@ fun LibraryScreenContent(
                             .padding(top = 80.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            val hasQuery = searchQuery.isNotBlank()
-                            Text(
-                                text = if (libraryFilter.isActive || hasQuery) {
-                                    "No matching titles"
-                                } else if (selectedCategory != DefaultCategories.ALL) {
-                                    "No titles in this category"
-                                } else {
-                                    "Your library is empty"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = if (libraryFilter.isActive || hasQuery) {
-                                    "No titles match your active filter or search criteria."
-                                } else if (selectedCategory != DefaultCategories.ALL) {
-                                    "Add titles to \"$selectedCategory\" to see them here."
-                                } else {
-                                    "Install an extension and favorite manga or novels to see them here."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary,
-                                modifier = Modifier.padding(horizontal = 32.dp)
-                            )
-                            if (libraryFilter.isActive || hasQuery) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CapsuleShape)
-                                        .background(Color.White.copy(alpha = 0.12f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.25f), CapsuleShape)
-                                        .clickable {
+                        if (!hasLoadedLibrary && allLibraryItems.isEmpty()) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                val hasQuery = searchQuery.isNotBlank()
+                                Text(
+                                    text = if (libraryFilter.isActive || hasQuery) {
+                                        "No matching titles"
+                                    } else if (selectedCategory != DefaultCategories.ALL) {
+                                        "No titles in this category"
+                                    } else {
+                                        "Your library is empty"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = if (libraryFilter.isActive || hasQuery) {
+                                        "No titles match your active filter or search criteria."
+                                    } else if (selectedCategory != DefaultCategories.ALL) {
+                                        "Add titles to \"$categoryName\" to see them here."
+                                    } else {
+                                        "Install an extension and favorite manga or novels to see them here."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                    modifier = Modifier.padding(horizontal = 32.dp)
+                                )
+                                if (libraryFilter.isActive || hasQuery) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    GlassButton(
+                                        text = "Reset Filters",
+                                        variant = GlassButtonVariant.GLASS,
+                                        onClick = {
                                             libraryFilter = LibraryFilter()
                                             searchQuery = ""
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Reset Filters",
-                                        color = Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                } else if (selectedCategory == DefaultCategories.ALL) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    GlassButton(
+                                        text = "Browse Sources",
+                                        variant = GlassButtonVariant.PRIMARY,
+                                        onClick = { onTabSelected(PanelTab.BROWSE) }
                                     )
                                 }
                             }
@@ -665,7 +748,7 @@ fun LibraryScreenContent(
                 } else null
                 val chapterSubtitle = when {
                     stats != null && stats.totalChapters > 0 && stats.readChapters > 0 ->
-                        "${stats.readChapters}/${stats.totalChapters} ch · ${(progressFraction!! * 100).toInt()}%"
+                        "${stats.readChapters}/${stats.totalChapters} ch · ${((progressFraction ?: 0f) * 100).toInt()}%"
                     stats != null && stats.totalChapters > 0 ->
                         "${stats.totalChapters} chapters"
                     else -> "Unread"
@@ -724,16 +807,22 @@ fun LibraryScreenContent(
                             snackbarHostState.showSnackbar("Incognito mode: reading state not saved")
                             return@launch
                         }
-                        selectedMangas.forEach { manga ->
-                            val sid = if (manga.sourceId != 0L) manga.sourceId.toString() else null
-                            val chapters = repository.getChapters(manga.url, sid).first()
-                            if (chapters.isNotEmpty()) {
-                                repository.markChaptersRead(chapters.map { it.url }, isRead = true)
+                        try {
+                            selectedMangas.forEach { manga ->
+                                val sid = if (manga.sourceId != 0L) manga.sourceId.toString() else null
+                                val chapters = repository.getChapters(manga.url, sid).first()
+                                if (chapters.isNotEmpty()) {
+                                    repository.markChaptersRead(chapters.map { it.url }, isRead = true)
+                                }
                             }
+                            snackbarHostState.showSnackbar(
+                                "Marked ${selectedMangas.size} title${if (selectedMangas.size == 1) "" else "s"} as read"
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            snackbarHostState.showSnackbar("Failed to mark selected titles as read")
                         }
-                        snackbarHostState.showSnackbar(
-                            "Marked ${selectedMangas.size} title${if (selectedMangas.size == 1) "" else "s"} as read"
-                        )
                     }
                 },
                 onRemove = {
@@ -765,6 +854,9 @@ fun LibraryScreenContent(
             isVisible = isCategoryEditSheetVisible,
             onDismiss = { isCategoryEditSheetVisible = false },
             onAddCategory = { newName ->
+                catRepo.addCategory(newName)
+            },
+            onAddCategoryResult = { newName ->
                 catRepo.addCategory(newName)
             },
             onDeleteCategory = { catId ->
@@ -816,12 +908,18 @@ fun LibraryScreenContent(
                     selectedMangaUrls = emptySet()
                     isSelectionMode = false
                     coroutineScope.launch {
-                        selectedMangas.forEach { manga ->
-                            repository.toggleFavorite(manga, false)
+                        try {
+                            selectedMangas.forEach { manga ->
+                                repository.toggleFavorite(manga, false)
+                            }
+                            snackbarHostState.showSnackbar(
+                                "Removed ${selectedMangas.size} title${if (selectedMangas.size == 1) "" else "s"} from library"
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            snackbarHostState.showSnackbar("Failed to remove selected titles")
                         }
-                        snackbarHostState.showSnackbar(
-                            "Removed ${selectedMangas.size} title${if (selectedMangas.size == 1) "" else "s"} from library"
-                        )
                     }
                 }
             ) {
@@ -887,7 +985,7 @@ private fun BatchActionBar(
                 icon = Icons.Default.Delete,
                 label = "Remove",
                 enabled = hasSelection,
-                contentColor = Color(0xFFEF4444),
+                contentColor = tokens.destructiveContent,
                 onClick = onRemove,
                 modifier = Modifier.weight(1f)
             )
@@ -900,19 +998,28 @@ private fun BatchActionButton(
     icon: ImageVector,
     label: String,
     enabled: Boolean,
-    contentColor: Color = Color.White,
+    contentColor: Color = LocalGlassTokens.current.textOnGlass,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val interaction = remember { MutableInteractionSource() }
-    val color = if (enabled) contentColor else Color.White.copy(alpha = 0.35f)
+    val color = if (enabled) contentColor else tokens.subtextOnGlass.copy(alpha = tokens.disabledAlpha)
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(tokens.shapeSm)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 4.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = icon,
@@ -942,18 +1049,20 @@ fun ContinueReadingCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     Box(
         modifier = modifier
+            .widthIn(max = 720.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.07f))
+            .background(tokens.regularTint)
             .border(1.dp, GlassBorder, RoundedCornerShape(18.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = Color.White),
+                indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+                role = Role.Button,
                 onClick = onClick
             )
-            .padding(12.dp)
     ) {
         Row(
             modifier = Modifier
@@ -1015,7 +1124,9 @@ fun ContinueReadingCard(
                 Text(
                     text = chapter.name,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
@@ -1039,24 +1150,27 @@ fun ContinueReadingCard(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Resume Button Pill - Luxe White with dark charcoal ink
+            // Resume Button
             Box(
                 modifier = Modifier
-                    .clip(CapsuleShape)
-                    .background(Color.White)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(tokens.shapeSm)
+                    .background(MaterialTheme.colorScheme.primary)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
-                        indication = ripple(color = Color.White),
+                        indication = ripple(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f)),
+                        role = Role.Button,
                         onClick = onResume
                     )
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "Resume",
-                    color = Color(0xFF090D15),
+                    color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
                 )
             }
         }

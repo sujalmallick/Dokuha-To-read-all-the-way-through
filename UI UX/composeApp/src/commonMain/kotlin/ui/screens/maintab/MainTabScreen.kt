@@ -47,10 +47,13 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import core.platform.BuildEnvironment
+import core.platform.PlatformBackHandler
 import data.library.CategoryRepository
 import data.mock.PanelRepository
 import data.profile.ProfileRepository
 import data.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -58,6 +61,7 @@ import ui.components.PanelBottomNavBar
 import ui.components.PanelTab
 import ui.glass.glassSource
 import ui.glass.rememberPanelGlassState
+import ui.theme.LocalGlassTokens
 import ui.screens.browse.BrowseScreenContent
 import ui.screens.browse.SourceDetailScreen
 import ui.screens.details.TitleDetailsScreen
@@ -100,9 +104,20 @@ class MainTabScreen(
 
         val glassState = rememberPanelGlassState()
         val tabStateHolder = rememberSaveableStateHolder()
-        var isModalSheetOpen by remember { mutableStateOf(false) }
+        val updatesSnackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+        var isModalSheetOpen by rememberSaveable { mutableStateOf(false) }
         var incognitoSplashState by remember { mutableStateOf<Boolean?>(null) }
         var incognitoSplashTrigger by remember { mutableStateOf(0) }
+
+        val safePush: (Screen) -> Unit = { target ->
+            if (navigator.lastItem is MainTabScreen) {
+                navigator.push(target)
+            }
+        }
+
+        PlatformBackHandler(enabled = currentTab != PanelTab.LIBRARY && !isModalSheetOpen) {
+            currentTabName = PanelTab.LIBRARY.name
+        }
 
         LaunchedEffect(currentTab) {
             isModalSheetOpen = false
@@ -137,8 +152,9 @@ class MainTabScreen(
                             categoryRepository = categoryRepository,
                             settingsRepository = settingsRepository,
                             downloadManager = koinInject(),
+                            sharedGlassState = glassState,
                             onOpenManga = { manga ->
-                                navigator.push(
+                                safePush(
                                     TitleDetailsScreen(
                                         mangaUrl = manga.url,
                                         initialTitle = manga.title,
@@ -150,9 +166,9 @@ class MainTabScreen(
                             onResumeChapter = { manga, chapter ->
                                 val sid = if (manga.sourceId != 0L) manga.sourceId.toString() else null
                                 if (manga.isNovel) {
-                                    navigator.push(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, manga.url, sid))
+                                    safePush(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, manga.url, sid))
                                 } else {
-                                    navigator.push(WebtoonReaderScreen(manga.url, chapter.url, chapter.name, sid))
+                                    safePush(WebtoonReaderScreen(manga.url, chapter.url, chapter.name, sid))
                                 }
                             },
                             onTabSelected = { currentTabName = it.name },
@@ -164,7 +180,6 @@ class MainTabScreen(
                         val updateGroups by repository.getUpdates().collectAsState(initial = emptyList())
                         val historyGroups by repository.getHistory().collectAsState(initial = emptyList())
                         var isRefreshingUpdates by remember { mutableStateOf(false) }
-                        val updatesSnackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
                         UpdatesScreenContent(
                             updateGroups = updateGroups,
                             historyGroups = historyGroups,
@@ -194,7 +209,7 @@ class MainTabScreen(
                             // TODO: re-enable onDownloadUpdate once the blank-page download-integrity bug is fixed
                             onDownloadUpdate = null,
                             onOpenManga = { manga ->
-                                navigator.push(
+                                safePush(
                                     TitleDetailsScreen(
                                         mangaUrl = manga.url,
                                         initialTitle = manga.title,
@@ -206,19 +221,31 @@ class MainTabScreen(
                             onResumeChapter = { manga, chapter ->
                                 val sid = if (manga.sourceId != 0L) manga.sourceId.toString() else null
                                 if (manga.isNovel) {
-                                    navigator.push(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, manga.url, sid))
+                                    safePush(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, manga.url, sid))
                                 } else {
-                                    navigator.push(WebtoonReaderScreen(manga.url, chapter.url, chapter.name, sid))
+                                    safePush(WebtoonReaderScreen(manga.url, chapter.url, chapter.name, sid))
                                 }
                             },
                             onDeleteHistoryItem = { historyId ->
                                 coroutineScope.launch {
-                                    repository.deleteHistoryItem(historyId)
+                                    try {
+                                        repository.deleteHistoryItem(historyId)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Throwable) {
+                                        updatesSnackbarHostState.showSnackbar("Failed to remove history item")
+                                    }
                                 }
                             },
                             onClearAllHistory = {
                                 coroutineScope.launch {
-                                    repository.clearAllHistory()
+                                    try {
+                                        repository.clearAllHistory()
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Throwable) {
+                                        updatesSnackbarHostState.showSnackbar("Failed to clear history")
+                                    }
                                 }
                             },
                             onTabSelected = { currentTabName = it.name },
@@ -233,10 +260,10 @@ class MainTabScreen(
                             sources = sources,
                             trending = trending,
                             repository = repository,
-                            onOpenSource = { source -> navigator.push(SourceDetailScreen(source.id, source.name)) },
-                            onSeeAllSources = { navigator.push(ExtensionsScreen()) },
+                            onOpenSource = { source -> safePush(SourceDetailScreen(source.id, source.name)) },
+                            onSeeAllSources = { safePush(ExtensionsScreen()) },
                             onOpenManga = { manga ->
-                                navigator.push(
+                                safePush(
                                     TitleDetailsScreen(
                                         mangaUrl = manga.url,
                                         initialTitle = manga.title,
@@ -270,16 +297,20 @@ class MainTabScreen(
                                 incognitoSplashState = enabled
                                 incognitoSplashTrigger++
                             },
-                            onOpenProfile = { navigator.push(ProfileScreen()) },
-                            onNavigateAppearance = { navigator.push(AppearanceSettingsScreen()) },
-                            onNavigateReader = { navigator.push(GlobalReaderSettingsScreen()) },
-                            onNavigateLibrary = { navigator.push(LibrarySettingsScreen()) },
-                            onNavigateDownloads = { navigator.push(DownloadsSettingsScreen()) },
-                            onNavigateSources = { navigator.push(SourcesSettingsScreen()) },
-                            onNavigateBackup = { navigator.push(BackupSettingsScreen()) },
-                            onNavigateStorage = { navigator.push(StorageSettingsScreen()) },
-                            onNavigateAbout = { navigator.push(AboutSettingsScreen()) },
-                            onNavigateGlassLab = { navigator.push(GlassLabScreen()) },
+                            onOpenProfile = { safePush(ProfileScreen()) },
+                            onNavigateAppearance = { safePush(AppearanceSettingsScreen()) },
+                            onNavigateReader = { safePush(GlobalReaderSettingsScreen()) },
+                            onNavigateLibrary = { safePush(LibrarySettingsScreen()) },
+                            onNavigateDownloads = { safePush(DownloadsSettingsScreen()) },
+                            onNavigateSources = { safePush(SourcesSettingsScreen()) },
+                            onNavigateBackup = { safePush(BackupSettingsScreen()) },
+                            onNavigateStorage = { safePush(StorageSettingsScreen()) },
+                            onNavigateAbout = { safePush(AboutSettingsScreen()) },
+                            onNavigateGlassLab = {
+                                if (BuildEnvironment.isDebug) {
+                                    safePush(GlassLabScreen())
+                                }
+                            },
                             onTabSelected = { currentTabName = it.name },
                             showBottomBar = false
                         )
@@ -314,12 +345,13 @@ class MainTabScreen(
             ) {
                 val enabled = incognitoSplashState == true
                 val accent = if (enabled) MaterialTheme.colorScheme.primary else TextSecondary
+                val tokens = LocalGlassTokens.current
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .padding(horizontal = 32.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xEB0E1320))
+                        .background(tokens.sheetTint)
                         .border(1.dp, GlassBorderStrong, RoundedCornerShape(22.dp))
                         .padding(horizontal = 28.dp, vertical = 22.dp)
                 ) {
