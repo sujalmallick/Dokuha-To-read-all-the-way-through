@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,7 +33,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.CancellationException
+import ui.glass.BindGlassScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
@@ -134,6 +140,8 @@ class UpdatesScreen : Screen {
                                 "All caught up — no new updates"
                             }
                             snackbarHostState.showSnackbar(msg)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Throwable) {
                             snackbarHostState.showSnackbar("Failed to refresh updates")
                         } finally {
@@ -216,8 +224,11 @@ fun UpdatesScreenContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
-    var selectedTab by remember { mutableStateOf("Updates") }
+    val listState = rememberLazyListState()
+    BindGlassScrollState(glassState, listState)
+    var selectedTab by rememberSaveable { mutableStateOf("Updates") }
     val tabs = listOf("Updates", "History")
     var showClearHistoryDialog by remember { mutableStateOf(false) }
 
@@ -244,7 +255,7 @@ fun UpdatesScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // Subtle ambient liquid glow orbs behind content for realistic glass refraction
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -280,6 +291,7 @@ fun UpdatesScreenContent(
             modifier = Modifier.fillMaxSize()
         ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .glassSource(glassState),
@@ -308,7 +320,7 @@ fun UpdatesScreenContent(
                             text = if (selectedTab == "Updates") "Updates" else "History",
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onBackground,
                             letterSpacing = (-0.5).sp
                         )
 
@@ -326,8 +338,8 @@ fun UpdatesScreenContent(
                             ui.components.PanelCircleIconButton(
                                 icon = Icons.Default.Refresh,
                                 contentDescription = "Refresh updates",
-                                size = 38.dp,
-                                iconSize = 19.dp,
+                                size = 48.dp,
+                                iconSize = 20.dp,
                                 glassState = glassState,
                                 modifier = Modifier.graphicsLayer {
                                     rotationZ = if (isRefreshingUpdates) spinAngle else 0f
@@ -337,11 +349,12 @@ fun UpdatesScreenContent(
                         } else if (selectedTab == "History" && historyGroups.isNotEmpty()) {
                             Box(
                                 modifier = Modifier
-                                    .clip(CapsuleShape)
-                                    .background(Color(0xFFEF4444).copy(alpha = 0.15f))
-                                    .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f), CapsuleShape)
-                                    .clickable { showClearHistoryDialog = true }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(tokens.radiusSm))
+                                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.14f))
+                                    .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f), RoundedCornerShape(tokens.radiusSm))
+                                    .clickable(role = Role.Button) { showClearHistoryDialog = true }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(
@@ -351,12 +364,12 @@ fun UpdatesScreenContent(
                                     Icon(
                                         imageVector = Icons.Default.DeleteOutline,
                                         contentDescription = "Clear History",
-                                        tint = Color(0xFFEF4444),
+                                        tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = "Clear",
-                                        color = Color(0xFFEF4444),
+                                        color = MaterialTheme.colorScheme.error,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -395,12 +408,12 @@ fun UpdatesScreenContent(
                                     text = "No new updates",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onBackground
                                 )
                                 Text(
                                     text = "Updates for followed library titles will appear here.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -409,12 +422,12 @@ fun UpdatesScreenContent(
                     // Date Grouped Sections ("Today", "Yesterday") with per-comic dropdowns when >1 chapter
                     updateGroups.forEachIndexed { groupIndex, group ->
                         val byComic = group.items.groupBy { it.manga.url }.values.toList()
-                        item {
+                        item(key = "updates_header_${group.title}_$groupIndex") {
                             Text(
                                 text = group.title,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier
                                     .widthIn(max = 720.dp)
                                     .fillMaxWidth()
@@ -453,7 +466,7 @@ fun UpdatesScreenContent(
                             Spacer(modifier = Modifier.height(10.dp))
                         }
 
-                        item {
+                        item(key = "updates_spacer_${group.title}_$groupIndex") {
                             Spacer(modifier = Modifier.height(14.dp))
                         }
                     }
@@ -476,24 +489,24 @@ fun UpdatesScreenContent(
                                     text = "No reading history",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
+                                    color = MaterialTheme.colorScheme.onBackground
                                 )
                                 Text(
                                     text = "Chapters and novels you read will appear here.",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
                 } else {
                     historyGroups.forEachIndexed { groupIndex, group ->
-                        item {
+                        item(key = "history_header_${group.title}_$groupIndex") {
                             Text(
                                 text = group.title,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary,
+                                color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier
                                     .widthIn(max = 720.dp)
                                     .fillMaxWidth()
@@ -501,7 +514,7 @@ fun UpdatesScreenContent(
                             Spacer(modifier = Modifier.height(10.dp))
                         }
 
-                        itemsIndexed(group.items, key = { _, item -> item.id }) { itemIndex, item ->
+                        itemsIndexed(group.items, key = { _, item -> "${group.title}_${item.id}" }) { itemIndex, item ->
                             val gradientIdx = (groupIndex * 3) + itemIndex
                             val progressLabel = if (item.lastPageRead > 0) "Page ${item.lastPageRead}" else null
                             val relTime = formatRelativeTime(item.readAt)
@@ -521,7 +534,7 @@ fun UpdatesScreenContent(
                             Spacer(modifier = Modifier.height(10.dp))
                         }
 
-                        item {
+                        item(key = "history_spacer_${group.title}_$groupIndex") {
                             Spacer(modifier = Modifier.height(14.dp))
                         }
                     }
@@ -563,29 +576,18 @@ private fun ExpandableComicUpdatesCard(
     onDownloadChapter: ((SourceChapter) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    val tokens = LocalGlassTokens.current
+    var expanded by rememberSaveable(manga.url) { mutableStateOf(false) }
     val shape = RoundedCornerShape(18.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                )
-            )
+            .background(tokens.regularTint)
             .border(
                 width = 0.75.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                ),
+                color = tokens.borderMid,
                 shape = shape
             )
             .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -593,7 +595,8 @@ private fun ExpandableComicUpdatesCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { expanded = !expanded },
+                .defaultMinSize(minHeight = 48.dp)
+                .clickable(role = Role.Button) { expanded = !expanded },
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -601,15 +604,16 @@ private fun ExpandableComicUpdatesCard(
                     .size(width = 48.dp, height = 62.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(onClick = onOpenManga),
+                    .clickable(role = Role.Button, onClick = onOpenManga),
                 contentAlignment = Alignment.Center
             ) {
-                val isRemote = !manga.thumbnailUrl.isNullOrBlank() &&
-                    (manga.thumbnailUrl.startsWith("http://", ignoreCase = true) ||
-                        manga.thumbnailUrl.startsWith("https://", ignoreCase = true))
-                if (isRemote) {
+                val thumbUrl = manga.thumbnailUrl?.trim()
+                val isRemote = !thumbUrl.isNullOrBlank() &&
+                    (thumbUrl.startsWith("http://", ignoreCase = true) ||
+                        thumbUrl.startsWith("https://", ignoreCase = true))
+                if (isRemote && thumbUrl != null) {
                     coil3.compose.AsyncImage(
-                        model = rememberCoverImageRequest(manga.thumbnailUrl!!, widthPx = 200, heightPx = 260),
+                        model = rememberCoverImageRequest(thumbUrl, widthPx = 200, heightPx = 260),
                         contentDescription = manga.title,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -617,7 +621,7 @@ private fun ExpandableComicUpdatesCard(
                 } else {
                     Text(
                         text = manga.title.take(1),
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -631,7 +635,7 @@ private fun ExpandableComicUpdatesCard(
                     text = manga.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
@@ -639,7 +643,7 @@ private fun ExpandableComicUpdatesCard(
                 Text(
                     text = "${chapters.size} new chapters · ${chapters.first().name}",
                     fontSize = 12.sp,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
@@ -648,7 +652,7 @@ private fun ExpandableComicUpdatesCard(
             Icon(
                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = if (expanded) "Collapse chapters" else "Expand chapters",
-                tint = TextSecondary,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -668,44 +672,57 @@ private fun ExpandableComicUpdatesCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color.White.copy(alpha = 0.05f))
-                            .clickable { onResumeChapter(chapter) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .background(tokens.clearTint)
+                            .clickable(role = Role.Button) { onResumeChapter(chapter) }
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
                             text = chapter.name,
                             fontSize = 13.sp,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // TODO: re-enable update chapter download once the blank-page download-integrity bug is fixed
                             if (onDownloadChapter != null) {
-                                Icon(
-                                    imageVector = Icons.Default.Download,
-                                    contentDescription = "Download ${chapter.name}",
-                                    tint = TextSecondary,
+                                Box(
                                     modifier = Modifier
-                                        .size(20.dp)
-                                        .clickable { onDownloadChapter(chapter) }
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(role = Role.Button) { onDownloadChapter(chapter) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = "Download ${chapter.name}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(role = Role.Button) { onResumeChapter(chapter) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = "Read ${chapter.name}",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "Read ${chapter.name}",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clickable { onResumeChapter(chapter) }
-                            )
                         }
                     }
                 }
