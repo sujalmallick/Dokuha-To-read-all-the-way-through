@@ -8,15 +8,23 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +49,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,14 +61,8 @@ import data.profile.TrackerAccount
 import data.profile.UserProfile
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import ui.theme.BottomSheetShape
-import ui.theme.GlassBorder
-import ui.theme.GlassBorderStrong
-import ui.theme.PanelBackground
-import ui.theme.PanelSurfaceGlassHigh
+import ui.theme.LocalGlassTokens
 import ui.theme.PanelTheme
-import ui.theme.TextMuted
-import ui.theme.TextPrimary
-import ui.theme.TextSecondary
 
 /**
  * Large avatar (initials on solid color, no gradient) with a circular glass edit button.
@@ -67,24 +73,26 @@ fun ProfileHeader(
     onEditClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Avatar with edit badge
+        // Avatar with edit badge (48dp touch target)
         Box(
-            modifier = Modifier.size(80.dp),
+            modifier = Modifier.size(86.dp),
             contentAlignment = Alignment.BottomEnd
         ) {
             // Solid color avatar circle with initials
             Box(
                 modifier = Modifier
+                    .align(Alignment.Center)
                     .size(76.dp)
                     .clip(CircleShape)
                     .background(Color(profile.avatarColorHex))
-                    .border(2.dp, GlassBorderStrong, CircleShape),
+                    .border(2.dp, tokens.borderMid, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -95,14 +103,15 @@ fun ProfileHeader(
                 )
             }
 
-            // Circular lens glass edit button
+            // Circular lens glass edit button (48dp a11y target)
             PanelCircleIconButton(
                 icon = Icons.Default.Edit,
-                size = 30.dp,
-                iconSize = 14.dp,
+                size = 48.dp,
+                iconSize = 16.dp,
+                contentDescription = "Edit Profile",
                 onClick = onEditClick,
-                backgroundColor = PanelSurfaceGlassHigh,
-                borderColor = GlassBorderStrong
+                backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                borderColor = tokens.borderMid
             )
         }
 
@@ -113,13 +122,13 @@ fun ProfileHeader(
                 text = profile.name,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = profile.memberSince,
                 fontSize = 13.sp,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -134,6 +143,7 @@ fun ProfileStatsRow(
     stats: ReadingStats,
     modifier: Modifier = Modifier
 ) {
+    val dividerColor = LocalGlassTokens.current.borderMid
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -149,7 +159,7 @@ fun ProfileStatsRow(
             modifier = Modifier
                 .width(1.dp)
                 .height(30.dp)
-                .background(GlassBorder)
+                .background(dividerColor)
         )
         StatItem(
             value = stats.titlesCount.toString(),
@@ -159,7 +169,7 @@ fun ProfileStatsRow(
             modifier = Modifier
                 .width(1.dp)
                 .height(30.dp)
-                .background(GlassBorder)
+                .background(dividerColor)
         )
         StatItem(
             value = "${stats.hoursRead.toInt()}h",
@@ -182,13 +192,13 @@ fun StatItem(
             text = value,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            color = TextPrimary
+            color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = label,
             fontSize = 12.sp,
-            color = TextSecondary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -222,7 +232,7 @@ fun ActivityBarChart(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.8.sp,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             val selectedActivity = weeklyActivity.getOrNull(selectedIndex)
             if (selectedActivity != null) {
@@ -292,7 +302,7 @@ fun ActivityBarChart(
                     text = activity.dayLabel,
                     fontSize = 12.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) TextPrimary else TextMuted
+                    color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -321,40 +331,47 @@ fun TrackerRow(
                 text = tracker.service.displayName,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = if (tracker.isConnected) "Connected as ${tracker.username}" else "Not connected",
                 fontSize = 12.sp,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
-        Text(
-            text = if (tracker.isConnected) "Disconnect" else "Connect",
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+        Box(
             modifier = Modifier
-                .clickable(onClick = onToggle)
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-        )
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClick = onToggle)
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (tracker.isConnected) "Disconnect" else "Connect",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
 
 /**
  * Edit profile modal sheet: Name field and avatar solid color choice only.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EditProfileSheet(
     profile: UserProfile,
     onSave: (String, Long) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf(profile.name) }
-    var selectedColor by remember { mutableStateOf(profile.avatarColorHex) }
+    var name by rememberSaveable { mutableStateOf(profile.name) }
+    var selectedColor by rememberSaveable { mutableStateOf(profile.avatarColorHex) }
+    val tokens = LocalGlassTokens.current
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -371,27 +388,30 @@ fun EditProfileSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = BottomSheetShape,
-        containerColor = PanelSurfaceGlassHigh.copy(alpha = 0.96f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(top = 10.dp)
                     .size(width = 36.dp, height = 4.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.3f))
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
             )
         }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 16.dp)
         ) {
             Text(
                 text = "Edit Profile",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -404,12 +424,12 @@ fun EditProfileSheet(
                 label = { Text("Display Name") },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                     focusedBorderColor = primaryColor,
-                    unfocusedBorderColor = GlassBorder,
+                    unfocusedBorderColor = tokens.borderMid,
                     focusedLabelColor = primaryColor,
-                    unfocusedLabelColor = TextSecondary
+                    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -420,30 +440,39 @@ fun EditProfileSheet(
                 text = "Avatar Color",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Avatar Color choices
-            Row(
+            // Avatar Color choices (48dp touch targets + FlowRow for 320dp)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                colorOptions.forEach { colorHex ->
+                colorOptions.forEachIndexed { index, colorHex ->
                     val isSelected = selectedColor == colorHex
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(Color(colorHex))
-                            .border(
-                                width = if (isSelected) 3.dp else 1.dp,
-                                color = if (isSelected) Color.White else GlassBorder,
-                                shape = CircleShape
-                            )
-                            .clickable { selectedColor = colorHex }
-                    )
+                            .semantics { contentDescription = "Avatar color ${index + 1}" }
+                            .clickable(role = Role.Button) { selectedColor = colorHex },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color(colorHex))
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else tokens.borderMid,
+                                    shape = CircleShape
+                                )
+                        )
+                    }
                 }
             }
 
@@ -453,27 +482,39 @@ fun EditProfileSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                Text(
-                    text = "Cancel",
-                    fontSize = 14.sp,
-                    color = TextSecondary,
+                Box(
                     modifier = Modifier
-                        .clickable(onClick = onDismiss)
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                )
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = onDismiss)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Cancel",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Save",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                Box(
                     modifier = Modifier
-                        .clickable {
-                            onSave(name, selectedColor)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button) {
+                            onSave(name.trim().ifEmpty { profile.name }, selectedColor)
                             onDismiss()
                         }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                )
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Save",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -487,7 +528,7 @@ fun ProfileComponentsPreview() {
     PanelTheme {
         Column(
             modifier = Modifier
-                .background(PanelBackground)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(16.dp)
         ) {
             ProfileHeader(

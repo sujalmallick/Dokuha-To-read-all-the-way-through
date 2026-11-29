@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,18 +18,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,10 +53,9 @@ import ui.glass.glassSurface
 import ui.glass.rememberPanelGlassState
 import ui.screens.maintab.MainTabScreen
 import ui.theme.CapsuleShape
-import ui.theme.PanelBackground
 import ui.theme.PanelTheme
-import ui.theme.TextPrimary
-import ui.theme.TextSecondary
+import ui.theme.TextPrimaryStatic
+import ui.theme.TextSecondaryStatic
 
 import data.settings.SettingsRepository
 import org.koin.compose.koinInject
@@ -59,10 +66,14 @@ class WelcomeScreen : Screen {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val settingsRepository: SettingsRepository = koinInject()
+        var hasStarted by remember { mutableStateOf(false) }
         WelcomeScreenContent(
             onGetStarted = {
-                settingsRepository.setOnboardingCompleted(true)
-                navigator.replaceAll(MainTabScreen())
+                if (!hasStarted) {
+                    hasStarted = true
+                    settingsRepository.setOnboardingCompleted(true)
+                    navigator.replaceAll(MainTabScreen())
+                }
             }
         )
     }
@@ -78,7 +89,7 @@ fun WelcomeScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(Color(0xFF05070B))
     ) {
         // LAYER 1: Background illustration & typography marked with glassSource
         Box(
@@ -105,21 +116,23 @@ fun WelcomeScreenContent(
                     )
             )
 
-            // Top branding & tagline area
+            // Top branding & tagline area (scrollable for landscape / 2x font)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 32.dp)
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 28.dp, end = 28.dp, top = 32.dp, bottom = 136.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(top = 80.dp)
+                    modifier = Modifier.padding(top = 48.dp)
                 ) {
                     Text(
                         text = "Dokuha",
                         fontSize = 44.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = TextPrimaryStatic,
                         letterSpacing = (-0.5).sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -127,7 +140,7 @@ fun WelcomeScreenContent(
                         text = "Read. Anywhere.",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
+                        color = TextPrimaryStatic
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -135,7 +148,7 @@ fun WelcomeScreenContent(
                         fontSize = 15.sp,
                         lineHeight = 22.sp,
                         fontWeight = FontWeight.Normal,
-                        color = TextSecondary
+                        color = TextSecondaryStatic
                     )
                 }
             }
@@ -147,7 +160,7 @@ fun WelcomeScreenContent(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 28.dp, vertical = 48.dp),
+                .padding(horizontal = 28.dp, vertical = 32.dp),
             contentAlignment = Alignment.Center
         ) {
             val interactionSource = remember { MutableInteractionSource() }
@@ -156,19 +169,22 @@ fun WelcomeScreenContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.85f)
-                    .height(56.dp)
+                    .widthIn(max = 480.dp)
+                    .defaultMinSize(minHeight = 56.dp)
                     .glassPress(interactionSource)
-                    .glassDimming(alpha = 0.35f, shape = buttonShape)
-                .glassSurface(
-                    state = glassState,
-                    variant = GlassVariant.Clear,
-                    shape = buttonShape
-                )
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onGetStarted
-                ),
+                    .glassDimming(alpha = 0.45f, shape = buttonShape)
+                    .glassSurface(
+                        state = glassState,
+                        variant = GlassVariant.Clear,
+                        shape = buttonShape
+                    )
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onGetStarted
+                    )
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -179,13 +195,13 @@ fun WelcomeScreenContent(
                         text = "Get Started",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
+                        color = TextPrimaryStatic
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = TextPrimary,
+                        tint = TextPrimaryStatic,
                         modifier = Modifier.size(18.dp)
                     )
                 }

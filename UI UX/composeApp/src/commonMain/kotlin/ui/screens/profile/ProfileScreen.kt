@@ -1,6 +1,7 @@
 package ui.screens.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,22 +9,32 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import core.platform.PlatformBackHandler
 import data.profile.DayReadingActivity
-import data.profile.FakeProfileRepository
 import data.profile.LibrarySummary
 import data.profile.ProfileRepository
 import data.profile.ReadingStats
@@ -31,17 +42,10 @@ import data.profile.TrackerAccount
 import data.profile.UserProfile
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
-import ui.components.ActivityBarChart
 import ui.components.EditProfileSheet
 import ui.components.GlassCollapsingTopBar
 import ui.components.ProfileHeader
-import ui.components.ProfileStatsRow
-import ui.components.SectionHeader
-import ui.components.SettingsGroup
-import ui.components.SettingsRow
-import ui.components.SettingsSeparator
-import ui.components.TrackerRow
-import ui.theme.PanelBackground
+import ui.theme.LocalGlassTokens
 import ui.theme.PanelTheme
 
 class ProfileScreen : Screen {
@@ -87,24 +91,66 @@ fun ProfileScreenContent(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberLazyListState()
-    var isEditSheetVisible by remember { mutableStateOf(false) }
+    var isEditSheetVisible by rememberSaveable { mutableStateOf(false) }
+    val tokens = LocalGlassTokens.current
+
+    PlatformBackHandler(enabled = isEditSheetVisible) {
+        isEditSheetVisible = false
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             state = scrollState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
         ) {
             // Profile Header (Avatar + Name + Tenure + Glass Edit Button)
             item {
-                ProfileHeader(
-                    profile = profile,
-                    onEditClick = { isEditSheetVisible = true }
-                )
+                Box(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    ProfileHeader(
+                        profile = profile,
+                        onEditClick = { isEditSheetVisible = true }
+                    )
+                }
+            }
+
+            // Clean status card while real SQLDelight reading stats & tracker sync are staged
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 680.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(tokens.regularTint)
+                        .border(1.dp, tokens.borderMid, RoundedCornerShape(18.dp))
+                        .padding(18.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = "Reading Stats & Trackers",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Your local reading history and library summary stay private on this device. Cross-device tracker sync will appear here in a future update.",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
 
             // TODO: re-enable ProfileStatsRow, ActivityBarChart, Library Overview, and Trackers
