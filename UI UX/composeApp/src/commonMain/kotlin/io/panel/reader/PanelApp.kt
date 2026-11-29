@@ -1,6 +1,5 @@
 package io.panel.reader
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -56,9 +55,9 @@ fun PanelApp(
 }
 
 @Composable
-private fun InitSingletonImageLoader(httpClient: io.ktor.client.HttpClient) {
+private fun InitSingletonImageLoader(koin: org.koin.core.Koin) {
     setSingletonImageLoaderFactory { context ->
-        newPanelImageLoader(context, httpClient)
+        newPanelImageLoader(context, koin.get())
     }
 }
 
@@ -67,6 +66,7 @@ private fun InitSingletonImageLoader(httpClient: io.ktor.client.HttpClient) {
 private fun PanelAppRoot() {
     val settingsRepository: SettingsRepository = koinInject()
     val koin = org.koin.compose.getKoin()
+    InitSingletonImageLoader(koin)
 
     val themeMode by settingsRepository.themeMode.collectAsState()
     val accentIndex by settingsRepository.accentColorIndex.collectAsState()
@@ -107,30 +107,26 @@ private fun PanelAppRoot() {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            Crossfade(targetState = showSplash, label = "SplashCrossfade") { isSplash ->
-                if (isSplash) {
-                    SplashScreenContent(
-                        onFinished = {
-                            showSplash = false
-                        }
-                    )
-                } else {
-                    val httpClient: io.ktor.client.HttpClient = koinInject()
-                    InitSingletonImageLoader(httpClient)
-                    val antiBotManager = koinInject<AntiBotChallengeManager>()
-                    val activeChallenge by antiBotManager.activeChallenge.collectAsState()
+            if (showSplash) {
+                SplashScreenContent(
+                    onFinished = {
+                        showSplash = false
+                    }
+                )
+            } else {
+                val antiBotManager = koinInject<AntiBotChallengeManager>()
+                val activeChallenge by antiBotManager.activeChallenge.collectAsState()
 
-                    val initialScreen = remember(isOnboarded) {
-                        if (isOnboarded) MainTabScreen() else WelcomeScreen()
-                    }
-                    Navigator(initialScreen) { navigator ->
-                        SlideTransition(
-                            navigator = navigator,
-                            disposeScreenAfterTransitionEnd = true
-                        )
-                    }
-                    AntiBotChallengeSheet(activeChallenge)
+                val initialScreen = remember(isOnboarded) {
+                    if (isOnboarded) MainTabScreen() else WelcomeScreen()
                 }
+                Navigator(initialScreen) { navigator ->
+                    SlideTransition(
+                        navigator = navigator,
+                        disposeScreenAfterTransitionEnd = true
+                    )
+                }
+                AntiBotChallengeSheet(activeChallenge)
             }
         }
     }
