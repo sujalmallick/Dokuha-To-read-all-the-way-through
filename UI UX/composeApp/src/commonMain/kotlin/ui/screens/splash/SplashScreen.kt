@@ -300,8 +300,10 @@ fun SplashScreenContent(
             kanjiAlpha.snapTo(1f)
             formatAlpha.snapTo(1f)
             if (autoFinish && !hasFinished) {
-                while (formatIndex < SplashFormats.lastIndex && !hasFinished) {
+                var waitedMs = 0L
+                while (formatIndex < SplashFormats.lastIndex && !hasFinished && waitedMs < 4_000L) {
                     delay(50L)
+                    waitedMs += 50L
                 }
                 delay(700L)
                 safeFinish()
@@ -435,10 +437,12 @@ fun SplashScreenContent(
             formatAlpha.animateTo(1f, animationSpec = tween(280, easing = FastOutSlowInEasing))
         }
 
-        // 4. Auto-transition only after all 5 words complete and settle
+        // 4. Auto-transition only after all 5 words complete and settle (bounded by hard timeout)
         if (autoFinish) {
-            while (formatIndex < SplashFormats.lastIndex && !hasFinished) {
+            var waitedMs = 0L
+            while (formatIndex < SplashFormats.lastIndex && !hasFinished && waitedMs < 4_000L) {
                 delay(50L)
+                waitedMs += 50L
             }
             delay(450L)
             safeFinish()
