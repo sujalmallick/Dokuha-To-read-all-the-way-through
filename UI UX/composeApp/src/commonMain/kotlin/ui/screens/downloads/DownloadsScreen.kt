@@ -14,19 +14,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -46,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +62,10 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import core.download.DownloadJob
 import core.download.DownloadManager
 import core.download.DownloadStatus
+import core.platform.PlatformBackHandler
 import core.source.SourceManga
+import ui.glass.BindGlassScrollState
+import ui.theme.LocalGlassTokens
 import data.mock.MockDownloadItem
 import data.mock.MockStorageInfo
 import data.mock.PanelRepository
@@ -100,8 +109,11 @@ class DownloadsScreen : Screen {
             queue = queue,
             completed = completed,
             onPauseToggle = { job ->
-                if (job.status == DownloadStatus.PAUSED) downloadManager.resume(job.id)
-                else downloadManager.pause(job.id)
+                when (job.status) {
+                    DownloadStatus.PAUSED -> downloadManager.resume(job.id)
+                    DownloadStatus.ERROR -> downloadManager.retry(job.id)
+                    else -> downloadManager.pause(job.id)
+                }
             },
             onCancel = { job -> downloadManager.cancel(job.id) },
             onPauseAll = { downloadManager.pauseAll() },
@@ -110,6 +122,7 @@ class DownloadsScreen : Screen {
             onDeleteCompleted = { job ->
                 downloadManager.deleteDownloadedChapter(job.manga.url, job.chapter.url)
             },
+            onBack = if (navigator.canPop) { { navigator.pop() } } else null,
             onOpenManga = { manga ->
                 navigator.push(
                     TitleDetailsScreen(
@@ -139,11 +152,19 @@ fun DownloadsScreenContent(
     onResumeAll: () -> Unit = {},
     onClearCompleted: () -> Unit = {},
     onDeleteCompleted: (DownloadJob) -> Unit = {},
+    onBack: (() -> Unit)? = null,
     onOpenManga: (SourceManga) -> Unit,
     onTabSelected: (PanelTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
+    val listState = rememberLazyListState()
+    BindGlassScrollState(glassState, listState)
+
+    PlatformBackHandler(enabled = onBack != null) {
+        onBack?.invoke()
+    }
 
     val effectiveQueue = remember(queue, initialDownloads) {
         if (queue.isNotEmpty() || initialDownloads.isEmpty()) queue
@@ -166,7 +187,7 @@ fun DownloadsScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // Subtle ambient liquid glow orbs behind content for realistic glass refraction
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -195,9 +216,11 @@ fun DownloadsScreenContent(
 
         // LAYER 1: Scrollable Content Layer (marked with glassSource)
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .glassSource(glassState),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
@@ -206,20 +229,31 @@ fun DownloadsScreenContent(
             )
         ) {
             // Header Bar
-            item {
+            item(key = "downloads_header") {
                 Row(
                     modifier = Modifier
+                        .widthIn(max = 720.dp)
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (onBack != null) {
+                        PanelCircleIconButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            size = 48.dp,
+                            iconSize = 20.dp,
+                            glassState = glassState,
+                            onClick = onBack
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
                     Text(
                         text = "Downloads",
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         letterSpacing = (-0.5).sp
                     )
                 }
@@ -227,15 +261,20 @@ fun DownloadsScreenContent(
             }
 
             // Minimal Aesthetic Storage Breakdown Card (Liquid Glass)
-            item {
-                AestheticStorageWidget(storageInfo = storageInfo)
+            item(key = "downloads_storage") {
+                AestheticStorageWidget(
+                    storageInfo = storageInfo,
+                    modifier = Modifier.widthIn(max = 720.dp)
+                )
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
             // Downloading Queue Section Header with Quick Actions
-            item {
+            item(key = "downloads_queue_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -243,25 +282,30 @@ fun DownloadsScreenContent(
                         text = "Active Queue (${effectiveQueue.size})",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
 
                     if (effectiveQueue.isNotEmpty()) {
                         Box(
                             modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(0.75.dp, GlassBorder, RoundedCornerShape(10.dp))
-                                .clickable {
+                                .background(tokens.clearTint)
+                                .border(0.75.dp, tokens.borderMid, RoundedCornerShape(10.dp))
+                                .clickable(role = Role.Button) {
                                     if (anyActive) onPauseAll() else onResumeAll()
                                 }
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = if (anyActive) "Pause All" else "Resume All",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (anyActive) TextSecondary else MaterialTheme.colorScheme.primary
+                                color = if (anyActive) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -271,14 +315,15 @@ fun DownloadsScreenContent(
 
             // Download Queue Items
             if (effectiveQueue.isEmpty()) {
-                item {
+                item(key = "downloads_queue_empty") {
                     Box(
                         modifier = Modifier
+                            .widthIn(max = 720.dp)
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White.copy(alpha = 0.03f))
-                            .border(0.5.dp, GlassBorder, RoundedCornerShape(16.dp))
-                            .padding(vertical = 28.dp),
+                            .background(tokens.clearTint)
+                            .border(0.5.dp, tokens.borderMid, RoundedCornerShape(16.dp))
+                            .padding(vertical = 28.dp, horizontal = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -286,13 +331,13 @@ fun DownloadsScreenContent(
                                 text = "Queue is Empty",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "Chapters selected for offline reading appear here",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextTertiary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -323,24 +368,28 @@ fun DownloadsScreenContent(
                         totalMb = totalMb,
                         etaMinutes = etaMins,
                         isPaused = item.status == DownloadStatus.PAUSED,
+                        isError = item.status == DownloadStatus.ERROR,
                         gradientIndex = index,
                         statusText = statusText,
                         onPauseToggle = { onPauseToggle(item) },
                         onCancel = { onCancel(item) },
-                        onClick = { onOpenManga(item.manga) }
+                        onClick = { onOpenManga(item.manga) },
+                        modifier = Modifier.widthIn(max = 720.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
-                item {
+                item(key = "downloads_queue_spacer") {
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             }
 
             // Completed Downloads Section
             if (completed.isNotEmpty()) {
-                item {
+                item(key = "downloads_completed_header") {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .widthIn(max = 720.dp)
+                            .fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -348,22 +397,27 @@ fun DownloadsScreenContent(
                             text = "Downloaded (${completed.size})",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         Box(
                             modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                                .border(0.75.dp, GlassBorder, RoundedCornerShape(10.dp))
-                                .clickable(onClick = onClearCompleted)
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                .background(tokens.clearTint)
+                                .border(0.75.dp, tokens.borderMid, RoundedCornerShape(10.dp))
+                                .clickable(role = Role.Button, onClick = onClearCompleted)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Clear All",
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = TextSecondary
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -378,7 +432,8 @@ fun DownloadsScreenContent(
                         totalMb = totalMb,
                         gradientIndex = index,
                         onDelete = { onDeleteCompleted(item) },
-                        onClick = { onOpenManga(item.manga) }
+                        onClick = { onOpenManga(item.manga) },
+                        modifier = Modifier.widthIn(max = 720.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                 }
@@ -390,7 +445,10 @@ fun DownloadsScreenContent(
             selectedTab = PanelTab.MORE,
             onTabSelected = onTabSelected,
             glassState = glassState,
-            modifier = Modifier.align(Alignment.BottomCenter)
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
         )
     }
 }
@@ -469,7 +527,7 @@ fun CompletedChapterCard(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -478,7 +536,7 @@ fun CompletedChapterCard(
                     text = chapter,
                     style = MaterialTheme.typography.bodyMedium,
                     fontSize = 12.sp,
-                    color = TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -502,11 +560,12 @@ fun CompletedChapterCard(
 
             PanelCircleIconButton(
                 icon = Icons.Default.Delete,
-                size = 36.dp,
-                iconSize = 16.dp,
-                backgroundColor = Color.White.copy(alpha = 0.08f),
-                borderColor = Color.White.copy(alpha = 0.16f),
-                tint = TextSecondary,
+                contentDescription = "Delete download",
+                size = 48.dp,
+                iconSize = 18.dp,
+                backgroundColor = LocalGlassTokens.current.clearTint,
+                borderColor = LocalGlassTokens.current.borderMid,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = onDelete
             )
         }
@@ -540,26 +599,15 @@ fun AestheticStorageWidget(
     val freeFraction = (1f - (mangaFraction + manhwaFraction + novelsFraction + othersFraction))
         .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
 
+    val tokens = LocalGlassTokens.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.04f)
-                    )
-                )
-            )
+            .background(tokens.regularTint)
             .border(
                 width = 0.75.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.35f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                ),
+                color = tokens.borderMid,
                 shape = shape
             )
             .padding(16.dp)
@@ -571,19 +619,19 @@ fun AestheticStorageWidget(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Storage",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "${usedGb} GB used of ${totalGb.toInt()} GB",
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 12.sp,
-                        color = TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -591,15 +639,15 @@ fun AestheticStorageWidget(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
+                        .background(tokens.clearTint)
+                        .border(0.5.dp, tokens.borderMid, RoundedCornerShape(10.dp))
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = "${(freeGb * 10).roundToInt() / 10f} GB Free",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -612,19 +660,19 @@ fun AestheticStorageWidget(
                     .fillMaxWidth()
                     .height(7.dp)
                     .clip(RoundedCornerShape(3.5.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
+                    .background(tokens.clearTint)
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    // Manga Segment (Crisp Luxe Platinum White)
+                    // Manga Segment
                     if (mangaFraction > 0.005f) {
                         Box(
                             modifier = Modifier
                                 .weight(mangaFraction.coerceAtLeast(0.04f))
                                 .fillMaxHeight()
-                                .background(Color.White)
+                                .background(MaterialTheme.colorScheme.primary)
                         )
                     }
                     // Manhwa Segment (Titanium Slate)
@@ -660,11 +708,11 @@ fun AestheticStorageWidget(
             // Minimal Legend Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 StorageLegendItem(
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.primary,
                     label = "Manga ${(safeMangaMb / 1024f * 10).roundToInt() / 10f} GB"
                 )
                 StorageLegendItem(
@@ -700,7 +748,7 @@ fun StorageLegendItem(
         Text(
             text = label,
             fontSize = 11.sp,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Normal
         )
     }

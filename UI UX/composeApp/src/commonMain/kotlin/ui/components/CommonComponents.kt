@@ -2068,6 +2068,7 @@ fun DownloadQueueCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     statusText: String? = null,
+    isError: Boolean = false,
     onCancel: (() -> Unit)? = null
 ) {
     val tokens = LocalGlassTokens.current
@@ -2188,10 +2189,18 @@ fun DownloadQueueCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PanelCircleIconButton(
-                    icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                    contentDescription = if (isPaused) "Resume download" else "Pause download",
-                    size = 36.dp,
-                    iconSize = 18.dp,
+                    icon = when {
+                        isError -> Icons.Default.Refresh
+                        isPaused -> Icons.Default.PlayArrow
+                        else -> Icons.Default.Pause
+                    },
+                    contentDescription = when {
+                        isError -> "Retry download"
+                        isPaused -> "Resume download"
+                        else -> "Pause download"
+                    },
+                    size = 48.dp,
+                    iconSize = 20.dp,
                     backgroundColor = PanelSurfaceSubtle,
                     borderColor = GlassBorderStrong,
                     onClick = onPauseToggle
@@ -2200,8 +2209,8 @@ fun DownloadQueueCard(
                     PanelCircleIconButton(
                         icon = Icons.Default.Close,
                         contentDescription = "Cancel download",
-                        size = 36.dp,
-                        iconSize = 16.dp,
+                        size = 48.dp,
+                        iconSize = 18.dp,
                         backgroundColor = PanelSurfaceSubtle,
                         borderColor = GlassBorderStrong,
                         onClick = onCancel
