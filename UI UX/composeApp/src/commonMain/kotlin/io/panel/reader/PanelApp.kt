@@ -65,13 +65,8 @@ private fun InitSingletonImageLoader(httpClient: io.ktor.client.HttpClient) {
 @OptIn(cafe.adriel.voyager.core.annotation.ExperimentalVoyagerApi::class)
 @Composable
 private fun PanelAppRoot() {
-    val httpClient: io.ktor.client.HttpClient = koinInject()
-    InitSingletonImageLoader(httpClient)
-
     val settingsRepository: SettingsRepository = koinInject()
-    val antiBotManager = koinInject<AntiBotChallengeManager>()
     val koin = org.koin.compose.getKoin()
-    val activeChallenge by antiBotManager.activeChallenge.collectAsState()
 
     val themeMode by settingsRepository.themeMode.collectAsState()
     val accentIndex by settingsRepository.accentColorIndex.collectAsState()
@@ -89,8 +84,13 @@ private fun PanelAppRoot() {
     }
 
     LaunchedEffect(showSplash) {
-        if (!showSplash) {
-            koin.get<core.extensions.ExtensionManager>().ensureInitialized()
+        if (showSplash) {
+            kotlinx.coroutines.delay(5_000L)
+            showSplash = false
+        } else {
+            withContext(Dispatchers.Default) {
+                koin.get<core.extensions.ExtensionManager>().ensureInitialized()
+            }
         }
     }
 
@@ -115,7 +115,12 @@ private fun PanelAppRoot() {
                         }
                     )
                 } else {
-                    val initialScreen = remember {
+                    val httpClient: io.ktor.client.HttpClient = koinInject()
+                    InitSingletonImageLoader(httpClient)
+                    val antiBotManager = koinInject<AntiBotChallengeManager>()
+                    val activeChallenge by antiBotManager.activeChallenge.collectAsState()
+
+                    val initialScreen = remember(isOnboarded) {
                         if (isOnboarded) MainTabScreen() else WelcomeScreen()
                     }
                     Navigator(initialScreen) { navigator ->
@@ -124,10 +129,9 @@ private fun PanelAppRoot() {
                             disposeScreenAfterTransitionEnd = true
                         )
                     }
+                    AntiBotChallengeSheet(activeChallenge)
                 }
             }
-
-            AntiBotChallengeSheet(activeChallenge)
         }
     }
 }
