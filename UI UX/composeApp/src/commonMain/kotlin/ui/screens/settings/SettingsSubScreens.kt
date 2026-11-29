@@ -6,20 +6,30 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
@@ -27,8 +37,13 @@ import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Storage
+import core.logging.AppCoroutineExceptionHandler
+import core.logging.launchSafe
+import core.platform.PlatformBackHandler
 import ui.theme.BadgeRed
 import ui.glass.GlassQualitySetting
+import ui.theme.LocalGlassTokens
+import kotlin.math.roundToInt
 import ui.theme.GlassBorder
 import ui.theme.TextMuted
 import ui.theme.TextPrimary
@@ -47,14 +62,19 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
@@ -107,6 +127,9 @@ import ui.theme.TextPrimary
 import ui.theme.TextSecondary
 import ui.theme.ThemeMode
 
+private fun LazyListState.collapsingScrollOffset(): Float =
+    firstVisibleItemScrollOffset.toFloat() + (firstVisibleItemIndex * 120f)
+
 // ==========================================
 // 1. APPEARANCE SETTINGS SCREEN
 // ==========================================
@@ -131,7 +154,11 @@ class AppearanceSettingsScreen : Screen {
             reduceMotion = reduceMotion,
             appLogoStyle = appLogoStyle,
             onBack = { navigator.pop() },
-            onNavigateAppLogo = { navigator.push(AppLogoSettingsScreen()) },
+            onNavigateAppLogo = {
+                if (navigator.lastItem::class != AppLogoSettingsScreen::class) {
+                    navigator.push(AppLogoSettingsScreen())
+                }
+            },
             onSelectThemeMode = { repo.setThemeMode(it) },
             onSelectAccentIndex = { repo.setAccentColorIndex(it) },
             onToggleReduceGlass = { repo.setReduceGlass(it) },
@@ -159,125 +186,147 @@ fun AppearanceSettingsScreenContent(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberLazyListState()
+    val tokens = LocalGlassTokens.current
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             state = scrollState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
         ) {
             // Theme Selection: Segmented (System / Dark / OLED Black)
             item {
-                SectionHeader(text = "Theme Mode")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    GlassSegmentedControl(
-                        items = listOf(ThemeMode.SYSTEM, ThemeMode.DARK, ThemeMode.OLED_BLACK),
-                        selectedIndex = themeMode.ordinal,
-                        onItemSelected = { onSelectThemeMode(ThemeMode.entries[it]) },
-                        labelProvider = {
-                            when (it) {
-                                ThemeMode.SYSTEM -> "System"
-                                ThemeMode.DARK -> "Dark Navy"
-                                ThemeMode.OLED_BLACK -> "OLED Black"
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Theme Mode")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        GlassSegmentedControl(
+                            items = listOf(ThemeMode.SYSTEM, ThemeMode.DARK, ThemeMode.OLED_BLACK),
+                            selectedIndex = themeMode.ordinal,
+                            onItemSelected = { onSelectThemeMode(ThemeMode.entries[it]) },
+                            labelProvider = {
+                                when (it) {
+                                    ThemeMode.SYSTEM -> "System"
+                                    ThemeMode.DARK -> "Dark Navy"
+                                    ThemeMode.OLED_BLACK -> "OLED Black"
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Accent Color Row (5 plain circles, selected gets a ring, not a pill)
+            // Accent Color Row (5 circles inside 48dp touch targets)
             item {
-                SectionHeader(text = "Accent Color")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    SettingsGroup {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            PanelAccentColors.forEachIndexed { index, color ->
-                                val isSelected = accentIndex == index
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(CircleShape)
-                                        .background(color)
-                                        .border(
-                                            width = if (isSelected) 3.5.dp else 1.dp,
-                                            color = if (isSelected) Color.White else GlassBorder,
-                                            shape = CircleShape
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Accent Color")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        SettingsGroup {
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                PanelAccentColors.forEachIndexed { index, color ->
+                                    val isSelected = accentIndex == index
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .semantics { contentDescription = "Accent color ${index + 1}" }
+                                            .clickable(role = Role.Button) { onSelectAccentIndex(index) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .clip(CircleShape)
+                                                .background(color)
+                                                .border(
+                                                    width = if (isSelected) 3.5.dp else 1.dp,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onBackground else tokens.borderMid,
+                                                    shape = CircleShape
+                                                )
                                         )
-                                        .clickable { onSelectAccentIndex(index) }
-                                )
+                                    }
+                                }
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
 
             // App Logo Section
             item {
-                SectionHeader(text = "App Logo & Splash Screen")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    SettingsGroup {
-                        SettingsRow.Navigation(
-                            title = "App Logo & Splash Motion",
-                            value = appLogoStyle.displayName,
-                            onClick = onNavigateAppLogo
-                        )
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "App Logo & Splash Screen")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        SettingsGroup {
+                            SettingsRow.Navigation(
+                                title = "App Logo & Splash Motion",
+                                value = appLogoStyle.displayName,
+                                onClick = onNavigateAppLogo
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
 
             // Accessibility & Motion Toggles
             item {
-                SectionHeader(text = "Accessibility & Motion")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    SettingsGroup {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                            Text(
-                                text = "Glass quality",
-                                color = TextPrimary,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Accessibility & Motion")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        SettingsGroup {
+                            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                                Text(
+                                    text = "Glass quality",
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = glassQuality.description,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 12.sp
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                ui.components.glass.GlassSegmentedControl(
+                                    options = GlassQualitySetting.entries,
+                                    selected = glassQuality,
+                                    onSelect = onSelectGlassQuality,
+                                    labelOf = { it.label }
+                                )
+                            }
+                            SettingsSeparator()
+                            SettingsRow.Toggle(
+                                title = "Reduce glass",
+                                subtitle = "Replaces lens reflections with subtle opaque fills",
+                                checked = reduceGlass,
+                                onCheckedChange = onToggleReduceGlass
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = glassQuality.description,
-                                color = TextSecondary,
-                                fontSize = 12.sp
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            ui.components.glass.GlassSegmentedControl(
-                                options = GlassQualitySetting.entries,
-                                selected = glassQuality,
-                                onSelect = onSelectGlassQuality,
-                                labelOf = { it.label }
+                            SettingsSeparator()
+                            SettingsRow.Toggle(
+                                title = "Reduce motion",
+                                subtitle = "Disables spring physics and sliding transitions",
+                                checked = reduceMotion,
+                                onCheckedChange = onToggleReduceMotion
                             )
                         }
-                        SettingsSeparator()
-                        SettingsRow.Toggle(
-                            title = "Reduce glass",
-                            subtitle = "Replaces lens reflections with subtle opaque fills",
-                            checked = reduceGlass,
-                            onCheckedChange = onToggleReduceGlass
-                        )
-                        SettingsSeparator()
-                        SettingsRow.Toggle(
-                            title = "Reduce motion",
-                            subtitle = "Disables spring physics and sliding transitions",
-                            checked = reduceMotion,
-                            onCheckedChange = onToggleReduceMotion
-                        )
                     }
                 }
             }
@@ -286,7 +335,7 @@ fun AppearanceSettingsScreenContent(
         GlassCollapsingTopBar(
             title = "Appearance",
             onBack = onBack,
-            scrollOffset = scrollState.firstVisibleItemScrollOffset.toFloat()
+            scrollOffset = scrollState.collapsingScrollOffset()
         )
     }
 }
@@ -309,7 +358,9 @@ class AppLogoSettingsScreen : Screen {
             onSelectStyle = { repo.setAppLogoStyle(it) },
             onSelectMotion = { repo.setSplashMotionStyle(it) },
             onPreviewSplash = {
-                navigator.push(SplashScreen(motionStyle = currentMotion, logoStyle = currentStyle, isPreview = true))
+                if (navigator.lastItem::class != SplashScreen::class) {
+                    navigator.push(SplashScreen(motionStyle = currentMotion, logoStyle = currentStyle, isPreview = true))
+                }
             }
         )
     }
@@ -327,215 +378,234 @@ fun AppLogoSettingsScreenContent(
 ) {
     val scrollState = rememberLazyListState()
     var replayKey by remember { mutableStateOf(0) }
+    val tokens = LocalGlassTokens.current
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             state = scrollState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
             contentPadding = PaddingValues(top = 74.dp, bottom = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // SECTION 1: LIVE MOTION PREVIEW HERO CARD
             item {
-                SectionHeader(text = "Live Motion Preview")
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF080808))
-                        .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
-                ) {
-                    key(replayKey, selectedStyle, selectedMotion) {
-                        SplashScreenContent(
-                            onFinished = {},
-                            autoFinish = false,
-                            logoStyle = selectedStyle,
-                            motionStyle = selectedMotion,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-
-                    // Floating replay pill in top-right
-                    Row(
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Live Motion Preview")
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .height(220.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF080808))
+                            .border(1.dp, tokens.borderMid, RoundedCornerShape(20.dp))
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(CapsuleShape)
-                                .background(Color.Black.copy(alpha = 0.65f))
-                                .border(0.5.dp, GlassBorder, CapsuleShape)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = selectedMotion.displayName,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White.copy(alpha = 0.9f)
+                        key(replayKey, selectedStyle, selectedMotion) {
+                            SplashScreenContent(
+                                onFinished = {},
+                                autoFinish = false,
+                                logoStyle = selectedStyle,
+                                motionStyle = selectedMotion,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
 
-                        Box(
+                        // Floating replay pill in top-right (48dp touch target)
+                        Row(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.65f))
-                                .border(0.5.dp, GlassBorder, CircleShape)
-                                .clickable { replayKey++ },
-                            contentAlignment = Alignment.Center
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Replay Motion",
-                                tint = Color.White,
-                                modifier = Modifier.size(15.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(100.dp))
+                                    .background(Color.Black.copy(alpha = 0.65f))
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(100.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = selectedMotion.displayName,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White.copy(alpha = 0.9f)
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.Black.copy(alpha = 0.65f))
+                                    .border(0.5.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                                    .clickable(role = Role.Button) { replayKey++ },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Replay Motion",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
 
             // SECTION 2: LOGO EDITIONS
             item {
-                SectionHeader(text = "Logo Edition")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    AppLogoStyle.entries.forEach { style ->
-                        val isSelected = style == selectedStyle
-                        MinimalLogoCard(
-                            style = style,
-                            isSelected = isSelected,
-                            onClick = { onSelectStyle(style) },
-                            modifier = Modifier.weight(1f)
-                        )
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Logo Edition")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        AppLogoStyle.entries.forEach { style ->
+                            val isSelected = style == selectedStyle
+                            MinimalLogoCard(
+                                style = style,
+                                isSelected = isSelected,
+                                onClick = { onSelectStyle(style) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(28.dp))
                 }
-                Spacer(modifier = Modifier.height(28.dp))
             }
 
             // SECTION 3: SPLASH SCREEN MOTION (6 CONCEPTS)
             item {
-                SectionHeader(text = "Splash Screen Motion (6 Concepts)")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    SettingsGroup {
-                        SplashMotionStyle.entries.forEachIndexed { index, motion ->
-                            val isSelected = motion == selectedMotion
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelectMotion(motion) }
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = motion.displayName,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else TextPrimary
-                                        )
-                                        if (motion.isMobileOnly) {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(CapsuleShape)
-                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                                                    .border(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.40f), CapsuleShape)
-                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
-                                            ) {
-                                                Text(
-                                                    text = "Android & iOS Only",
-                                                    fontSize = 10.sp,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    fontWeight = FontWeight.Bold
-                                                )
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Splash Screen Motion (6 Concepts)")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        SettingsGroup {
+                            SplashMotionStyle.entries.forEachIndexed { index, motion ->
+                                val isSelected = motion == selectedMotion
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable(role = Role.Button) { onSelectMotion(motion) }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        @OptIn(ExperimentalLayoutApi::class)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = motion.displayName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (motion.isMobileOnly) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(100.dp))
+                                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                                                        .border(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(100.dp))
+                                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "Android & iOS Only",
+                                                        fontSize = 10.sp,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                    Spacer(modifier = Modifier.height(3.dp))
-                                    Text(
-                                        text = motion.subtitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextMuted
-                                    )
-                                }
-                                if (isSelected) {
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = "Selected",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(14.dp)
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = motion.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                    if (isSelected) {
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Selected",
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                    }
                                 }
-                            }
-                            if (index < SplashMotionStyle.entries.size - 1) {
-                                SettingsSeparator()
+                                if (index < SplashMotionStyle.entries.size - 1) {
+                                    SettingsSeparator()
+                                }
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
 
             // SECTION 4: PREVIEW FULLSCREEN SPLASH BUTTON
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clickable(onClick = onPreviewSplash)
-                        .padding(vertical = 14.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.primary)
+                            .clickable(role = Role.Button, onClick = onPreviewSplash)
+                            .padding(vertical = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Preview Fullscreen Splash",
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = "Preview Fullscreen Splash",
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold
+                        text = "The selected logo and motion style trigger automatically upon launch or preview.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "The selected logo and motion style trigger automatically upon launch or preview.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
             }
         }
 
         GlassCollapsingTopBar(
             title = "App Logo & Splash",
             onBack = onBack,
-            scrollOffset = scrollState.firstVisibleItemScrollOffset.toFloat()
+            scrollOffset = scrollState.collapsingScrollOffset()
         )
     }
 }
@@ -547,17 +617,18 @@ private fun MinimalLogoCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = LocalGlassTokens.current
     val primaryColor = MaterialTheme.colorScheme.primary
-    val borderColor = if (isSelected) primaryColor else GlassBorder
+    val borderColor = if (isSelected) primaryColor else tokens.borderMid
     val borderWidth = if (isSelected) 2.dp else 1.dp
-    val bgColor = if (isSelected) PanelSurface else Color(0xFF0F0F12)
+    val bgColor = if (isSelected) tokens.regularTint else tokens.clearTint
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
             .background(bgColor)
             .border(borderWidth, borderColor, RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(vertical = 24.dp, horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -578,7 +649,9 @@ private fun MinimalLogoCard(
                 style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                 ),
-                color = if (isSelected) TextPrimary else TextSecondary
+                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -678,158 +751,184 @@ fun GlobalReaderSettingsScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             state = scrollState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
         ) {
             // Reading Mode Segmented
             item {
-                SectionHeader(text = "Default Reading Mode")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    GlassSegmentedControl(
-                        items = DefaultReadingMode.entries,
-                        selectedIndex = defaultReadingMode.ordinal,
-                        onItemSelected = { onSelectReadingMode(DefaultReadingMode.entries[it]) },
-                        labelProvider = { it.label }
-                    )
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Default Reading Mode")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        GlassSegmentedControl(
+                            items = DefaultReadingMode.entries,
+                            selectedIndex = defaultReadingMode.ordinal,
+                            onItemSelected = { onSelectReadingMode(DefaultReadingMode.entries[it]) },
+                            labelProvider = { it.label }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
                 }
-                Spacer(modifier = Modifier.height(20.dp))
             }
 
             // Layout & Display Controls
             item {
-                SectionHeader(text = "Viewer Adjustments")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    SettingsGroup {
-                        SettingsRow.Slider(
-                            title = "Side Padding",
-                            value = sidePadding,
-                            valueRange = 0f..0.3f,
-                            onValueChange = onChangeSidePadding,
-                            valueDisplay = "${(sidePadding * 100).toInt()}%"
-                        )
-                        SettingsSeparator()
-                        SettingsRow.Slider(
-                            title = "Screen Brightness",
-                            value = brightness,
-                            valueRange = 0.1f..1.0f,
-                            onValueChange = onChangeBrightness,
-                            valueDisplay = "${(brightness * 100).toInt()}%"
-                        )
-                        SettingsSeparator()
-                        // Crop borders: shown disabled with plain text "Coming soon" (no badge)
-                        SettingsRow.Toggle(
-                            title = "Crop borders",
-                            checked = cropBorders,
-                            onCheckedChange = onToggleCropBorders,
-                            enabled = false,
-                            disabledNotice = "Coming soon"
-                        )
-                        SettingsSeparator()
-                        SettingsRow.Toggle(
-                            title = "Keep screen on",
-                            checked = keepScreenOn,
-                            onCheckedChange = onToggleKeepScreenOn
-                        )
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Viewer Adjustments")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        SettingsGroup {
+                            SettingsRow.Slider(
+                                title = "Side Padding",
+                                value = sidePadding,
+                                valueRange = 0f..0.3f,
+                                onValueChange = onChangeSidePadding,
+                                valueDisplay = "${(sidePadding * 100).roundToInt()}%"
+                            )
+                            SettingsSeparator()
+                            SettingsRow.Slider(
+                                title = "Screen Brightness",
+                                value = brightness,
+                                valueRange = 0.1f..1.0f,
+                                onValueChange = onChangeBrightness,
+                                valueDisplay = "${(brightness * 100).roundToInt()}%"
+                            )
+                            SettingsSeparator()
+                            // Crop borders: shown disabled with plain text "Coming soon" (no badge)
+                            SettingsRow.Toggle(
+                                title = "Crop borders",
+                                checked = cropBorders,
+                                onCheckedChange = onToggleCropBorders,
+                                enabled = false,
+                                disabledNotice = "Coming soon"
+                            )
+                            SettingsSeparator()
+                            SettingsRow.Toggle(
+                                title = "Keep screen on",
+                                checked = keepScreenOn,
+                                onCheckedChange = onToggleKeepScreenOn
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
 
             // Novel Reader Typography & Themes
             item {
-                SectionHeader(text = "Novel Typography & Colorway")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    SettingsGroup {
-                        // Novel Theme Segmented
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Reading Theme", fontSize = 15.sp, color = TextPrimary)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                NovelReaderTheme.entries.forEach { theme ->
-                                    val isSelected = novelTheme == theme
-                                    val bg = when (theme) {
-                                        NovelReaderTheme.LIGHT -> Color(0xFFF7F1DF)
-                                        NovelReaderTheme.DARK -> Color(0xFF141926)
-                                        NovelReaderTheme.SEPIA -> Color(0xFF261D17)
-                                        NovelReaderTheme.OLED -> Color(0xFF000000)
-                                    }
-                                    val primaryColor = MaterialTheme.colorScheme.primary
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(bg)
-                                            .border(
-                                                width = if (isSelected) 2.5.dp else 1.dp,
-                                                color = if (isSelected) primaryColor else GlassBorder,
-                                                shape = CircleShape
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Novel Typography & Colorway")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        SettingsGroup {
+                            // Novel Theme Segmented (48dp touch targets + FlowRow for 320dp/2x font)
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "Reading Theme",
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    NovelReaderTheme.entries.forEach { theme ->
+                                        val isSelected = novelTheme == theme
+                                        val bg = when (theme) {
+                                            NovelReaderTheme.LIGHT -> Color(0xFFF7F1DF)
+                                            NovelReaderTheme.DARK -> Color(0xFF141926)
+                                            NovelReaderTheme.SEPIA -> Color(0xFF261D17)
+                                            NovelReaderTheme.OLED -> Color(0xFF000000)
+                                        }
+                                        val primaryColor = MaterialTheme.colorScheme.primary
+                                        Box(
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .clip(CircleShape)
+                                                .semantics { contentDescription = "${theme.name} theme" }
+                                                .clickable(role = Role.Button) { onSelectNovelTheme(theme) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(bg)
+                                                    .border(
+                                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                                        color = if (isSelected) primaryColor else LocalGlassTokens.current.borderMid,
+                                                        shape = CircleShape
+                                                    )
                                             )
-                                            .clickable { onSelectNovelTheme(theme) }
-                                    )
+                                        }
+                                    }
                                 }
                             }
+                            SettingsSeparator()
+                            SettingsRow.Slider(
+                                title = "Font Size",
+                                value = novelFontSize,
+                                valueRange = 12f..26f,
+                                onValueChange = onChangeNovelFontSize,
+                                valueDisplay = "${novelFontSize.roundToInt()} pt"
+                            )
+                            SettingsSeparator()
+                            SettingsRow.Slider(
+                                title = "Line Height",
+                                value = novelLineHeight,
+                                valueRange = 1.2f..2.2f,
+                                onValueChange = onChangeNovelLineHeight,
+                                valueDisplay = "${(novelLineHeight * 10f).roundToInt() / 10f}x"
+                            )
                         }
-                        SettingsSeparator()
-                        SettingsRow.Slider(
-                            title = "Font Size",
-                            value = novelFontSize,
-                            valueRange = 12f..26f,
-                            onValueChange = onChangeNovelFontSize,
-                            valueDisplay = "${novelFontSize.toInt()} pt"
-                        )
-                        SettingsSeparator()
-                        SettingsRow.Slider(
-                            title = "Line Height",
-                            value = novelLineHeight,
-                            valueRange = 1.2f..2.2f,
-                            onValueChange = onChangeNovelLineHeight,
-                            valueDisplay = "${(novelLineHeight * 10).toInt() / 10f}x"
-                        )
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-                Spacer(modifier = Modifier.height(16.dp))
             }
 
             // Novel Live Preview Box
             item {
-                SectionHeader(text = "Novel Live Preview")
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    val previewBg = when (novelTheme) {
-                        NovelReaderTheme.LIGHT -> ReadingCreamBg
-                        NovelReaderTheme.DARK -> ReadingDarkBg
-                        NovelReaderTheme.SEPIA -> ReadingSepiaBg
-                        NovelReaderTheme.OLED -> ReadingOledBg
-                    }
-                    val previewText = when (novelTheme) {
-                        NovelReaderTheme.LIGHT -> ReadingCreamText
-                        NovelReaderTheme.DARK -> Color(0xFFE2E8F0)
-                        NovelReaderTheme.SEPIA -> ReadingSepiaText
-                        NovelReaderTheme.OLED -> ReadingOledText
-                    }
+                Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                    SectionHeader(text = "Novel Live Preview")
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        val previewBg = when (novelTheme) {
+                            NovelReaderTheme.LIGHT -> ReadingCreamBg
+                            NovelReaderTheme.DARK -> ReadingDarkBg
+                            NovelReaderTheme.SEPIA -> ReadingSepiaBg
+                            NovelReaderTheme.OLED -> ReadingOledBg
+                        }
+                        val previewText = when (novelTheme) {
+                            NovelReaderTheme.LIGHT -> ReadingCreamText
+                            NovelReaderTheme.DARK -> Color(0xFFE2E8F0)
+                            NovelReaderTheme.SEPIA -> ReadingSepiaText
+                            NovelReaderTheme.OLED -> ReadingOledText
+                        }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(previewBg)
-                            .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
-                            .padding(20.dp)
-                    ) {
-                        Text(
-                            text = "The silver airship drifted soundlessly beneath the fractured clouds. From this height, the ruins of the forgotten city looked like broken teeth against the midnight horizon. He adjusted his gloves and stared into the dark.",
-                            fontSize = novelFontSize.sp,
-                            lineHeight = (novelFontSize * novelLineHeight).sp,
-                            color = previewText
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(previewBg)
+                                .border(1.dp, LocalGlassTokens.current.borderMid, RoundedCornerShape(16.dp))
+                                .padding(20.dp)
+                        ) {
+                            Text(
+                                text = "The silver airship drifted soundlessly beneath the fractured clouds. From this height, the ruins of the forgotten city looked like broken teeth against the midnight horizon. He adjusted his gloves and stared into the dark.",
+                                fontSize = novelFontSize.sp,
+                                lineHeight = (novelFontSize * novelLineHeight).sp,
+                                color = previewText
+                            )
+                        }
                     }
                 }
             }
@@ -838,7 +937,7 @@ fun GlobalReaderSettingsScreenContent(
         GlassCollapsingTopBar(
             title = "Reader Settings",
             onBack = onBack,
-            scrollOffset = scrollState.firstVisibleItemScrollOffset.toFloat()
+            scrollOffset = scrollState.collapsingScrollOffset()
         )
     }
 }
@@ -858,50 +957,65 @@ class LibrarySettingsScreen : Screen {
         val updateOnAppLaunch by repo.updateOnAppLaunch.collectAsState()
         val updateInterval by repo.updateInterval.collectAsState()
 
-        var isIntervalSheetVisible by remember { mutableStateOf(false) }
+        var isIntervalSheetVisible by rememberSaveable { mutableStateOf(false) }
+        val scrollState = rememberLazyListState()
+        val tokens = LocalGlassTokens.current
+
+        PlatformBackHandler(enabled = isIntervalSheetVisible) {
+            isIntervalSheetVisible = false
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PanelBackground)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = scrollState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
             ) {
                 item {
-                    SectionHeader(text = "Shelves & Badges")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
-                            // TODO: restore Default Category picker after #20 CategoryRepository persistence
-                            SettingsRow.Toggle(
-                                title = "Show unread count",
-                                subtitle = "Displays numeric unread chapter count on covers",
-                                checked = showUnreadCount,
-                                onCheckedChange = { repo.setShowUnreadCount(it) }
-                            )
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "Shelves & Badges")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                // TODO: restore Default Category picker after #20 CategoryRepository persistence
+                                SettingsRow.Toggle(
+                                    title = "Show unread count",
+                                    subtitle = "Displays numeric unread chapter count on covers",
+                                    checked = showUnreadCount,
+                                    onCheckedChange = { repo.setShowUnreadCount(it) }
+                                )
+                            }
                         }
+                        Spacer(modifier = Modifier.height(20.dp))
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
                 }
 
                 item {
-                    SectionHeader(text = "Automated Updates")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
-                            SettingsRow.Toggle(
-                                title = "Update on app launch",
-                                checked = updateOnAppLaunch,
-                                onCheckedChange = { repo.setUpdateOnAppLaunch(it) },
-                                enabled = false,
-                                disabledNotice = "Not available yet"
-                            )
-                            SettingsSeparator()
-                            SettingsRow.Navigation(
-                                title = "Update interval",
-                                value = updateInterval.label,
-                                onClick = { isIntervalSheetVisible = true }
-                            )
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "Automated Updates")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                SettingsRow.Toggle(
+                                    title = "Update on app launch",
+                                    checked = updateOnAppLaunch,
+                                    onCheckedChange = { repo.setUpdateOnAppLaunch(it) },
+                                    enabled = false,
+                                    disabledNotice = "Not available yet"
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Navigation(
+                                    title = "Update interval",
+                                    value = updateInterval.label,
+                                    onClick = { isIntervalSheetVisible = true }
+                                )
+                            }
                         }
                     }
                 }
@@ -910,33 +1024,35 @@ class LibrarySettingsScreen : Screen {
             GlassCollapsingTopBar(
                 title = "Library Settings",
                 onBack = { navigator.pop() },
-                scrollOffset = 0f
+                scrollOffset = scrollState.collapsingScrollOffset()
             )
 
             if (isIntervalSheetVisible) {
                 ModalBottomSheet(
                     onDismissRequest = { isIntervalSheetVisible = false },
                     sheetState = rememberModalBottomSheetState(),
-                    containerColor = PanelSurfaceGlassHigh.copy(alpha = 0.96f),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shape = BottomSheetShape
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .navigationBarsPadding()
                             .padding(20.dp)
                     ) {
                         Text(
                             text = "Update Interval",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         UpdateInterval.entries.forEach { interval ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clickable(role = Role.Button) {
                                         repo.setUpdateInterval(interval)
                                         when (interval) {
                                             UpdateInterval.MANUAL -> core.updates.LibraryUpdateScheduler.cancel()
@@ -948,13 +1064,14 @@ class LibrarySettingsScreen : Screen {
                                         isIntervalSheetVisible = false
                                     }
                                     .padding(vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val primaryColor = MaterialTheme.colorScheme.primary
                                 Text(
                                     text = interval.label,
                                     fontSize = 15.sp,
-                                    color = if (interval == updateInterval) primaryColor else TextPrimary
+                                    color = if (interval == updateInterval) primaryColor else MaterialTheme.colorScheme.onSurface
                                 )
                                 if (interval == updateInterval) {
                                     Text("✓", color = primaryColor, fontWeight = FontWeight.Bold)
@@ -982,45 +1099,54 @@ class DownloadsSettingsScreen : Screen {
         val concurrentDownloads by repo.concurrentDownloads.collectAsState()
         val downloadLocation by repo.downloadLocation.collectAsState()
 
+        val scrollState = rememberLazyListState()
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PanelBackground)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = scrollState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
             ) {
                 item {
-                    SectionHeader(text = "Network & Storage Rules")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
-                            SettingsRow.Toggle(
-                                title = "Download only on Wi-Fi",
-                                checked = downloadOnlyOnWifi,
-                                onCheckedChange = { repo.setDownloadOnlyOnWifi(it) },
-                                enabled = false,
-                                disabledNotice = "Not available yet"
-                            )
-                            SettingsSeparator()
-                            SettingsRow.Toggle(
-                                title = "Delete after reading",
-                                subtitle = "Automatically removes chapter files upon finishing",
-                                checked = deleteAfterReading,
-                                onCheckedChange = { repo.setDeleteAfterReading(it) },
-                                enabled = false,
-                                disabledNotice = "Not available yet"
-                            )
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "Network & Storage Rules")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                SettingsRow.Toggle(
+                                    title = "Download only on Wi-Fi",
+                                    checked = downloadOnlyOnWifi,
+                                    onCheckedChange = { repo.setDownloadOnlyOnWifi(it) },
+                                    enabled = false,
+                                    disabledNotice = "Not available yet"
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Toggle(
+                                    title = "Delete after reading",
+                                    subtitle = "Automatically removes chapter files upon finishing",
+                                    checked = deleteAfterReading,
+                                    onCheckedChange = { repo.setDeleteAfterReading(it) },
+                                    enabled = false,
+                                    disabledNotice = "Not available yet"
+                                )
+                            }
                         }
+                        // TODO: restore Download location & Concurrency Limit once DownloadManager enforces them
                     }
-                    // TODO: restore Download location & Concurrency Limit once DownloadManager enforces them
                 }
             }
 
             GlassCollapsingTopBar(
                 title = "Downloads",
                 onBack = { navigator.pop() },
-                scrollOffset = 0f
+                scrollOffset = scrollState.collapsingScrollOffset()
             )
         }
     }
@@ -1040,27 +1166,40 @@ class SourcesSettingsScreen : Screen {
         val languageFilters by repo.languageFilters.collectAsState()
         val showNsfw by repo.showNsfw.collectAsState()
 
-        var isAddRepoVisible by remember { mutableStateOf(false) }
-        var newRepoName by remember { mutableStateOf("") }
-        var newRepoUrl by remember { mutableStateOf("") }
-        var errorMessage by remember { mutableStateOf<String?>(null) }
+        var isAddRepoVisible by rememberSaveable { mutableStateOf(false) }
+        var newRepoName by rememberSaveable { mutableStateOf("") }
+        var newRepoUrl by rememberSaveable { mutableStateOf("") }
+        var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
         var repoToRemove by remember { mutableStateOf<ExtensionRepo?>(null) }
+        val scrollState = rememberLazyListState()
+        val tokens = LocalGlassTokens.current
 
-        val isAndroid = PlatformInfo.isAndroid
+        PlatformBackHandler(enabled = isAddRepoVisible) {
+            isAddRepoVisible = false
+        }
+        PlatformBackHandler(enabled = repoToRemove != null) {
+            repoToRemove = null
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PanelBackground)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = scrollState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
             ) {
                 item {
-                    SectionHeader(text = "Repositories")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "Repositories")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
                                 if (extensionRepos.isEmpty()) {
                                     Box(
                                         modifier = Modifier
@@ -1070,7 +1209,7 @@ class SourcesSettingsScreen : Screen {
                                         Text(
                                             text = "No extension repositories added. Tap 'Add repository' to add trusted sources.",
                                             fontSize = 13.sp,
-                                            color = TextSecondary,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             lineHeight = 18.sp
                                         )
                                     }
@@ -1090,7 +1229,7 @@ class SourcesSettingsScreen : Screen {
                                                         text = extRepo.name,
                                                         fontSize = 15.sp,
                                                         fontWeight = FontWeight.Medium,
-                                                        color = TextPrimary
+                                                        color = MaterialTheme.colorScheme.onSurface
                                                     )
                                                     if (extRepo.isOfficial) {
                                                         Spacer(modifier = Modifier.width(6.dp))
@@ -1106,8 +1245,9 @@ class SourcesSettingsScreen : Screen {
                                                 Text(
                                                     text = extRepo.url,
                                                     fontSize = 12.sp,
-                                                    color = TextSecondary,
-                                                    maxLines = 1
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                                 if (!extRepo.fingerprint.isNullOrBlank()) {
                                                     Spacer(modifier = Modifier.height(3.dp))
@@ -1115,22 +1255,28 @@ class SourcesSettingsScreen : Screen {
                                                         text = "SHA-256: ${extRepo.fingerprint}",
                                                         fontSize = 11.sp,
                                                         fontFamily = FontFamily.Monospace,
-                                                        color = TextSecondary.copy(alpha = 0.8f),
-                                                        maxLines = 1
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
                                             }
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = "Remove",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = Color(0xFFEF4444),
+                                            Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .clickable { repoToRemove = extRepo }
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                                            )
+                                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable(role = Role.Button) { repoToRemove = extRepo }
+                                                    .padding(horizontal = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = "Remove",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = BadgeRed
+                                                )
+                                            }
                                         }
                                         SettingsSeparator()
                                     }
@@ -1144,34 +1290,37 @@ class SourcesSettingsScreen : Screen {
                                         isAddRepoVisible = true
                                     }
                                 )
+                            }
                         }
+                        Spacer(modifier = Modifier.height(20.dp))
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
                 }
 
                 item {
-                    SectionHeader(text = "Filters & Content")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
-                            listOf("en" to "English", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese").forEachIndexed { _, lang ->
-                                val isChecked = languageFilters.contains(lang.first)
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "Filters & Content")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                listOf("en" to "English", "ja" to "Japanese", "ko" to "Korean", "zh" to "Chinese").forEachIndexed { _, lang ->
+                                    val isChecked = languageFilters.contains(lang.first)
+                                    SettingsRow.Toggle(
+                                        title = lang.second,
+                                        checked = isChecked,
+                                        onCheckedChange = { repo.toggleLanguageFilter(lang.first) },
+                                        enabled = false,
+                                        disabledNotice = "Not available yet"
+                                    )
+                                    SettingsSeparator()
+                                }
                                 SettingsRow.Toggle(
-                                    title = lang.second,
-                                    checked = isChecked,
-                                    onCheckedChange = { repo.toggleLanguageFilter(lang.first) },
+                                    title = "Show NSFW sources",
+                                    subtitle = "Off by default • 18+ content filters",
+                                    checked = showNsfw,
+                                    onCheckedChange = { repo.setShowNsfw(it) },
                                     enabled = false,
                                     disabledNotice = "Not available yet"
                                 )
-                                SettingsSeparator()
                             }
-                            SettingsRow.Toggle(
-                                title = "Show NSFW sources",
-                                subtitle = "Off by default • 18+ content filters",
-                                checked = showNsfw,
-                                onCheckedChange = { repo.setShowNsfw(it) },
-                                enabled = false,
-                                disabledNotice = "Not available yet"
-                            )
                         }
                     }
                 }
@@ -1180,7 +1329,7 @@ class SourcesSettingsScreen : Screen {
             GlassCollapsingTopBar(
                 title = "Sources & Extensions",
                 onBack = { navigator.pop() },
-                scrollOffset = 0f
+                scrollOffset = scrollState.collapsingScrollOffset()
             )
 
             // Add repository glass sheet with warning text
@@ -1193,19 +1342,22 @@ class SourcesSettingsScreen : Screen {
                 ModalBottomSheet(
                     onDismissRequest = { isAddRepoVisible = false },
                     sheetState = rememberModalBottomSheetState(),
-                    containerColor = PanelSurfaceGlassHigh.copy(alpha = 0.96f),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     shape = BottomSheetShape
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .imePadding()
+                            .navigationBarsPadding()
                             .padding(horizontal = 24.dp, vertical = 16.dp)
                     ) {
                         Text(
                             text = "Add Extension Repository",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onSurface
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1214,7 +1366,7 @@ class SourcesSettingsScreen : Screen {
                         Text(
                             text = REPOSITORY_SECURITY_WARNING,
                             fontSize = 12.sp,
-                            color = Color(0xFFFBBF24),
+                            color = Color(0xFFD97706),
                             lineHeight = 16.sp
                         )
 
@@ -1228,10 +1380,10 @@ class SourcesSettingsScreen : Screen {
                             placeholder = { Text("e.g. Community Extensions") },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 focusedBorderColor = primaryColor,
-                                unfocusedBorderColor = GlassBorder
+                                unfocusedBorderColor = tokens.borderMid
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1248,10 +1400,10 @@ class SourcesSettingsScreen : Screen {
                             singleLine = true,
                             isError = errorMessage != null || (validation != null && !validation.isValid),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 focusedBorderColor = primaryColor,
-                                unfocusedBorderColor = GlassBorder
+                                unfocusedBorderColor = tokens.borderMid
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1270,14 +1422,14 @@ class SourcesSettingsScreen : Screen {
                                         text = "SHA-256 Fingerprint",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF10B981)
+                                        color = Color(0xFF059669)
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = validation.fingerprint.orEmpty(),
                                         fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        color = TextPrimary
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
@@ -1285,7 +1437,7 @@ class SourcesSettingsScreen : Screen {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = validation.errorMessage.orEmpty(),
-                                color = Color(0xFFEF4444),
+                                color = BadgeRed,
                                 fontSize = 12.sp
                             )
                         }
@@ -1294,7 +1446,7 @@ class SourcesSettingsScreen : Screen {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = errorMessage.orEmpty(),
-                                color = Color(0xFFEF4444),
+                                color = BadgeRed,
                                 fontSize = 12.sp
                             )
                         }
@@ -1307,23 +1459,26 @@ class SourcesSettingsScreen : Screen {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
                         ) {
-                            Text(
-                                text = "Cancel",
-                                fontSize = 14.sp,
-                                color = TextSecondary,
+                            Box(
                                 modifier = Modifier
-                                    .clickable { isAddRepoVisible = false }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) { isAddRepoVisible = false }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Cancel",
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
-                            val primaryColor = MaterialTheme.colorScheme.primary
-                            Text(
-                                text = "Add",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (canAdd) primaryColor else TextSecondary.copy(alpha = 0.4f),
+                            Box(
                                 modifier = Modifier
-                                    .clickable(enabled = canAdd) {
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = canAdd, role = Role.Button) {
                                         val targetName = newRepoName.trim().ifEmpty { "Community Extensions" }
                                         val result = repo.addExtensionRepo(targetName, newRepoUrl)
                                         if (result.isSuccess) {
@@ -1332,8 +1487,16 @@ class SourcesSettingsScreen : Screen {
                                             errorMessage = result.exceptionOrNull()?.message ?: "Invalid URL"
                                         }
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Add",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (canAdd) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                     }
@@ -1366,7 +1529,8 @@ class BackupSettingsScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val repo: SettingsRepository = koinInject()
         val panelRepo: PanelRepository = koinInject()
-        val coroutineScope = rememberCoroutineScope()
+        val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
+        val scrollState = rememberLazyListState()
 
         val lastBackup by repo.lastBackupTimestamp.collectAsState()
 
@@ -1378,47 +1542,60 @@ class BackupSettingsScreen : Screen {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PanelBackground)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = scrollState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
             ) {
                 item {
-                    SectionHeader(text = "Backup Archive")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
-                            SettingsRow.Action(
-                                text = if (isExporting) "Exporting…" else "Export library to JSON",
-                                secondaryText = "Last: $lastBackup",
-                                onClick = {
-                                    if (!isExporting) {
-                                        isExporting = true
-                                        statusMessage = null
-                                        coroutineScope.launch {
-                                            runCatching {
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "Backup Archive")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                SettingsRow.Action(
+                                    text = if (isExporting) "Exporting…" else "Export library to JSON",
+                                    secondaryText = "Last: $lastBackup",
+                                    onClick = {
+                                        if (!isExporting) {
+                                            isExporting = true
+                                            statusMessage = null
+                                            coroutineScope.launchSafe(
+                                                tag = "BackupSettings",
+                                                onError = {
+                                                    statusMessage = "✗ Export failed. Please check available storage."
+                                                    isExporting = false
+                                                }
+                                            ) {
                                                 val json = panelRepo.exportLibraryJson()
                                                 val fileName = repo.createBackup()
-                                                val savedPath = data.backup.BackupFileStore.writeBackup(fileName, json).getOrThrow()
-                                                statusMessage = "✓ Exported ${json.length} bytes to $savedPath"
-                                            }.onFailure { e ->
-                                                statusMessage = "✗ Export failed: ${e.message}"
+                                                data.backup.BackupFileStore.writeBackup(fileName, json).getOrThrow()
+                                                statusMessage = "✓ Exported ${json.length} bytes ($fileName)"
+                                                isExporting = false
                                             }
-                                            isExporting = false
                                         }
                                     }
-                                }
-                            )
-                            SettingsSeparator()
-                            SettingsRow.Action(
-                                text = if (isImporting) "Importing…" else "Restore from latest backup",
-                                secondaryText = "Restores library titles, categories & history",
-                                onClick = {
-                                    if (!isImporting) {
-                                        isImporting = true
-                                        statusMessage = null
-                                        coroutineScope.launch {
-                                            runCatching {
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Action(
+                                    text = if (isImporting) "Importing…" else "Restore from latest backup",
+                                    secondaryText = "Restores library titles, categories & history",
+                                    onClick = {
+                                        if (!isImporting) {
+                                            isImporting = true
+                                            statusMessage = null
+                                            coroutineScope.launchSafe(
+                                                tag = "BackupSettings",
+                                                onError = {
+                                                    statusMessage = "✗ Import failed. No readable backup found."
+                                                    isImporting = false
+                                                }
+                                            ) {
                                                 val latestName = data.backup.BackupFileStore.listBackups().firstOrNull()
                                                     ?: "dokuha_backup.json"
                                                 val raw = data.backup.BackupFileStore.readBackup(latestName).getOrThrow()
@@ -1427,27 +1604,25 @@ class BackupSettingsScreen : Screen {
                                                     "✓ Restored $restored title(s) from $latestName"
                                                 else
                                                     "✗ Invalid backup file"
-                                            }.onFailure { e ->
-                                                statusMessage = "✗ Import failed: ${e.message}"
+                                                isImporting = false
                                             }
-                                            isImporting = false
                                         }
                                     }
-                                }
-                            )
+                                )
+                            }
                         }
-                    }
 
-                    // Status feedback pill
-                    statusMessage?.let { msg ->
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            Text(
-                                text = msg,
-                                color = if (msg.startsWith("✓")) Color(0xFF4CAF50) else Color(0xFFFF5252),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                        // Status feedback pill
+                        statusMessage?.let { msg ->
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                Text(
+                                    text = msg,
+                                    color = if (msg.startsWith("✓")) Color(0xFF059669) else BadgeRed,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
@@ -1456,7 +1631,7 @@ class BackupSettingsScreen : Screen {
             GlassCollapsingTopBar(
                 title = "Backup & Restore",
                 onBack = { navigator.pop() },
-                scrollOffset = 0f
+                scrollOffset = scrollState.collapsingScrollOffset()
             )
         }
     }
@@ -1486,153 +1661,178 @@ class StorageSettingsScreen : Screen {
         val freeGbText = "${freeGb.toInt()} GB free of ${storageStats.totalGb.toInt()} GB"
 
         val panelRepository: data.mock.PanelRepository = koinInject()
-        val coroutineScope = rememberCoroutineScope()
-        var isClearCacheDialogVisible by remember { mutableStateOf(false) }
-        var isClearHistoryDialogVisible by remember { mutableStateOf(false) }
+        val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
+        val scrollState = rememberLazyListState()
+        val tokens = LocalGlassTokens.current
+        var isClearCacheDialogVisible by rememberSaveable { mutableStateOf(false) }
+        var isClearHistoryDialogVisible by rememberSaveable { mutableStateOf(false) }
+
+        PlatformBackHandler(enabled = isClearCacheDialogVisible) {
+            isClearCacheDialogVisible = false
+        }
+        PlatformBackHandler(enabled = isClearHistoryDialogVisible) {
+            isClearHistoryDialogVisible = false
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PanelBackground)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = scrollState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(top = 74.dp, bottom = 48.dp)
             ) {
                 // Storage Overview Hero Card
                 item {
-                    SectionHeader(text = "App Footprint")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(PanelSurface)
-                                .border(1.dp, GlassBorder, RoundedCornerShape(20.dp))
-                                .padding(20.dp)
-                        ) {
-                            Column {
-                                Text(
-                                    text = "TOTAL ESTIMATED FOOTPRINT",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = TextSecondary
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Row(
-                                    verticalAlignment = Alignment.Bottom,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "App Footprint")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(tokens.regularTint)
+                                    .border(1.dp, tokens.borderMid, RoundedCornerShape(20.dp))
+                                    .padding(20.dp)
+                            ) {
+                                Column {
                                     Text(
-                                        text = formattedDownloads,
-                                        fontSize = 32.sp,
+                                        text = "TOTAL ESTIMATED FOOTPRINT",
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = TextPrimary
+                                        letterSpacing = 0.8.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Text(
-                                        text = "downloaded · $freeGbText",
-                                        fontSize = 13.sp,
-                                        color = TextSecondary,
-                                        modifier = Modifier.padding(bottom = 5.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(18.dp))
-
-                                // Multi-segment Storage Bar
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(8.dp)
-                                        .clip(CapsuleShape)
-                                        .background(Color.White.copy(alpha = 0.08f))
-                                ) {
-                                    val isCacheEmpty = cacheSize == "0 MB" || cacheSize.isBlank()
-                                    if (!isCacheEmpty) {
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(0.70f)
-                                                .fillMaxHeight()
-                                                .background(primaryColor)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    @OptIn(ExperimentalLayoutApi::class)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = formattedDownloads,
+                                            fontSize = 32.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "downloaded · $freeGbText",
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.align(Alignment.Bottom).padding(bottom = 5.dp)
                                         )
                                     }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.20f)
-                                            .fillMaxHeight()
-                                            .background(Color(0xFF10B981))
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.10f)
-                                            .fillMaxHeight()
-                                            .background(Color(0xFF60A5FA))
-                                    )
-                                }
 
-                                Spacer(modifier = Modifier.height(14.dp))
+                                    Spacer(modifier = Modifier.height(18.dp))
 
-                                // Legend Row
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    StorageLegendItem(color = primaryColor, label = "Cache", value = cacheSize)
-                                    StorageLegendItem(color = Color(0xFF10B981), label = "Downloads", value = formattedDownloads)
+                                    // Multi-segment Storage Bar
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(8.dp)
+                                            .clip(RoundedCornerShape(100.dp))
+                                            .background(tokens.clearTint)
+                                    ) {
+                                        val isCacheEmpty = cacheSize == "0 MB" || cacheSize.isBlank()
+                                        if (!isCacheEmpty) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(0.70f)
+                                                    .fillMaxHeight()
+                                                    .background(primaryColor)
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(0.20f)
+                                                .fillMaxHeight()
+                                                .background(Color(0xFF10B981))
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(0.10f)
+                                                .fillMaxHeight()
+                                                .background(Color(0xFF60A5FA))
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    // Legend Row
+                                    @OptIn(ExperimentalLayoutApi::class)
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        StorageLegendItem(color = primaryColor, label = "Cache", value = cacheSize)
+                                        StorageLegendItem(color = Color(0xFF10B981), label = "Downloads", value = formattedDownloads)
+                                    }
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.height(24.dp))
                     }
-                    Spacer(modifier = Modifier.height(24.dp))
                 }
 
                 // Itemized Detailed Storage Rows
                 item {
-                    SectionHeader(text = "Storage Breakdown")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
-                            // Row 1: Image Cache
-                            StorageActionRow(
-                                title = "Temporary Image Cache",
-                                subtitle = "Cached covers, chapter slices, and web reader pages",
-                                sizeLabel = cacheSize,
-                                actionLabel = "Clear",
-                                onAction = { isClearCacheDialogVisible = true }
-                            )
-                            SettingsSeparator()
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "Storage Breakdown")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                // Row 1: Image Cache
+                                StorageActionRow(
+                                    title = "Temporary Image Cache",
+                                    subtitle = "Cached covers, chapter slices, and web reader pages",
+                                    sizeLabel = cacheSize,
+                                    actionLabel = "Clear",
+                                    onAction = { isClearCacheDialogVisible = true }
+                                )
+                                SettingsSeparator()
 
-                            // Row 2: Reading History
-                            StorageActionRow(
-                                title = "Reading History & Progress",
-                                subtitle = "Chronological reading events and completion timestamps",
-                                sizeLabel = "Timeline",
-                                actionLabel = "Clear",
-                                onAction = { isClearHistoryDialogVisible = true }
-                            )
-                            // TODO: restore Installed Extensions size row once real JS storage size is measured
+                                // Row 2: Reading History
+                                StorageActionRow(
+                                    title = "Reading History & Progress",
+                                    subtitle = "Chronological reading events and completion timestamps",
+                                    sizeLabel = "Timeline",
+                                    actionLabel = "Clear",
+                                    onAction = { isClearHistoryDialogVisible = true }
+                                )
+                                // TODO: restore Installed Extensions size row once real JS storage size is measured
+                            }
                         }
+                        Spacer(modifier = Modifier.height(20.dp))
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
                 }
 
                 // Advisory Note
                 item {
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                    ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = 0.03f))
-                                .border(0.5.dp, GlassBorder, RoundedCornerShape(14.dp))
+                                .background(tokens.clearTint)
+                                .border(0.5.dp, tokens.borderMid, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             Row(verticalAlignment = Alignment.Top) {
                                 Icon(
                                     imageVector = Icons.Default.Info,
                                     contentDescription = null,
-                                    tint = TextTertiary,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp).padding(top = 1.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -1640,7 +1840,7 @@ class StorageSettingsScreen : Screen {
                                     text = "Offline downloads and library bookmarks are protected in secure persistent storage and will not be lost when clearing cache.",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontSize = 11.sp,
-                                    color = TextMuted,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     lineHeight = 16.sp
                                 )
                             }
@@ -1652,7 +1852,7 @@ class StorageSettingsScreen : Screen {
             GlassCollapsingTopBar(
                 title = "Storage Management",
                 onBack = { navigator.pop() },
-                scrollOffset = 0f
+                scrollOffset = scrollState.collapsingScrollOffset()
             )
 
             if (isClearCacheDialogVisible) {
@@ -1673,7 +1873,10 @@ class StorageSettingsScreen : Screen {
                     confirmText = "Clear History",
                     isDestructive = true,
                     onConfirm = {
-                        coroutineScope.launch {
+                        coroutineScope.launchSafe(
+                            tag = "StorageSettings",
+                            onError = {}
+                        ) {
                             panelRepository.clearAllHistory()
                         }
                     },
@@ -1701,17 +1904,18 @@ private fun StorageLegendItem(
         Text(
             text = "$label: ",
             fontSize = 11.sp,
-            color = TextSecondary
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            color = TextPrimary
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StorageActionRow(
     title: String,
@@ -1720,30 +1924,29 @@ private fun StorageActionRow(
     actionLabel: String?,
     onAction: (() -> Unit)?
 ) {
-    Row(
+    val tokens = LocalGlassTokens.current
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f, fill = false)) {
             Text(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontSize = 11.sp,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 15.sp
             )
         }
-
-        Spacer(modifier = Modifier.width(12.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1753,16 +1956,19 @@ private fun StorageActionRow(
                 text = sizeLabel,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             if (actionLabel != null && onAction != null) {
                 Box(
                     modifier = Modifier
-                        .clip(CapsuleShape)
-                        .background(Color.White.copy(alpha = 0.08f))
-                        .clickable(onClick = onAction)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(100.dp))
+                        .background(tokens.clearTint)
+                        .border(0.75.dp, tokens.borderMid, RoundedCornerShape(100.dp))
+                        .clickable(role = Role.Button, onClick = onAction)
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = actionLabel,
@@ -1783,19 +1989,26 @@ class AboutSettingsScreen : Screen {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val scrollState = rememberLazyListState()
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PanelBackground)
+                .background(MaterialTheme.colorScheme.background)
         ) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                state = scrollState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
             ) {
                 item {
                     Column(
                         modifier = Modifier
+                            .widthIn(max = 680.dp)
                             .fillMaxWidth()
                             .padding(top = 20.dp, bottom = 28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -1810,41 +2023,47 @@ class AboutSettingsScreen : Screen {
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 8.sp
                             ),
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Next-Generation Reader",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
                 item {
-                    SectionHeader(text = "Build Information")
-                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
-                            SettingsRow.Value(
-                                title = "Version",
-                                value = "1.0.0 (Dokuha)"
-                            )
-                            SettingsSeparator()
-                            SettingsRow.Value(
-                                title = "Open-source licenses",
-                                value = "Apache 2.0"
-                            )
-                            SettingsSeparator()
-                            SettingsRow.Value(
-                                title = "Source code",
-                                value = "GitHub (sujalmallick/Dokuha)"
-                            )
-                            SettingsSeparator()
-                            SettingsRow.Navigation(
-                                title = "Diagnostics & Logs",
-                                value = "View / Export",
-                                onClick = { navigator.push(LogViewerScreen()) }
-                            )
+                    Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
+                        SectionHeader(text = "Build Information")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                SettingsRow.Value(
+                                    title = "Version",
+                                    value = "1.0.0 (Dokuha)"
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Value(
+                                    title = "Open-source licenses",
+                                    value = "Apache 2.0"
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Value(
+                                    title = "Source code",
+                                    value = "GitHub (sujalmallick/Dokuha)"
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Navigation(
+                                    title = "Diagnostics & Logs",
+                                    value = "View / Export",
+                                    onClick = {
+                                        if (navigator.lastItem::class != LogViewerScreen::class) {
+                                            navigator.push(LogViewerScreen())
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -1853,7 +2072,7 @@ class AboutSettingsScreen : Screen {
             GlassCollapsingTopBar(
                 title = "About Dokuha",
                 onBack = { navigator.pop() },
-                scrollOffset = 0f
+                scrollOffset = scrollState.collapsingScrollOffset()
             )
         }
     }

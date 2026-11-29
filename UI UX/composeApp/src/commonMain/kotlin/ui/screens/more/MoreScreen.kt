@@ -52,12 +52,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import core.platform.BuildEnvironment
 import data.profile.ProfileRepository
 import data.profile.UserProfile
 import data.settings.SettingsRepository
@@ -71,6 +75,7 @@ import ui.components.SettingsRow
 import ui.components.SettingsSeparator
 import ui.glass.glassSource
 import ui.glass.rememberPanelGlassState
+import ui.theme.LocalGlassTokens
 import ui.screens.browse.BrowseScreen
 import ui.screens.glasslab.GlassLabScreen
 import ui.screens.library.LibraryScreen
@@ -107,6 +112,12 @@ class MoreScreen : Screen {
         val cacheSize by settingsRepository.cacheSize.collectAsState()
         val isIncognito by settingsRepository.incognitoMode.collectAsState()
 
+        val pushUnique: (Screen) -> Unit = { target ->
+            if (navigator.lastItem::class != target::class) {
+                navigator.push(target)
+            }
+        }
+
         MoreScreenContent(
             profile = profile,
             themeModeName = when (themeMode) {
@@ -116,17 +127,18 @@ class MoreScreen : Screen {
             },
             cacheSize = cacheSize,
             isIncognito = isIncognito,
+            showGlassLab = BuildEnvironment.isDebug,
             onToggleIncognito = { settingsRepository.setIncognitoMode(it) },
-            onOpenProfile = { navigator.push(ProfileScreen()) },
-            onNavigateAppearance = { navigator.push(AppearanceSettingsScreen()) },
-            onNavigateReader = { navigator.push(GlobalReaderSettingsScreen()) },
-            onNavigateLibrary = { navigator.push(LibrarySettingsScreen()) },
-            onNavigateDownloads = { navigator.push(DownloadsSettingsScreen()) },
-            onNavigateSources = { navigator.push(SourcesSettingsScreen()) },
-            onNavigateBackup = { navigator.push(BackupSettingsScreen()) },
-            onNavigateStorage = { navigator.push(StorageSettingsScreen()) },
-            onNavigateAbout = { navigator.push(AboutSettingsScreen()) },
-            onNavigateGlassLab = { navigator.push(GlassLabScreen()) },
+            onOpenProfile = { pushUnique(ProfileScreen()) },
+            onNavigateAppearance = { pushUnique(AppearanceSettingsScreen()) },
+            onNavigateReader = { pushUnique(GlobalReaderSettingsScreen()) },
+            onNavigateLibrary = { pushUnique(LibrarySettingsScreen()) },
+            onNavigateDownloads = { pushUnique(DownloadsSettingsScreen()) },
+            onNavigateSources = { pushUnique(SourcesSettingsScreen()) },
+            onNavigateBackup = { pushUnique(BackupSettingsScreen()) },
+            onNavigateStorage = { pushUnique(StorageSettingsScreen()) },
+            onNavigateAbout = { pushUnique(AboutSettingsScreen()) },
+            onNavigateGlassLab = { if (BuildEnvironment.isDebug) pushUnique(GlassLabScreen()) },
             onTabSelected = { tab ->
                 when (tab) {
                     PanelTab.LIBRARY -> navigator.replaceAll(MainTabScreen(PanelTab.LIBRARY))
@@ -145,6 +157,7 @@ fun MoreScreenContent(
     themeModeName: String,
     cacheSize: String,
     isIncognito: Boolean = false,
+    showGlassLab: Boolean = BuildEnvironment.isDebug,
     onToggleIncognito: (Boolean) -> Unit = {},
     onOpenProfile: () -> Unit,
     onNavigateAppearance: () -> Unit,
@@ -162,12 +175,13 @@ fun MoreScreenContent(
 ) {
     val scrollState = rememberLazyListState()
     val glassState = rememberPanelGlassState()
+    val tokens = LocalGlassTokens.current
     ui.glass.BindGlassScrollState(glassState, scrollState)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             state = scrollState,
@@ -190,7 +204,7 @@ fun MoreScreenContent(
                         text = "More",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
@@ -209,20 +223,24 @@ fun MoreScreenContent(
                                 .fillMaxWidth()
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = Color.White.copy(alpha = 0.1f)),
+                                    indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                                    role = Role.Button,
                                     onClick = onOpenProfile
                                 )
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(54.dp)
                                         .clip(CircleShape)
                                         .background(Color(profile.avatarColorHex))
-                                        .border(1.5.dp, GlassBorderStrong, CircleShape),
+                                        .border(1.5.dp, tokens.borderMid, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -233,25 +251,30 @@ fun MoreScreenContent(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(14.dp))
-                                Column {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = profile.name,
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = TextPrimary
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = profile.memberSince,
                                         fontSize = 13.sp,
-                                        color = TextSecondary
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = "View Profile",
-                                tint = TextMuted,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -331,7 +354,7 @@ fun MoreScreenContent(
                                 text = "Incognito active — history and reading progress are paused.",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = TextPrimary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -399,14 +422,16 @@ fun MoreScreenContent(
                                 icon = Icons.Default.Info,
                                 onClick = onNavigateAbout
                             )
-                            SettingsSeparator()
-                            SettingsRow.Navigation(
-                                title = "Liquid Glass Lab",
-                                subtitle = "iOS 26 optical lens parameter tuner",
-                                value = "Debug",
-                                icon = Icons.Default.Science,
-                                onClick = onNavigateGlassLab
-                            )
+                            if (showGlassLab) {
+                                SettingsSeparator()
+                                SettingsRow.Navigation(
+                                    title = "Liquid Glass Lab",
+                                    subtitle = "iOS 26 optical lens parameter tuner",
+                                    value = "Debug",
+                                    icon = Icons.Default.Science,
+                                    onClick = onNavigateGlassLab
+                                )
+                            }
                         }
                     }
                 }
