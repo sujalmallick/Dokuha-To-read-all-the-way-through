@@ -57,8 +57,9 @@ class MangayomiSourceAdapter(
 
     private suspend fun fetchOrGetDetail(url: String): JsonObject = cacheMutex.withLock {
         val now = currentTimeMillis()
-        if (cachedDetailUrl == url && (now - cachedDetailTimestamp) < 60_000L && cachedDetailJson != null) {
-            return cachedDetailJson!!
+        val cached = cachedDetailJson
+        if (cachedDetailUrl == url && (now - cachedDetailTimestamp) < 60_000L && cached != null) {
+            return cached
         }
         val result = enginePool.withEngine(id, { initEngine(it) }) { engine ->
             engine.callFunction("extention.getDetail", url)
