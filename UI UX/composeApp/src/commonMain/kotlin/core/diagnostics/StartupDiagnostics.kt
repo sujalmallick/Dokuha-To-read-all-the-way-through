@@ -1,13 +1,9 @@
 package core.diagnostics
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import core.logging.AppLogger
 import core.logging.PlatformLogger
 import core.platform.currentTimeMillis
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -40,13 +36,17 @@ object StartupDiagnostics {
     private var started = false
     private var processStartMs: Long = currentTimeMillis()
 
-    var lastMilestone by mutableStateOf("init")
+    @Volatile
+    var lastMilestone: String = "init"
         private set
-    var lastTouchInfo by mutableStateOf("none")
+    @Volatile
+    var lastTouchInfo: String = "none"
         private set
-    var lastHeartbeatMs by mutableLongStateOf(processStartMs)
+    @Volatile
+    var lastHeartbeatMs: Long = processStartMs
         private set
-    var glassDrawsPerSec by mutableIntStateOf(0)
+    @Volatile
+    var glassDrawsPerSec: Int = 0
         private set
 
     // Plain counter incremented inside draw(); sampled once per second by heartbeat/watchdog.
