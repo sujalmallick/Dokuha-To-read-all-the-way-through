@@ -611,7 +611,7 @@ private fun ExpandableComicUpdatesCard(
                 val isRemote = !thumbUrl.isNullOrBlank() &&
                     (thumbUrl.startsWith("http://", ignoreCase = true) ||
                         thumbUrl.startsWith("https://", ignoreCase = true))
-                if (isRemote && thumbUrl != null) {
+                if (isRemote) {
                     coil3.compose.AsyncImage(
                         model = rememberCoverImageRequest(thumbUrl, widthPx = 200, heightPx = 260),
                         contentDescription = manga.title,

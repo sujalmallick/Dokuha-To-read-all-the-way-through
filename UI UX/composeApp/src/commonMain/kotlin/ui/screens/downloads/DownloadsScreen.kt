@@ -66,8 +66,8 @@ import core.platform.PlatformBackHandler
 import core.source.SourceManga
 import ui.glass.BindGlassScrollState
 import ui.theme.LocalGlassTokens
+import core.source.StorageInfo
 import data.mock.MockDownloadItem
-import data.mock.MockStorageInfo
 import data.mock.PanelRepository
 import kotlin.math.roundToInt
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -142,7 +142,7 @@ class DownloadsScreen : Screen {
 
 @Composable
 fun DownloadsScreenContent(
-    storageInfo: MockStorageInfo,
+    storageInfo: StorageInfo,
     queue: List<DownloadJob> = emptyList(),
     completed: List<DownloadJob> = emptyList(),
     initialDownloads: List<MockDownloadItem> = emptyList(),
@@ -578,7 +578,7 @@ fun CompletedChapterCard(
  */
 @Composable
 fun AestheticStorageWidget(
-    storageInfo: MockStorageInfo,
+    storageInfo: StorageInfo,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(18.dp)
@@ -759,7 +759,7 @@ fun StorageLegendItem(
 fun DownloadsScreenPreview() {
     PanelTheme {
         DownloadsScreenContent(
-            storageInfo = MockStorageInfo(),
+            storageInfo = StorageInfo(),
             queue = emptyList(),
             completed = emptyList(),
             onOpenManga = {},

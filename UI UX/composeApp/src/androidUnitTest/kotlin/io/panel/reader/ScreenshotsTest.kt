@@ -17,6 +17,7 @@ import core.download.DownloadStatus
 import core.source.MangaStatus
 import core.source.SourceChapter
 import core.source.SourceManga
+import core.source.StorageInfo
 import data.extension.DefaultExtensionRepository
 import data.extension.ExtensionItem
 import data.extension.ExtensionSourceInfo
@@ -24,7 +25,6 @@ import data.extension.ExtensionStatus
 import data.extension.ExtensionTrustLevel
 import data.library.DefaultCategoryRepository
 import data.mock.FakePanelRepository
-import data.mock.MockStorageInfo
 import data.profile.DayReadingActivity
 import data.profile.LibrarySummary
 import data.profile.ReadingStats
@@ -257,7 +257,7 @@ class ScreenshotsTest {
     @Test
     fun capture_10_downloads_screen() {
         val testManga = SourceManga("manga/the-last-horizon", "The Last Horizon")
-        val storageInfo = MockStorageInfo(
+        val storageInfo = StorageInfo(
             totalGb = 128f,
             usedGb = 42.5f,
             mangaMb = 14500f,
