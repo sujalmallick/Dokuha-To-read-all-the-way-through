@@ -1,5 +1,6 @@
 package ui.screens.library
 
+import core.diagnostics.StartupDiagnostics
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -215,8 +216,16 @@ fun LibraryScreenContent(
     val categoryName = currentCategory?.name ?: "All"
 
     var hasLoadedLibrary by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        StartupDiagnostics.markMilestone("library_first_composition")
+    }
     val libraryFlow = remember(repository) {
-        repository.getLibrary("All").onEach { hasLoadedLibrary = true }
+        repository.getLibrary("All").onEach {
+            if (!hasLoadedLibrary) {
+                hasLoadedLibrary = true
+                StartupDiagnostics.markMilestone("library_data_loaded")
+            }
+        }
     }
     val allLibraryItems by libraryFlow.collectAsState(initial = emptyList())
     val libraryStats by repository.getLibraryStats().collectAsState(initial = emptyMap())
@@ -460,7 +469,10 @@ fun LibraryScreenContent(
                                         size = 40.dp,
                                         iconSize = 20.dp,
                                         glassState = glassState,
-                                        onClick = { isFilterSheetVisible = true }
+                                        onClick = {
+                                            StartupDiagnostics.logButtonTap("library_filter")
+                                            isFilterSheetVisible = true
+                                        }
                                     )
                                     if (libraryFilter.isActive) {
                                         Box(
@@ -483,6 +495,7 @@ fun LibraryScreenContent(
                                     iconSize = 20.dp,
                                     glassState = glassState,
                                     onClick = {
+                                        StartupDiagnostics.logButtonTap("library_select")
                                         isSelectionMode = true
                                     }
                                 )
@@ -495,6 +508,7 @@ fun LibraryScreenContent(
                                     iconSize = 20.dp,
                                     glassState = glassState,
                                     onClick = {
+                                        StartupDiagnostics.logButtonTap("library_search")
                                         if (isSearchActive) {
                                             isSearchActive = false
                                             searchQuery = ""
@@ -550,12 +564,14 @@ fun LibraryScreenContent(
                             categories = categories.sortedBy { it.order }.map { it.name },
                             selectedCategory = categoryName,
                             onCategorySelected = { name ->
+                                StartupDiagnostics.logButtonTap("library_category:$name")
                                 val found = categories.find { it.name == name }
                                 if (found != null) {
                                     catRepo.selectCategory(found.id)
                                 }
                             },
                             onEditCategoriesClick = {
+                                StartupDiagnostics.logButtonTap("library_edit_categories")
                                 isCategoryEditSheetVisible = true
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -608,8 +624,14 @@ fun LibraryScreenContent(
                                         manga = recentItem.manga,
                                         chapter = recentItem.chapter,
                                         progressText = pageLabel,
-                                        onResume = { onResumeChapter(recentItem.manga, recentItem.chapter) },
-                                        onClick = { onOpenManga(recentItem.manga) }
+                                        onResume = {
+                                            StartupDiagnostics.logButtonTap("library_resume_compact:${recentItem.manga.title}")
+                                            onResumeChapter(recentItem.manga, recentItem.chapter)
+                                        },
+                                        onClick = {
+                                            StartupDiagnostics.logButtonTap("library_open_compact:${recentItem.manga.title}")
+                                            onOpenManga(recentItem.manga)
+                                        }
                                     )
                                 }
                             }
@@ -729,7 +751,10 @@ fun LibraryScreenContent(
                                     GlassButton(
                                         text = "Browse Sources",
                                         variant = GlassButtonVariant.PRIMARY,
-                                        onClick = { onTabSelected(PanelTab.BROWSE) }
+                                        onClick = {
+                                            StartupDiagnostics.logButtonTap("library_browse_sources")
+                                            onTabSelected(PanelTab.BROWSE)
+                                        }
                                     )
                                 }
                             }
@@ -765,6 +790,7 @@ fun LibraryScreenContent(
                     showUnreadBadge = showUnreadCount,
                     progress = progressFraction,
                     onClick = {
+                        StartupDiagnostics.logButtonTap("library_manga_card:${manga.title}")
                         if (isSelectionMode) {
                             selectedMangaUrls = if (isSelected) {
                                 selectedMangaUrls - manga.url

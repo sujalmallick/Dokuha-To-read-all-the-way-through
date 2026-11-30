@@ -166,6 +166,7 @@ internal abstract class AbstractLiquidNode(
   }
 
   override fun ContentDrawScope.draw() {
+    core.diagnostics.StartupDiagnostics.recordGlassDraw()
     if (size.minDimension < 1f) {
       drawContent()
       return

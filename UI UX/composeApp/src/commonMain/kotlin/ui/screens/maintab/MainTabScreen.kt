@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import core.diagnostics.StartupDiagnostics
 import core.platform.BuildEnvironment
 import core.platform.PlatformBackHandler
 import data.library.CategoryRepository
@@ -110,8 +111,15 @@ class MainTabScreen(
         var incognitoSplashTrigger by remember { mutableStateOf(0) }
 
         val safePush: (Screen) -> Unit = { target ->
+            val targetName = target::class.simpleName ?: "Screen"
             if (navigator.lastItem is MainTabScreen) {
+                StartupDiagnostics.logButtonTap("nav_push_$targetName")
                 navigator.push(target)
+            } else {
+                StartupDiagnostics.logButtonTap(
+                    "nav_push_$targetName",
+                    blockedBy = "lastItem=${navigator.lastItem::class.simpleName}"
+                )
             }
         }
 
@@ -329,7 +337,10 @@ class MainTabScreen(
             ) {
                 PanelBottomNavBar(
                     selectedTab = currentTab,
-                    onTabSelected = { currentTabName = it.name },
+                    onTabSelected = {
+                        StartupDiagnostics.logButtonTap("tab_${it.name}")
+                        currentTabName = it.name
+                    },
                     glassState = glassState,
                     modifier = Modifier
                         .navigationBarsPadding()

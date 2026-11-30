@@ -33,10 +33,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.ComposeUIViewController
 import core.crash.IosCrashHandler
+import core.diagnostics.StartupDiagnostics
 import platform.UIKit.UIViewController
 
 fun MainViewController(): UIViewController {
+    StartupDiagnostics.markMilestone("ios_entry")
     IosCrashHandler.install()
+    StartupDiagnostics.markMilestone("crash_handler_installed")
     val initialCrash = IosCrashHandler.readLastCrash()
 
     return ComposeUIViewController {
