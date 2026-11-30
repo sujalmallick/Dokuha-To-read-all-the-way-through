@@ -114,7 +114,6 @@ import panelreader.composeapp.generated.resources.library_category_empty_title
 import panelreader.composeapp.generated.resources.library_clear_search
 import panelreader.composeapp.generated.resources.library_empty_subtitle
 import panelreader.composeapp.generated.resources.library_empty_title
-import panelreader.composeapp.generated.resources.library_global_search_a11y
 import panelreader.composeapp.generated.resources.library_greeting_afternoon
 import panelreader.composeapp.generated.resources.library_greeting_evening
 import panelreader.composeapp.generated.resources.library_greeting_morning
@@ -984,36 +983,16 @@ fun LibraryScreenContent(
                         )
                     )
             )
-            // STANDARD NAVIGATION DOCK + DETACHED GLOBAL SEARCH (hides in selection/modal)
-            Row(
+            // STANDARD NAVIGATION DOCK (hides in selection mode)
+            PanelBottomNavBar(
+                selectedTab = PanelTab.LIBRARY,
+                onTabSelected = onTabSelected,
+                glassState = null,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 14.dp)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PanelBottomNavBar(
-                    selectedTab = PanelTab.LIBRARY,
-                    onTabSelected = onTabSelected,
-                    glassState = null,
-                    modifier = Modifier.weight(1f)
-                )
-                if (!isAnyModalSheetOpen) {
-                    FloatingGlobalSearchFab(
-                        onClick = onGlobalSearch
-                    )
-                }
-            }
-        } else if (!isAnyModalSheetOpen) {
-            // Hosted inside MainTabScreen: float Quick Global Search cleanly above the shared bottom bar
-            FloatingGlobalSearchFab(
-                onClick = onGlobalSearch,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = 90.dp)
+                    .fillMaxWidth()
             )
         }
 
@@ -1111,32 +1090,6 @@ fun LibraryScreenContent(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 88.dp)
-        )
-    }
-}
-
-@Composable
-private fun FloatingGlobalSearchFab(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val globalSearchA11y = stringResource(Res.string.library_global_search_a11y)
-    val fabShape = RoundedCornerShape(16.dp)
-    Box(
-        modifier = modifier
-            .size(52.dp)
-            .clip(fabShape)
-            .background(MaterialTheme.colorScheme.onSurface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, fabShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = globalSearchA11y },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.size(24.dp)
         )
     }
 }
