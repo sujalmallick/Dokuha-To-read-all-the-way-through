@@ -13,129 +13,14 @@ on:
         options:
           - Release
           - Debug
-      build_variant:
-        description: 'Diagnostics / Glass Variant'
-        required: true
-        default: 'both'
-        type: choice
-        options:
-          - both
-          - diagnostics-only
-          - diagnostics-reduced-glass
-          - standard
 
 jobs:
-  build-ipa-diag-a:
-    if: ${{ inputs.build_variant == 'both' || inputs.build_variant == 'diagnostics-only' }}
-    name: Build A - Diagnostics Only (${{ inputs.configuration }})
+  build-ipa:
+    name: Build iOS IPA (${{ inputs.configuration }})
     runs-on: macos-15
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'gradle'
-
-      - name: Cache Kotlin/Native toolchain
-        uses: actions/cache@v4
-        with:
-          path: ~/.konan
-          key: ${{ runner.os }}-konan-${{ hashFiles('UI UX/gradle/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-konan-
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-        working-directory: UI UX
-
-      - name: Build Kotlin Multiplatform iOS Framework
-        run: |
-          if [ "${{ inputs.configuration }}" = "Debug" ]; then
-            ./gradlew :composeApp:linkDebugFrameworkIosArm64 \
-              --parallel --build-cache \
-              -Dorg.gradle.jvmargs="-Xmx6144M -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-              -Dkotlin.daemon.jvmargs="-Xmx4096M -XX:+UseG1GC"
-          else
-            ./gradlew :composeApp:linkReleaseFrameworkIosArm64 \
-              --parallel --build-cache \
-              -Dorg.gradle.jvmargs="-Xmx6144M -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-              -Dkotlin.daemon.jvmargs="-Xmx4096M -XX:+UseG1GC"
-          fi
-          ./gradlew --stop
-        working-directory: UI UX
-
-      - name: Build and Archive iOS App via Xcode
-        run: |
-          rm -rf ~/Library/Developer/Xcode/DerivedData/*
-          xcodebuild -project iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -configuration ${{ inputs.configuration }} \
-            -destination 'generic/platform=iOS' \
-            -archivePath build/Dokuha.xcarchive \
-            -jobs 4 \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
-            archive
-
-      - name: Package dSYMs
-        run: |
-          mkdir -p build/dsym-bundle
-          if [ -d "build/Dokuha.xcarchive/dSYMs" ]; then
-            cp -R build/Dokuha.xcarchive/dSYMs/* build/dsym-bundle/ 2>/dev/null || true
-          fi
-          find "UI UX/composeApp/build/bin/iosArm64" -maxdepth 2 -name "*.dSYM" -exec cp -R {} build/dsym-bundle/ \; 2>/dev/null || true
-          if [ "$(ls -A build/dsym-bundle)" ]; then
-            cd build/dsym-bundle
-            zip -qr "../Dokuha-BuildA-DiagnosticsOnly-${{ inputs.configuration }}-dSYMs.zip" .
-          fi
-
-      - name: Upload dSYM Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Dokuha-iOS-BuildA-DiagnosticsOnly-${{ inputs.configuration }}-dSYMs
-          path: build/Dokuha-BuildA-DiagnosticsOnly-${{ inputs.configuration }}-dSYMs.zip
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Package IPA
-        run: |
-          mkdir -p build/Payload
-          APP_PATH=$(find build/Dokuha.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            echo "Error: No .app bundle found in archive!"
-            exit 1
-          fi
-          cp -r "$APP_PATH" build/Payload/Dokuha.app
-          cd build
-          zip -qr "Dokuha-BuildA-DiagnosticsOnly-${{ inputs.configuration }}.ipa" Payload
-
-      - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Dokuha-iOS-BuildA-DiagnosticsOnly-${{ inputs.configuration }}-IPA
-          path: build/Dokuha-BuildA-DiagnosticsOnly-${{ inputs.configuration }}.ipa
-          if-no-files-found: error
-          retention-days: 14
-
-  build-ipa-diag-b:
-    if: ${{ inputs.build_variant == 'both' || inputs.build_variant == 'diagnostics-reduced-glass' }}
-    name: Build B - Diagnostics + Reduced Glass (${{ inputs.configuration }})
-    runs-on: macos-15
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Enable FORCE_REDUCED_GLASS build flag
-        run: |
-          DIAG_FILE="UI UX/composeApp/src/commonMain/kotlin/core/diagnostics/StartupDiagnostics.kt"
-          sed -i '' 's/const val FORCE_REDUCED_GLASS: Boolean = false/const val FORCE_REDUCED_GLASS: Boolean = true/' "$DIAG_FILE"
-          grep -n "FORCE_REDUCED_GLASS" "$DIAG_FILE"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -196,105 +81,8 @@ jobs:
           find "UI UX/composeApp/build/bin/iosArm64" -maxdepth 2 -name "*.dSYM" -exec cp -R {} build/dsym-bundle/ \; 2>/dev/null || true
           if [ "$(ls -A build/dsym-bundle)" ]; then
             cd build/dsym-bundle
-            zip -qr "../Dokuha-BuildB-ReducedGlass-${{ inputs.configuration }}-dSYMs.zip" .
-          fi
-
-      - name: Upload dSYM Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Dokuha-iOS-BuildB-ReducedGlass-${{ inputs.configuration }}-dSYMs
-          path: build/Dokuha-BuildB-ReducedGlass-${{ inputs.configuration }}-dSYMs.zip
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Package IPA
-        run: |
-          mkdir -p build/Payload
-          APP_PATH=$(find build/Dokuha.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -n 1)
-          if [ -z "$APP_PATH" ]; then
-            echo "Error: No .app bundle found in archive!"
-            exit 1
-          fi
-          cp -r "$APP_PATH" build/Payload/Dokuha.app
-          cd build
-          zip -qr "Dokuha-BuildB-ReducedGlass-${{ inputs.configuration }}.ipa" Payload
-
-      - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Dokuha-iOS-BuildB-ReducedGlass-${{ inputs.configuration }}-IPA
-          path: build/Dokuha-BuildB-ReducedGlass-${{ inputs.configuration }}.ipa
-          if-no-files-found: error
-          retention-days: 14
-
-  build-ipa-standard:
-    if: ${{ inputs.build_variant == 'standard' }}
-    name: Build iOS IPA (${{ inputs.configuration }})
-    runs-on: macos-15
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'gradle'
-
-      - name: Cache Kotlin/Native toolchain
-        uses: actions/cache@v4
-        with:
-          path: ~/.konan
-          key: ${{ runner.os }}-konan-${{ hashFiles('UI UX/gradle/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-konan-
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-        working-directory: UI UX
-
-      - name: Build Kotlin Multiplatform iOS Framework
-        run: |
-          if [ "${{ inputs.configuration }}" = "Debug" ]; then
-            ./gradlew :composeApp:linkDebugFrameworkIosArm64 \
-              --parallel --build-cache \
-              -Dorg.gradle.jvmargs="-Xmx6144M -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-              -Dkotlin.daemon.jvmargs="-Xmx4096M -XX:+UseG1GC"
-          else
-            ./gradlew :composeApp:linkReleaseFrameworkIosArm64 \
-              --parallel --build-cache \
-              -Dorg.gradle.jvmargs="-Xmx6144M -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-              -Dkotlin.daemon.jvmargs="-Xmx4096M -XX:+UseG1GC"
-          fi
-          ./gradlew --stop
-        working-directory: UI UX
-
-      - name: Build and Archive iOS App via Xcode
-        run: |
-          rm -rf ~/Library/Developer/Xcode/DerivedData/*
-          xcodebuild -project iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -configuration ${{ inputs.configuration }} \
-            -destination 'generic/platform=iOS' \
-            -archivePath build/Dokuha.xcarchive \
-            -jobs 4 \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            DEBUG_INFORMATION_FORMAT=dwarf-with-dsym \
-            archive
-
-      - name: Package dSYMs
-        run: |
-          mkdir -p build/dsym-bundle
-          if [ -d "build/Dokuha.xcarchive/dSYMs" ]; then
-            cp -R build/Dokuha.xcarchive/dSYMs/* build/dsym-bundle/ 2>/dev/null || true
-          fi
-          find "UI UX/composeApp/build/bin/iosArm64" -maxdepth 2 -name "*.dSYM" -exec cp -R {} build/dsym-bundle/ \; 2>/dev/null || true
-          if [ "$(ls -A build/dsym-bundle)" ]; then
-            cd build/dsym-bundle
             zip -qr "../Dokuha-${{ inputs.configuration }}-dSYMs.zip" .
+            ls -lh "../Dokuha-${{ inputs.configuration }}-dSYMs.zip"
           fi
 
       - name: Upload dSYM Artifact
@@ -313,9 +101,11 @@ jobs:
             echo "Error: No .app bundle found in archive!"
             exit 1
           fi
+          echo "Found app bundle at: $APP_PATH"
           cp -r "$APP_PATH" build/Payload/Dokuha.app
           cd build
           zip -qr "Dokuha-${{ inputs.configuration }}.ipa" Payload
+          ls -lh "Dokuha-${{ inputs.configuration }}.ipa"
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4

@@ -3,11 +3,6 @@ package io.panel.reader
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import core.diagnostics.StartupDiagnostics
 import data.library.DefaultCategoryRepository
 import data.mock.FakePanelRepository
 import data.settings.FakeSettingsRepository
@@ -28,8 +22,6 @@ import org.junit.runner.RunWith
 import org.koin.core.context.stopKoin
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import ui.components.StartupDiagnosticsHud
-import ui.components.diagnosticsTouchProbe
 import ui.glass.PanelGlassState
 import ui.glass.glassSource
 import ui.glass.glassSurface
@@ -103,25 +95,6 @@ class PrGlassNestingAndDiagTest {
     }
 
     @Test
-    fun startupDiagnosticsHud_neverInterceptsTouches() {
-        var clicked by mutableStateOf(false)
-        composeTestRule.setContent {
-            PanelTheme {
-                Box(modifier = Modifier.fillMaxSize().diagnosticsTouchProbe()) {
-                    Button(onClick = { clicked = true }) {
-                        Text("Tap Target")
-                    }
-                    StartupDiagnosticsHud()
-                }
-            }
-        }
-
-        composeTestRule.onNodeWithText("Tap Target").performClick()
-        composeTestRule.waitForIdle()
-        assertTrue("Button behind StartupDiagnosticsHud must remain clickable", clicked)
-    }
-
-    @Test
     fun libraryScreen_controlsRemainInteractiveAfterLoad() {
         val repository = FakePanelRepository()
         val settingsRepository = FakeSettingsRepository()
@@ -157,14 +130,6 @@ class PrGlassNestingAndDiagTest {
         composeTestRule.onNodeWithContentDescription("Exit selection mode").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Exit selection mode").performClick()
         composeTestRule.onNodeWithContentDescription("Select titles").assertIsDisplayed()
-    }
-
-    @Test
-    fun startupDiagnostics_logButtonTap_recordsWithoutThrowing() {
-        StartupDiagnostics.markMilestone("test_milestone")
-        StartupDiagnostics.logButtonTap("test_btn")
-        StartupDiagnostics.logButtonTap("test_btn_blocked", blockedBy = "test_reason")
-        assertEquals("test_milestone", StartupDiagnostics.lastMilestone)
     }
 
     @Test

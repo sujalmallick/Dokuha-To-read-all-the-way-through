@@ -11,16 +11,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.transitions.FadeTransition
 import cafe.adriel.voyager.transitions.SlideTransition
 import core.di.appModule
-import core.diagnostics.StartupDiagnostics
 import core.extensions.js.AntiBotChallengeManager
 import data.settings.SettingsRepository
 import org.koin.compose.KoinApplication
@@ -29,9 +26,6 @@ import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatformTools
 import org.koin.dsl.KoinAppDeclaration
 import ui.components.AntiBotChallengeSheet
-import ui.components.StartupDiagnosticsHud
-import ui.components.diagnosticsTouchProbe
-import ui.glass.GlassQualitySetting
 import ui.glass.LocalReduceGlass
 import ui.screens.library.LibraryScreen
 import ui.screens.maintab.MainTabScreen
@@ -93,12 +87,6 @@ internal fun prewarmStartupSingletons(koin: org.koin.core.Koin) {
 @OptIn(cafe.adriel.voyager.core.annotation.ExperimentalVoyagerApi::class)
 @Composable
 private fun PanelAppRoot() {
-    val diagScope = rememberCoroutineScope()
-    remember {
-        StartupDiagnostics.startIfNeeded(diagScope)
-        StartupDiagnostics.markMilestone("koin_ready")
-        true
-    }
     val settingsRepository: SettingsRepository = koinInject()
     val koin = org.koin.compose.getKoin()
     InitSingletonImageLoader(koin)
@@ -112,61 +100,44 @@ private fun PanelAppRoot() {
 
     var showSplash by rememberSaveable { mutableStateOf(true) }
 
-    remember {
-        StartupDiagnostics.markMilestone("first_composition", "isOnboarded=$isOnboarded")
-        true
-    }
-
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
             runCatching {
                 koin.getOrNull<io.panel.reader.db.PanelDatabase>()
-                StartupDiagnostics.markMilestone("db_open_done")
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             prewarmStartupSingletons(koin)
-            StartupDiagnostics.markMilestone("koin_prewarm_done")
         }
     }
 
     LaunchedEffect(showSplash) {
         if (showSplash) {
-            StartupDiagnostics.markMilestone("splash_start")
             kotlinx.coroutines.delay(5_000L)
-            StartupDiagnostics.markMilestone("splash_watchdog_end")
             showSplash = false
         } else {
             withContext(Dispatchers.Default) {
                 koin.get<core.extensions.ExtensionManager>().ensureInitialized()
-                StartupDiagnostics.markMilestone("extension_manager_init_done")
             }
         }
     }
 
     val accentColor = PanelAccentColors.getOrElse(accentIndex) { PanelAccentColors[0] }
-    val effectiveReduceGlass = reduceGlass || StartupDiagnostics.FORCE_REDUCED_GLASS
-    val effectiveGlassQuality = if (StartupDiagnostics.FORCE_REDUCED_GLASS) GlassQualitySetting.REDUCED else glassQuality
 
     PanelTheme(
         themeMode = themeMode,
         accentColor = accentColor,
-        reduceGlass = effectiveReduceGlass,
-        glassQualitySetting = effectiveGlassQuality,
+        reduceGlass = reduceGlass,
+        glassQualitySetting = glassQuality,
         reduceMotion = reduceMotion
     ) {
-        CompositionLocalProvider(LocalReduceGlass provides effectiveReduceGlass) {
+        CompositionLocalProvider(LocalReduceGlass provides reduceGlass) {
             Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .diagnosticsTouchProbe(),
+                modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (showSplash) {
                         SplashScreenContent(
-                            onFinished = {
-                                StartupDiagnostics.markMilestone("splash_end")
-                                showSplash = false
-                            }
+                            onFinished = { showSplash = false }
                         )
                     } else {
                         val antiBotManager = koinInject<AntiBotChallengeManager>()
@@ -183,10 +154,6 @@ private fun PanelAppRoot() {
                         }
                         AntiBotChallengeSheet(activeChallenge)
                     }
-
-                    StartupDiagnosticsHud(
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
                 }
             }
         }
