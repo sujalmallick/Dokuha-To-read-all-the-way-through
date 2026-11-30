@@ -3,7 +3,6 @@ package data.download
 import core.source.SourceChapter
 import core.source.SourceManga
 import core.source.StorageInfo
-import data.mock.MockStorageInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,7 +44,7 @@ data class DownloadJob(
 interface DownloadManager {
     val queue: StateFlow<List<DownloadJob>>
     val completedDownloads: StateFlow<List<DownloadJob>>
-    val storageInfo: StateFlow<MockStorageInfo>
+    val storageInfo: StateFlow<StorageInfo>
 
     fun enqueue(manga: SourceManga, chapters: List<SourceChapter>)
     fun pause(id: String)
@@ -65,7 +64,7 @@ class DefaultDownloadManager(
     autoStartSimulation: Boolean = true,
     initialQueue: List<DownloadJob>? = null,
     initialCompleted: List<DownloadJob>? = null,
-    initialStorage: MockStorageInfo = MockStorageInfo()
+    initialStorage: StorageInfo = StorageInfo()
 ) : DownloadManager {
 
     private val _queue = MutableStateFlow<List<DownloadJob>>(
@@ -79,7 +78,7 @@ class DefaultDownloadManager(
     override val completedDownloads: StateFlow<List<DownloadJob>> = _completedDownloads.asStateFlow()
 
     private val _storageInfo = MutableStateFlow(initialStorage)
-    override val storageInfo: StateFlow<MockStorageInfo> = _storageInfo.asStateFlow()
+    override val storageInfo: StateFlow<StorageInfo> = _storageInfo.asStateFlow()
 
     private var simulationJob: Job? = null
 

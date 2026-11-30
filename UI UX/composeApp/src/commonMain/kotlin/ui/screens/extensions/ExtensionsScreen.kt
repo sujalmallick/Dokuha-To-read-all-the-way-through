@@ -81,6 +81,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import core.extensions.ExtensionManager
 import core.extensions.js.ExtensionCatalogItem
 import core.extensions.js.ExtensionType
+import core.extensions.isNewerVersion
 import core.extensions.js.JsExtensionManifest
 import core.extensions.model.ExtensionEcosystem
 import data.extension.DefaultExtensionRepository
@@ -89,7 +90,6 @@ import data.extension.ExtensionRepository
 import data.extension.ExtensionSourceInfo
 import data.extension.ExtensionStatus
 import data.extension.ExtensionTrustLevel
-import data.mock.MockExtension
 import data.mock.PanelRepository
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -123,17 +123,23 @@ class ExtensionsScreen : Screen {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val repository: ExtensionRepository = koinInject()
+        val panelRepository: PanelRepository = koinInject()
         val extensionManager: ExtensionManager = koinInject()
         val coroutineScope = rememberCoroutineScope()
 
         val installedExts by extensionManager.installedExtensions.collectAsState(initial = emptyList())
         val availableCatalog by extensionManager.availableExtensions.collectAsState(initial = emptyList())
+        val repoExtensions by panelRepository.getExtensions().collectAsState(initial = emptyList())
         val extensionVariants by extensionManager.extensionVariants.collectAsState(initial = emptyMap())
         val initError by extensionManager.initError.collectAsState()
         val fallbackMockExtensions by repository.extensions.collectAsState(initial = emptyList())
 
+        val extensionInfoById = remember(repoExtensions) {
+            repoExtensions.associateBy { it.id }
+        }
+
         // Map live ExtensionManager data to upstream ExtensionItem models
-        val effectiveExtensions = remember(installedExts, availableCatalog, fallbackMockExtensions) {
+        val effectiveExtensions = remember(installedExts, availableCatalog, extensionInfoById, fallbackMockExtensions) {
             val list = mutableListOf<ExtensionItem>()
             val installedIds = installedExts.map { it.id }.toSet()
             val installedKeys = installedExts.map { "${it.name.lowercase().trim()}::${it.lang.lowercase().trim()}" }.toSet()
@@ -142,7 +148,8 @@ class ExtensionsScreen : Screen {
             for (inst in installedExts) {
                 // Check if an update is available in catalog
                 val catalogMatch = availableCatalog.firstOrNull { it.id == inst.id }
-                val hasUpdate = catalogMatch != null && catalogMatch.version != inst.version
+                val hasUpdate = extensionInfoById[inst.id]?.hasUpdate
+                    ?: (catalogMatch != null && isNewerVersion(catalogMatch.version, inst.version))
 
                 list.add(
                     ExtensionItem(

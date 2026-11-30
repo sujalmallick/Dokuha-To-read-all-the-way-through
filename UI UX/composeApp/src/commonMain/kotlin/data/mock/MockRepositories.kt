@@ -521,7 +521,7 @@ class FakePanelRepository : PanelRepository {
         return flowOf(baseSources + dynamicList)
     }
 
-    override fun getExtensions(): Flow<List<MockExtension>> {
+    override fun getExtensions(): Flow<List<InstalledExtensionInfo>> {
         return flowOf(emptyList())
     }
 
@@ -581,8 +581,8 @@ class FakePanelRepository : PanelRepository {
         )
     }
 
-    override fun getStorageInfo(): Flow<MockStorageInfo> {
-        return flowOf(MockStorageInfo())
+    override fun getStorageInfo(): Flow<StorageInfo> {
+        return flowOf(StorageInfo())
     }
 
     override fun searchManga(

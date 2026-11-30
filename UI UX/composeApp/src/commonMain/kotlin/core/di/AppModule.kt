@@ -61,7 +61,8 @@ val appModule = module {
         DownloadManager(
             downloadStorage = get(),
             httpClient = getOrNull(),
-            storageProvider = getOrNull()
+            storageProvider = getOrNull(),
+            autoRefreshStorage = false
         )
     }
     single { AntiBotChallengeManager(headlessSolver = getOrNull()) }
@@ -89,9 +90,8 @@ val appModule = module {
             autoSeedDefaults = false,
             deferInit = true
         )
-        (getOrNull<PanelRepository>() as? SqlDelightPanelRepository)?.bindExtensionFlows(
-            installed = manager.installedExtensions,
-            available = manager.availableExtensions
+        (getOrNull<PanelRepository>() as? SqlDelightPanelRepository)?.bindExtensionInfoFlow(
+            manager.installedExtensionInfos
         )
         manager
     }

@@ -13,16 +13,23 @@ import io.ktor.client.request.request
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpMethod
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 enum class DownloadStatus {
     QUEUED,
@@ -53,9 +60,11 @@ data class DownloadJob(
 class DownloadManager(
     private val downloadStorage: DownloadStorage,
     private val httpClient: HttpClient? = null,
-    private val coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.Default),
+    private val coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob()),
     private var sourceProvider: ((SourceManga, SourceChapter) -> ContentSource?)? = null,
-    private val storageProvider: StorageProvider? = null
+    private val storageProvider: StorageProvider? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val autoRefreshStorage: Boolean = true
 ) {
     private val _queue = MutableStateFlow<List<DownloadJob>>(emptyList())
     val queue: StateFlow<List<DownloadJob>> = _queue.asStateFlow()
@@ -66,9 +75,17 @@ class DownloadManager(
     private val _storageInfo = MutableStateFlow(StorageInfo())
     val storageInfo: StateFlow<StorageInfo> = _storageInfo.asStateFlow()
 
-    private val taskSources = mutableMapOf<String, ContentSource?>()
+    private val taskSources = MutableStateFlow<Map<String, ContentSource?>>(emptyMap())
+    private val trackedBytesByChapter = MutableStateFlow<Map<String, Pair<Boolean, Long>>>(emptyMap())
     private val mutex = Mutex()
     private var workerJob: Job? = null
+    @kotlin.concurrent.Volatile
+    private var activeJobId: String? = null
+    private val storageRefreshScheduler = StorageRefreshScheduler(
+        scope = coroutineScope,
+        compute = ::computeStorageInfo,
+        onResult = { _storageInfo.value = it }
+    )
 
     init {
         refreshStorageInfo()
@@ -87,7 +104,7 @@ class DownloadManager(
                     if (downloadStorage.isChapterDownloaded(chapter.url)) continue
 
                     val resolvedSource = source ?: sourceProvider?.invoke(manga, chapter)
-                    taskSources[jobId] = resolvedSource
+                    taskSources.update { it + (jobId to resolvedSource) }
 
                     val newJob = DownloadJob(
                         id = jobId,
@@ -103,7 +120,7 @@ class DownloadManager(
                     )
                     _queue.update { it + newJob }
                 }
-                ensureWorkerRunning()
+                ensureWorkerRunningLocked()
             }
         }
     }
@@ -165,10 +182,32 @@ class DownloadManager(
     }
 
     fun cancel(id: String) {
+        val matchedJobs = _queue.value.filter {
+            it.id == id || it.chapter.url == id || it.id == makeJobId(it.manga.url, id)
+        }
+        var cancelledDownloading = false
+        val removedIds = mutableListOf<String>()
+        for (job in matchedJobs) {
+            removedIds.add(job.id)
+            downloadStorage.deleteChapter(job.chapter.url)
+            if (job.status == DownloadStatus.DOWNLOADING || job.id == activeJobId) {
+                cancelledDownloading = true
+            }
+        }
+        removedIds.add(id)
+        taskSources.update { current -> current - removedIds }
         _queue.update { list ->
             list.filterNot { it.id == id || it.chapter.url == id || it.id == makeJobId(it.manga.url, id) }
         }
-        taskSources.remove(id)
+        if (cancelledDownloading) {
+            coroutineScope.launch {
+                mutex.withLock {
+                    workerJob?.cancel()
+                    workerJob = null
+                    ensureWorkerRunningLocked()
+                }
+            }
+        }
     }
 
     fun cancelDownload(chapterUrl: String) {
@@ -178,7 +217,7 @@ class DownloadManager(
     fun retry(id: String) {
         _queue.update { list ->
             list.map { item ->
-                if (item.id == id || item.chapter.url == id) {
+                if (item.id == id || item.chapter.url == id || item.id == makeJobId(item.manga.url, id)) {
                     item.copy(status = DownloadStatus.QUEUED, error = null, progress = 0f, downloadedBytes = 0L)
                 } else item
             }
@@ -213,6 +252,7 @@ class DownloadManager(
 
     fun deleteDownloadedChapter(mangaUrl: String, chapterUrl: String) {
         downloadStorage.deleteChapter(chapterUrl)
+        trackedBytesByChapter.update { it - chapterUrl }
         val jobId = makeJobId(mangaUrl, chapterUrl)
         _completedDownloads.update { list ->
             list.filterNot { it.id == jobId || it.chapter.url == chapterUrl }
@@ -225,6 +265,7 @@ class DownloadManager(
 
     fun deleteDownloadedChapter(chapterUrl: String) {
         downloadStorage.deleteChapter(chapterUrl)
+        trackedBytesByChapter.update { it - chapterUrl }
         _completedDownloads.update { list ->
             list.filterNot { it.chapter.url == chapterUrl }
         }
@@ -235,9 +276,17 @@ class DownloadManager(
     }
 
     private fun ensureWorkerRunning() {
+        coroutineScope.launch {
+            mutex.withLock {
+                ensureWorkerRunningLocked()
+            }
+        }
+    }
+
+    private fun ensureWorkerRunningLocked() {
         if (workerJob?.isActive == true) return
         workerJob = coroutineScope.launch {
-            while (true) {
+            while (isActive) {
                 val nextJob = _queue.value.firstOrNull { it.status == DownloadStatus.QUEUED } ?: break
                 val shouldContinue = processJob(nextJob)
                 if (!shouldContinue) break
@@ -248,7 +297,7 @@ class DownloadManager(
     private suspend fun processJob(job: DownloadJob): Boolean {
         val jobId = job.id
         val chapterUrl = job.chapter.url
-        val source = taskSources[jobId] ?: sourceProvider?.invoke(job.manga, job.chapter)
+        val source = taskSources.value[jobId] ?: sourceProvider?.invoke(job.manga, job.chapter)
 
         if (source == null) {
             if (sourceProvider == null) {
@@ -272,6 +321,7 @@ class DownloadManager(
         }
 
         // Mark as DOWNLOADING
+        activeJobId = jobId
         _queue.update { list ->
             list.map { if (it.id == jobId) it.copy(status = DownloadStatus.DOWNLOADING) else it }
         }
@@ -282,9 +332,10 @@ class DownloadManager(
                 val content = (source as? NovelSource)?.getChapterContent(job.chapter)
                 val text = content?.plainText ?: content?.htmlBody ?: "Downloaded novel content for ${job.chapter.name}"
                 val title = content?.title ?: job.chapter.name
+                val textBytes = text.encodeToByteArray().size.toLong()
 
                 downloadStorage.saveNovelContent(chapterUrl, title, text)
-                updateJobProgress(jobId, 1f, 100_000L, 100_000L, 0L, 0)
+                updateJobProgress(jobId, 1f, textBytes, textBytes, 0L, 0)
             } else {
                 // Process comic download
                 val pages = (source as? ComicSource)?.getPageList(job.chapter) ?: emptyList()
@@ -312,7 +363,8 @@ class DownloadManager(
 
                     downloadedBytesTotal += bytes.size.toLong()
                     val progress = ((idx + 1).toFloat() / totalPages).coerceIn(0f, 1f)
-                    val effectiveDownloaded = ((idx + 1) * 350_000L).coerceAtMost(estimatedTotalBytes)
+                    val isLastPage = idx + 1 == totalPages
+                    val reportedTotal = if (isLastPage) downloadedBytesTotal else maxOf(estimatedTotalBytes, downloadedBytesTotal)
 
                     val now = core.platform.currentTimeMillis()
                     val elapsedSeconds = ((now - startTime) / 1000L).coerceAtLeast(1L)
@@ -320,7 +372,7 @@ class DownloadManager(
                     val remainingPages = totalPages - (idx + 1)
                     val eta = if (speed > 0) (remainingPages * 350_000L / speed).toInt().coerceAtLeast(0) else remainingPages * 2
 
-                    updateJobProgress(jobId, progress, effectiveDownloaded, estimatedTotalBytes, speed, eta)
+                    updateJobProgress(jobId, progress, downloadedBytesTotal, reportedTotal, speed, eta)
                 }
             }
 
@@ -334,13 +386,18 @@ class DownloadManager(
                     speedBytesPerSec = 0L,
                     etaSeconds = 0
                 )
-                _queue.update { list -> list.filterNot { it.id == jobId } }
                 _completedDownloads.update { list ->
                     if (list.none { it.id == jobId }) listOf(completedJob) + list else list
                 }
-                taskSources.remove(jobId)
+                _queue.update { list -> list.filterNot { it.id == jobId } }
+                trackedBytesByChapter.update {
+                    it + (finishedJob.chapter.url to (finishedJob.manga.isNovel to finishedJob.totalBytes.coerceAtLeast(0L)))
+                }
+                taskSources.update { it - jobId }
                 refreshStorageInfo()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             core.logging.AppLogger.e("DownloadManager", "Download failed for ${job.chapter.url}: ${e.message}", e)
             _queue.update { list ->
@@ -348,6 +405,10 @@ class DownloadManager(
                     if (it.id == jobId) it.copy(status = DownloadStatus.ERROR, error = e.message ?: "Download failed", speedBytesPerSec = 0L)
                     else it
                 }
+            }
+        } finally {
+            if (activeJobId == jobId) {
+                activeJobId = null
             }
         }
         return true
@@ -415,39 +476,104 @@ class DownloadManager(
     }
 
     private fun refreshStorageInfo() {
-        coroutineScope.launch {
-            _storageInfo.value = computeStorageInfo()
-        }
+        if (!autoRefreshStorage) return
+        storageRefreshScheduler.requestRefresh()
     }
 
-    private fun computeStorageInfo(): StorageInfo {
-        val stats = storageProvider?.getStorageStats()
-        if (stats != null && stats.totalBytes > 0L) {
-            val bytesPerGb = 1024f * 1024f * 1024f
-            val bytesPerMb = 1024f * 1024f
-            val totalUsedBytes = (stats.totalBytes - stats.freeBytes).coerceAtLeast(0L)
-            val otherUsedBytes = (totalUsedBytes - stats.appDownloadsBytes).coerceAtLeast(0L)
-            return StorageInfo(
-                totalGb = stats.totalBytes / bytesPerGb,
-                usedGb = totalUsedBytes / bytesPerGb,
-                mangaMb = stats.appDownloadsBytes / bytesPerMb,
-                manhwaMb = 0f,
-                novelsMb = 0f,
-                othersMb = otherUsedBytes / bytesPerMb
+    private suspend fun computeStorageInfo(): StorageInfo {
+        val trackedSnapshot = trackedBytesByChapter.value.values.toList()
+        return withContext(ioDispatcher) {
+            computeStorageInfoFromStats(
+                stats = storageProvider?.getStorageStats(),
+                downloadStorage = downloadStorage,
+                trackedChapters = trackedSnapshot
             )
         }
-        val breakdown = downloadStorage.getStorageBreakdown()
-        return StorageInfo(
-            totalGb = breakdown.totalGb,
-            usedGb = breakdown.usedGb,
-            mangaMb = breakdown.mangaMb,
-            manhwaMb = breakdown.manhwaMb,
-            novelsMb = breakdown.novelsMb,
-            othersMb = breakdown.othersMb
-        )
     }
 
     private fun makeJobId(mangaUrl: String, chapterUrl: String): String {
         return "$mangaUrl::$chapterUrl"
     }
+}
+
+/**
+ * Serializes and conflates background storage refreshes on a dedicated coroutine loop
+ * so rapid queue updates never spawn concurrent directory walks or out-of-order writes.
+ */
+internal class StorageRefreshScheduler(
+    scope: CoroutineScope,
+    private val compute: suspend () -> StorageInfo,
+    private val onResult: (StorageInfo) -> Unit
+) {
+    private val requests = Channel<Unit>(Channel.CONFLATED)
+
+    init {
+        scope.launch {
+            for (ignored in requests) {
+                val updated = try {
+                    compute()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                if (updated != null) {
+                    onResult(updated)
+                }
+            }
+        }
+    }
+
+    fun requestRefresh() {
+        requests.trySend(Unit)
+    }
+}
+
+/**
+ * Computes [StorageInfo] from platform [StorageStats] (when available) and splits
+ * app download bytes between manga and novels using [trackedChapters].
+ * Keeps `othersMb = 0f` so device-wide OS/other-app usage is not misattributed as app downloads.
+ */
+internal fun computeStorageInfoFromStats(
+    stats: core.storage.DeviceStorageStats?,
+    downloadStorage: DownloadStorage,
+    trackedChapters: Collection<Pair<Boolean, Long>>
+): StorageInfo {
+    if (stats != null && stats.totalBytes > 0L) {
+        val bytesPerGb = 1024f * 1024f * 1024f
+        val bytesPerMb = 1024f * 1024f
+        val totalUsedBytes = (stats.totalBytes - stats.freeBytes).coerceAtLeast(0L)
+        val totalGb = stats.totalBytes / bytesPerGb
+        val usedGb = totalUsedBytes / bytesPerGb
+        val appMb = stats.appDownloadsBytes / bytesPerMb
+
+        val novelTrackedBytes = trackedChapters.filter { it.first }.sumOf { it.second.coerceAtLeast(0L) }
+        val mangaTrackedBytes = trackedChapters.filter { !it.first }.sumOf { it.second.coerceAtLeast(0L) }
+        val trackedTotal = novelTrackedBytes + mangaTrackedBytes
+
+        val (mangaMb, novelsMb) = if (trackedTotal > 0L) {
+            val mangaRatio = mangaTrackedBytes.toFloat() / trackedTotal.toFloat()
+            (appMb * mangaRatio) to (appMb * (1f - mangaRatio))
+        } else {
+            appMb to 0f
+        }
+
+        return StorageInfo(
+            totalGb = totalGb,
+            usedGb = usedGb,
+            mangaMb = mangaMb,
+            manhwaMb = 0f,
+            novelsMb = novelsMb,
+            othersMb = 0f
+        )
+    }
+    val breakdown = downloadStorage.getStorageBreakdown()
+    return StorageInfo(
+        totalGb = breakdown.totalGb,
+        usedGb = breakdown.usedGb,
+        mangaMb = breakdown.mangaMb,
+        manhwaMb = breakdown.manhwaMb,
+        novelsMb = breakdown.novelsMb,
+        othersMb = 0f
+    )
 }

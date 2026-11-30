@@ -6,6 +6,7 @@ import core.extensions.lnreader.LNReaderSourceAdapter
 import core.extensions.mangayomi.MangayomiManifest
 import core.extensions.mangayomi.MangayomiSourceAdapter
 import core.extensions.model.ExtensionEcosystem
+import core.extensions.model.InstalledExtensionInfo
 import core.extensions.paperback.PaperbackManifest
 import core.extensions.paperback.PaperbackSourceAdapter
 import core.logging.AppLogger
@@ -16,11 +17,17 @@ import data.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,7 +48,7 @@ class ExtensionManager(
     private val settingsRepository: SettingsRepository? = null,
     private val antiBotResolver: AntiBotResolver? = null,
     private val enginePool: JsEnginePool = JsEnginePool(),
-    private val coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.Default),
+    private val coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob()),
     private val autoSeedDefaults: Boolean = false,
     private val deferInit: Boolean = false
 ) {
@@ -60,6 +67,31 @@ class ExtensionManager(
     val availableExtensions: StateFlow<List<ExtensionCatalogItem>> = _availableExtensions.asStateFlow()
 
     /**
+     * Maps installed extensions against [available] catalog items into domain [InstalledExtensionInfo]
+     * models using semantic version comparison.
+     */
+    fun installedExtensionInfosFlow(
+        available: Flow<List<ExtensionCatalogItem>> = availableExtensions
+    ): Flow<List<InstalledExtensionInfo>> =
+        combine(installedExtensions, available) { installedList, availableList ->
+            installedList.map { inst ->
+                val catalogMatch = availableList.firstOrNull { it.id == inst.id }
+                val hasUpdate = catalogMatch != null && isNewerVersion(catalogMatch.version, inst.version)
+                InstalledExtensionInfo(
+                    id = inst.id,
+                    name = inst.name,
+                    version = inst.version,
+                    lang = inst.lang,
+                    isInstalled = true,
+                    hasUpdate = hasUpdate,
+                    iconUrl = inst.iconUrl
+                )
+            }
+        }
+
+    val installedExtensionInfos: Flow<List<InstalledExtensionInfo>> = installedExtensionInfosFlow()
+
+    /**
      * Maps the deduplication key ("name::lang") to all catalog variants available for that
      * extension across all configured repositories. Only populated when more than one repo
      * provides the same extension, so the UI can offer a repo-picker instead of silently
@@ -74,7 +106,7 @@ class ExtensionManager(
     private val _initError = MutableStateFlow<String?>(null)
     val initError: StateFlow<String?> = _initError.asStateFlow()
 
-    private val activeSources = mutableMapOf<String, ContentSource>()
+    private val activeSources = MutableStateFlow<Map<String, ContentSource>>(emptyMap())
     private val initMutex = Mutex()
     private var isInitialized = false
 
@@ -208,6 +240,8 @@ class ExtensionManager(
                                 }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                         // Skip unreachable endpoint or 404
                     }
@@ -246,18 +280,8 @@ class ExtensionManager(
         }
     }
 
-    private fun isNewerVersion(newVer: String, currentVer: String): Boolean {
-        val newParts = newVer.split('.').mapNotNull { it.toIntOrNull() }
-        val curParts = currentVer.split('.').mapNotNull { it.toIntOrNull() }
-        val maxLen = maxOf(newParts.size, curParts.size)
-        for (i in 0 until maxLen) {
-            val n = newParts.getOrElse(i) { 0 }
-            val c = curParts.getOrElse(i) { 0 }
-            if (n > c) return true
-            if (n < c) return false
-        }
-        return false
-    }
+    private fun isNewerVersion(newVer: String, currentVer: String): Boolean =
+        core.extensions.isNewerVersion(newVer, currentVer)
 
     /**
      * Downloads, validates, and installs an extension from a repository.
@@ -303,11 +327,13 @@ class ExtensionManager(
             saveManifest(manifest)
             registerAndActivateSource(manifest)
 
-            val updated = _installedExtensions.value.filter { it.id != manifest.id }.toMutableList()
-            updated.add(manifest)
-            _installedExtensions.value = updated
+            _installedExtensions.update { current ->
+                current.filter { it.id != manifest.id } + manifest
+            }
 
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             core.logging.AppLogger.e("ExtensionManager", "Failed to install extension ${catalogItem.id}: ${e.message}", e)
             false
@@ -326,9 +352,9 @@ class ExtensionManager(
         // Instantiate, initialize, and register the source
         registerAndActivateSource(manifest)
 
-        val updated = _installedExtensions.value.filter { it.id != manifest.id }.toMutableList()
-        updated.add(manifest)
-        _installedExtensions.value = updated
+        _installedExtensions.update { current ->
+            current.filter { it.id != manifest.id } + manifest
+        }
 
         return true
     }
@@ -337,7 +363,7 @@ class ExtensionManager(
      * Uninstalls an extension and removes it from storage and PanelRepository.
      */
     fun uninstallExtension(extensionId: String) {
-        val source = activeSources.remove(extensionId)
+        val source = activeSources.getAndUpdate { it - extensionId }[extensionId]
         if (source != null) {
             panelRepository?.unregisterSource(source.id)
             if (source is AutoCloseable) {
@@ -355,12 +381,12 @@ class ExtensionManager(
         currentIds.remove(extensionId)
         storage.putString(KEY_INSTALLED_IDS, json.encodeToString(currentIds))
 
-        _installedExtensions.value = _installedExtensions.value.filter { it.id != extensionId }
+        _installedExtensions.update { current -> current.filter { it.id != extensionId } }
     }
 
-    fun getInstalledSource(extensionId: String): ContentSource? = activeSources[extensionId]
+    fun getInstalledSource(extensionId: String): ContentSource? = activeSources.value[extensionId]
 
-    fun getAllInstalledSources(): List<ContentSource> = activeSources.values.toList()
+    fun getAllInstalledSources(): List<ContentSource> = activeSources.value.values.toList()
 
     private suspend fun registerAndActivateSource(manifest: JsExtensionManifest) {
         try {
@@ -379,7 +405,7 @@ class ExtensionManager(
                         iconUrl = manifest.iconUrl
                     )
                     val adapter = MangayomiSourceAdapter(mManifest, enginePool, bridge)
-                    activeSources[manifest.id] = adapter
+                    activeSources.update { it + (manifest.id to adapter) }
                     panelRepository?.registerSource(adapter)
                 }
                 ExtensionEcosystem.LNREADER -> {
@@ -393,7 +419,7 @@ class ExtensionManager(
                         iconUrl = manifest.iconUrl
                     )
                     val adapter = LNReaderSourceAdapter(lnManifest, enginePool, bridge)
-                    activeSources[manifest.id] = adapter
+                    activeSources.update { it + (manifest.id to adapter) }
                     panelRepository?.registerSource(adapter)
                 }
                 ExtensionEcosystem.PAPERBACK -> {
@@ -409,7 +435,7 @@ class ExtensionManager(
                     )
                     val isV9 = !manifest.script.contains("Sources") && !manifest.script.contains("window.Sources")
                     val adapter = PaperbackSourceAdapter(pbManifest, enginePool, bridge, isV9 = isV9)
-                    activeSources[manifest.id] = adapter
+                    activeSources.update { it + (manifest.id to adapter) }
                     panelRepository?.registerSource(adapter)
                 }
                 ExtensionEcosystem.CUSTOM -> {
@@ -429,7 +455,7 @@ class ExtensionManager(
                                 iconUrl = manifest.iconUrl
                             )
                             val adapter = MangayomiSourceAdapter(mManifest, enginePool, bridge)
-                            activeSources[manifest.id] = adapter
+                            activeSources.update { it + (manifest.id to adapter) }
                             panelRepository?.registerSource(adapter)
                         }
                         manifest.script.contains("module.exports") -> {
@@ -443,7 +469,7 @@ class ExtensionManager(
                                 iconUrl = manifest.iconUrl
                             )
                             val adapter = LNReaderSourceAdapter(lnManifest, enginePool, bridge)
-                            activeSources[manifest.id] = adapter
+                            activeSources.update { it + (manifest.id to adapter) }
                             panelRepository?.registerSource(adapter)
                         }
                         manifest.script.contains("globalThis.Sources") || manifest.script.contains("Sources[") -> {
@@ -458,19 +484,21 @@ class ExtensionManager(
                                 iconUrl = manifest.iconUrl
                             )
                             val adapter = PaperbackSourceAdapter(pbManifest, enginePool, bridge, isV9 = false)
-                            activeSources[manifest.id] = adapter
+                            activeSources.update { it + (manifest.id to adapter) }
                             panelRepository?.registerSource(adapter)
                         }
                         else -> {
                             val engine = JsEngine()
                             val source = JsExtensionSource(manifest = manifest, engine = engine, bridge = bridge)
                             source.initialize()
-                            activeSources[manifest.id] = source
+                            activeSources.update { it + (manifest.id to source) }
                             panelRepository?.registerSource(source)
                         }
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.w("ExtensionManager", "Failed to initialize source ${manifest.id}: ${e::class.simpleName}")
         }
@@ -616,4 +644,20 @@ class ExtensionManager(
         private const val KEY_INSTALLED_IDS = "dokuha_installed_ext_ids"
         private const val KEY_REPO_URLS = "dokuha_repo_urls"
     }
+}
+
+/**
+ * Compares two dot-separated version strings semantically, returning true if [newVer] > [currentVer].
+ */
+fun isNewerVersion(newVer: String, currentVer: String): Boolean {
+    val newParts = newVer.split('.').mapNotNull { it.toIntOrNull() }
+    val curParts = currentVer.split('.').mapNotNull { it.toIntOrNull() }
+    val maxLen = maxOf(newParts.size, curParts.size)
+    for (i in 0 until maxLen) {
+        val n = newParts.getOrElse(i) { 0 }
+        val c = curParts.getOrElse(i) { 0 }
+        if (n > c) return true
+        if (n < c) return false
+    }
+    return false
 }

@@ -5,8 +5,6 @@ import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import core.download.DownloadManager
 import core.download.DownloadStorage
-import core.extensions.js.ExtensionCatalogItem
-import core.extensions.js.JsExtensionManifest
 import core.extensions.model.InstalledExtensionInfo
 import core.logging.AppLogger
 import core.platform.currentTimeMillis
@@ -35,9 +33,12 @@ import io.panel.reader.db.Chapters
 import io.panel.reader.db.GetContinueReading
 import io.panel.reader.db.Mangas
 import io.panel.reader.db.PanelDatabase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -69,25 +70,22 @@ class SqlDelightPanelRepository(
     private val database: PanelDatabase,
     private val downloadManager: DownloadManager? = null,
     private val downloadStorage: DownloadStorage? = null,
-    private val settingsRepository: data.settings.SettingsRepository? = null
+    private val settingsRepository: data.settings.SettingsRepository? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : PanelRepository {
 
     private val _dynamicSources = MutableStateFlow<Map<Long, ContentSource>>(emptyMap())
     val dynamicSources: StateFlow<Map<Long, ContentSource>> = _dynamicSources.asStateFlow()
 
-    private val _installedExtensionsFlow = MutableStateFlow<StateFlow<List<JsExtensionManifest>>?>(null)
-    private val _availableExtensionsFlow = MutableStateFlow<StateFlow<List<ExtensionCatalogItem>>?>(null)
+    private val _extensionInfoFlow = MutableStateFlow<Flow<List<InstalledExtensionInfo>>?>(null)
 
     /**
-     * Post-construction binder to wire [core.extensions.ExtensionManager] flows without
-     * introducing a circular Koin dependency (`PanelRepository <-> ExtensionManager`).
+     * Post-construction binder to wire domain [InstalledExtensionInfo] emissions without
+     * introducing a circular Koin dependency (`PanelRepository <-> ExtensionManager`) or
+     * coupling this repository to `core.extensions.js.*` manifest types.
      */
-    fun bindExtensionFlows(
-        installed: StateFlow<List<JsExtensionManifest>>,
-        available: StateFlow<List<ExtensionCatalogItem>>? = null
-    ) {
-        _installedExtensionsFlow.value = installed
-        _availableExtensionsFlow.value = available
+    fun bindExtensionInfoFlow(extensions: Flow<List<InstalledExtensionInfo>>) {
+        _extensionInfoFlow.value = extensions
     }
 
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -439,18 +437,27 @@ class SqlDelightPanelRepository(
                 flowOf(emptyList())
             } else {
                 flow {
-                    val results = mutableListOf<SourceManga>()
-                    for (src in sources) {
-                        try {
-                            val popular = src.getPopular(1).mangas.take(5).map { manga ->
-                                if (manga.sourceId == 0L) manga.copy(sourceId = src.id) else manga
+                    val results = coroutineScope {
+                        val parentJob = coroutineContext[Job]
+                        sources.map { src ->
+                            async(ioDispatcher) {
+                                try {
+                                    withTimeoutOrNull(8000L) {
+                                        src.getPopular(1).mangas.take(5).map { manga ->
+                                            if (manga.sourceId == 0L) manga.copy(sourceId = src.id) else manga
+                                        }
+                                    } ?: emptyList()
+                                } catch (e: CancellationException) {
+                                    if (parentJob?.isActive == false) throw e
+                                    emptyList()
+                                } catch (_: Exception) {
+                                    emptyList()
+                                }
                             }
-                            results.addAll(popular)
-                        } catch (_: Exception) {
-                        }
+                        }.awaitAll().flatten()
                     }
-                    emit(results.distinctBy { it.url })
-                }.flowOn(Dispatchers.Default)
+                    emit(results.distinctBy { it.sourceId to it.url })
+                }.flowOn(ioDispatcher)
             }
         }
     }
@@ -479,42 +486,8 @@ class SqlDelightPanelRepository(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun getExtensions(): Flow<List<InstalledExtensionInfo>> {
-        return combine(_installedExtensionsFlow, _availableExtensionsFlow) { installedFlow, availableFlow ->
-            installedFlow to availableFlow
-        }.flatMapLatest { (installedFlow, availableFlow) ->
-            if (installedFlow == null) {
-                flowOf(emptyList())
-            } else if (availableFlow == null) {
-                installedFlow.map { list ->
-                    list.map { inst ->
-                        InstalledExtensionInfo(
-                            id = inst.id,
-                            name = inst.name,
-                            version = inst.version,
-                            lang = inst.lang,
-                            isInstalled = true,
-                            hasUpdate = false,
-                            iconUrl = inst.iconUrl
-                        )
-                    }
-                }
-            } else {
-                combine(installedFlow, availableFlow) { installedList, availableList ->
-                    installedList.map { inst ->
-                        val catalogMatch = availableList.firstOrNull { it.id == inst.id }
-                        val hasUpdate = catalogMatch != null && catalogMatch.version != inst.version
-                        InstalledExtensionInfo(
-                            id = inst.id,
-                            name = inst.name,
-                            version = inst.version,
-                            lang = inst.lang,
-                            isInstalled = true,
-                            hasUpdate = hasUpdate,
-                            iconUrl = inst.iconUrl
-                        )
-                    }
-                }
-            }
+        return _extensionInfoFlow.flatMapLatest { flow ->
+            flow ?: flowOf(emptyList())
         }
     }
 
