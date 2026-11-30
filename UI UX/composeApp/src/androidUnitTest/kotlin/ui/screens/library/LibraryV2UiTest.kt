@@ -177,7 +177,7 @@ class LibraryV2UiTest {
     fun avatarTap_opensProfile_andFloatingPlus_opensBrowse_andHidesInSelectionMode() {
         val repo = LibraryTestRepository(listOf(sampleManga()))
         var openedProfile = false
-        var selectedTab: PanelTab? = null
+        var globalSearchClicked = false
 
         composeTestRule.setContent {
             PanelTheme(themeMode = ThemeMode.DARK) {
@@ -185,8 +185,9 @@ class LibraryV2UiTest {
                     repository = repo,
                     onOpenManga = {},
                     onResumeChapter = { _, _ -> },
-                    onTabSelected = { selectedTab = it },
+                    onTabSelected = {},
                     onOpenProfile = { openedProfile = true },
+                    onGlobalSearch = { globalSearchClicked = true },
                     greetingHourOverride = 20
                 )
             }
@@ -195,13 +196,13 @@ class LibraryV2UiTest {
         composeTestRule.onNodeWithContentDescription("Open profile").performClick()
         assertTrue(openedProfile)
 
-        composeTestRule.onNodeWithContentDescription("Browse sources").performClick()
-        assertEquals(PanelTab.BROWSE, selectedTab)
+        composeTestRule.onNodeWithContentDescription("Global search").performClick()
+        assertTrue(globalSearchClicked)
 
         composeTestRule.onNodeWithContentDescription("Select titles").performClick()
         assertEquals(
             0,
-            composeTestRule.onAllNodesWithContentDescription("Browse sources").fetchSemanticsNodes().size
+            composeTestRule.onAllNodesWithContentDescription("Global search").fetchSemanticsNodes().size
         )
     }
 

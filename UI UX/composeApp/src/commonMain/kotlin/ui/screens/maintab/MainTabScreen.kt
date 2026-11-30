@@ -93,6 +93,7 @@ class MainTabScreen(
     @Composable
     override fun Content() {
         var currentTabName by rememberSaveable { mutableStateOf(initialTab.name) }
+        var browseSearchFocusTrigger by rememberSaveable { mutableStateOf(0) }
         val currentTab = PanelTab.entries.firstOrNull { it.name == currentTabName } ?: PanelTab.LIBRARY
         val navigator = LocalNavigator.currentOrThrow
         val coroutineScope = rememberCoroutineScope()
@@ -173,6 +174,10 @@ class MainTabScreen(
                             },
                             onTabSelected = { currentTabName = it.name },
                             onOpenProfile = { safePush(ProfileScreen()) },
+                            onGlobalSearch = {
+                                browseSearchFocusTrigger++
+                                currentTabName = PanelTab.BROWSE.name
+                            },
                             showBottomBar = false,
                             onModalSheetVisibilityChanged = { isModalSheetOpen = it }
                         )
@@ -261,6 +266,7 @@ class MainTabScreen(
                             sources = sources,
                             trending = trending,
                             repository = repository,
+                            focusSearchTrigger = browseSearchFocusTrigger,
                             sharedGlassState = glassState,
                             onOpenSource = { source -> safePush(SourceDetailScreen(source.id, source.name)) },
                             onSeeAllSources = { safePush(ExtensionsScreen()) },

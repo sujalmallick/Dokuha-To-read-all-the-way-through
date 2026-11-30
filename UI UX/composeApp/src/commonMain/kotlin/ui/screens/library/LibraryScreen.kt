@@ -114,6 +114,7 @@ import panelreader.composeapp.generated.resources.library_category_empty_title
 import panelreader.composeapp.generated.resources.library_clear_search
 import panelreader.composeapp.generated.resources.library_empty_subtitle
 import panelreader.composeapp.generated.resources.library_empty_title
+import panelreader.composeapp.generated.resources.library_global_search_a11y
 import panelreader.composeapp.generated.resources.library_greeting_afternoon
 import panelreader.composeapp.generated.resources.library_greeting_evening
 import panelreader.composeapp.generated.resources.library_greeting_morning
@@ -233,6 +234,7 @@ fun LibraryScreenContent(
     onResumeChapter: (SourceManga, SourceChapter) -> Unit,
     onTabSelected: (PanelTab) -> Unit,
     onOpenProfile: () -> Unit = {},
+    onGlobalSearch: () -> Unit = { onTabSelected(PanelTab.BROWSE) },
     modifier: Modifier = Modifier,
     initialSelectionMode: Boolean = false,
     initialSelectedUrls: Set<String> = emptySet(),
@@ -1000,15 +1002,15 @@ fun LibraryScreenContent(
                     modifier = Modifier.weight(1f)
                 )
                 if (!isAnyModalSheetOpen) {
-                    FloatingBrowseFab(
-                        onClick = { onTabSelected(PanelTab.BROWSE) }
+                    FloatingGlobalSearchFab(
+                        onClick = onGlobalSearch
                     )
                 }
             }
         } else if (!isAnyModalSheetOpen) {
-            // Hosted inside MainTabScreen: float "+" cleanly above the shared bottom bar
-            FloatingBrowseFab(
-                onClick = { onTabSelected(PanelTab.BROWSE) },
+            // Hosted inside MainTabScreen: float Quick Global Search cleanly above the shared bottom bar
+            FloatingGlobalSearchFab(
+                onClick = onGlobalSearch,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
@@ -1115,11 +1117,11 @@ fun LibraryScreenContent(
 }
 
 @Composable
-private fun FloatingBrowseFab(
+private fun FloatingGlobalSearchFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val browseA11y = stringResource(Res.string.library_browse_a11y)
+    val globalSearchA11y = stringResource(Res.string.library_global_search_a11y)
     val fabShape = RoundedCornerShape(16.dp)
     Box(
         modifier = modifier
@@ -1128,11 +1130,11 @@ private fun FloatingBrowseFab(
             .background(MaterialTheme.colorScheme.onSurface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, fabShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = browseA11y },
+            .semantics { contentDescription = globalSearchA11y },
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Default.Add,
+            imageVector = Icons.Default.Search,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.surface,
             modifier = Modifier.size(24.dp)
