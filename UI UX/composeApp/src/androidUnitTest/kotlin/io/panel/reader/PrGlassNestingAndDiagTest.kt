@@ -30,7 +30,7 @@ import ui.screens.library.LibraryScreenContent
 import ui.theme.PanelTheme
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
 class PrGlassNestingAndDiagTest {
 
     @get:Rule
