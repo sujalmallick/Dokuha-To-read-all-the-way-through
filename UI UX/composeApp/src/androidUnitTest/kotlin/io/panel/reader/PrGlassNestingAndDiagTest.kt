@@ -166,4 +166,20 @@ class PrGlassNestingAndDiagTest {
         StartupDiagnostics.logButtonTap("test_btn_blocked", blockedBy = "test_reason")
         assertEquals("test_milestone", StartupDiagnostics.lastMilestone)
     }
+
+    @Test
+    fun prewarmStartupSingletons_isFailureTolerant_whenSingletonsThrowOrAreMissing() {
+        val koinApp = org.koin.dsl.koinApplication {
+            modules(
+                org.koin.dsl.module {
+                    single<data.mock.PanelRepository> { error("Simulated DB/repo init failure") }
+                }
+            )
+        }
+        try {
+            prewarmStartupSingletons(koinApp.koin)
+        } finally {
+            koinApp.close()
+        }
+    }
 }

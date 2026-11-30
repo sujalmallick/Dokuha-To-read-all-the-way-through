@@ -305,7 +305,9 @@ fun SplashScreenContent(
                     delay(50L)
                     waitedMs += 50L
                 }
-                delay(700L)
+                if (!hasFinished && waitedMs < 3_500L) {
+                    delay(450L)
+                }
                 safeFinish()
             }
             return@LaunchedEffect
@@ -444,7 +446,9 @@ fun SplashScreenContent(
                 delay(50L)
                 waitedMs += 50L
             }
-            delay(450L)
+            if (!hasFinished && waitedMs < 3_500L) {
+                delay(450L)
+            }
             safeFinish()
         }
     }

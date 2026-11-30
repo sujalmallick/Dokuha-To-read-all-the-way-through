@@ -70,6 +70,26 @@ private fun InitSingletonImageLoader(koin: org.koin.core.Koin) {
     }
 }
 
+internal fun prewarmStartupSingletons(koin: org.koin.core.Koin) {
+    val getters = listOf(
+        { koin.getOrNull<data.mock.PanelRepository>() },
+        { koin.getOrNull<core.download.DownloadManager>() },
+        { koin.getOrNull<data.download.DownloadManager>() },
+        { koin.getOrNull<data.profile.ProfileRepository>() },
+        { koin.getOrNull<data.tracker.TrackerRepository>() },
+        { koin.getOrNull<data.library.CategoryRepository>() },
+    )
+    for (getter in getters) {
+        try {
+            getter()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            // Failure-tolerant: individual screen/DI callers handle missing or failed singletons.
+        }
+    }
+}
+
 @OptIn(cafe.adriel.voyager.core.annotation.ExperimentalVoyagerApi::class)
 @Composable
 private fun PanelAppRoot() {
@@ -99,8 +119,12 @@ private fun PanelAppRoot() {
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            koin.get<io.panel.reader.db.PanelDatabase>()
-            StartupDiagnostics.markMilestone("db_open_done")
+            runCatching {
+                koin.getOrNull<io.panel.reader.db.PanelDatabase>()
+                StartupDiagnostics.markMilestone("db_open_done")
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            prewarmStartupSingletons(koin)
+            StartupDiagnostics.markMilestone("koin_prewarm_done")
         }
     }
 

@@ -1,7 +1,9 @@
 package ui.components.liquidglass
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
@@ -20,9 +22,12 @@ actual fun rememberLiquidGlassShaderRenderer(
     logoBitmap: ImageBitmap?
 ): LiquidGlassShaderRenderer? {
     if (logoBitmap == null) return null
-    return remember(logoBitmap) {
-        createIosLiquidGlassRenderer(logoBitmap)
+    val renderer by produceState<LiquidGlassShaderRenderer?>(initialValue = null, logoBitmap) {
+        // Let frame 1 paint immediately with the Canvas fallback before compiling SkSL.
+        withFrameNanos { }
+        value = createIosLiquidGlassRenderer(logoBitmap)
     }
+    return renderer
 }
 
 private fun createIosLiquidGlassRenderer(
