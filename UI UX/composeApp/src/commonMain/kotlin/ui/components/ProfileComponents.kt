@@ -138,43 +138,59 @@ fun ProfileHeader(
  * Stats displayed as a plain row of 3 numbers with small labels beneath.
  * (Chapters read, Titles, Hours). No cards, no pills, no icons per stat.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileStatsRow(
     stats: ReadingStats,
     modifier: Modifier = Modifier
 ) {
     val dividerColor = LocalGlassTokens.current.borderMid
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        StatItem(
-            value = stats.chaptersRead.toString(),
-            label = "Chapters read"
-        )
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(30.dp)
-                .background(dividerColor)
-        )
-        StatItem(
-            value = stats.titlesCount.toString(),
-            label = "Titles"
-        )
-        Box(
-            modifier = Modifier
-                .width(1.dp)
-                .height(30.dp)
-                .background(dividerColor)
-        )
-        StatItem(
-            value = "${stats.hoursRead.toInt()}h",
-            label = "Hours"
-        )
+    val isLargeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+    if (isLargeFont) {
+        FlowRow(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StatItem(value = stats.chaptersRead.toString(), label = "Chapters read")
+            StatItem(value = stats.titlesCount.toString(), label = "Titles")
+            StatItem(value = "${stats.hoursRead.toInt()}h", label = "Hours")
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatItem(
+                value = stats.chaptersRead.toString(),
+                label = "Chapters read"
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(30.dp)
+                    .background(dividerColor)
+            )
+            StatItem(
+                value = stats.titlesCount.toString(),
+                label = "Titles"
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(30.dp)
+                    .background(dividerColor)
+            )
+            StatItem(
+                value = "${stats.hoursRead.toInt()}h",
+                label = "Hours"
+            )
+        }
     }
 }
 
@@ -214,34 +230,57 @@ fun ActivityBarChart(
     accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
     var selectedIndex by remember(weeklyActivity.size) {
-        mutableIntStateOf((weeklyActivity.size - 2).coerceAtLeast(0))
-    } // default Saturday selected
+        mutableIntStateOf((weeklyActivity.size - 1).coerceAtLeast(0))
+    } // default Today selected
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "WEEKLY READING",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.8.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val selectedActivity = weeklyActivity.getOrNull(selectedIndex)
-            if (selectedActivity != null) {
+        val selectedActivity = weeklyActivity.getOrNull(selectedIndex)
+        val weeklyTotal = weeklyActivity.sumOf { it.minutes }
+        val isLargeFont = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
+        if (isLargeFont) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "${selectedActivity.minutes} mins",
-                    fontSize = 13.sp,
+                    text = "WEEKLY READING",
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = accentColor
+                    letterSpacing = 0.8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (selectedActivity != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${selectedActivity.minutes}m · ${weeklyTotal}m/wk",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "WEEKLY READING",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (selectedActivity != null) {
+                    Text(
+                        text = "${selectedActivity.minutes}m · ${weeklyTotal}m/wk",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor
+                    )
+                }
             }
         }
 
@@ -300,7 +339,9 @@ fun ActivityBarChart(
                 val isSelected = index == selectedIndex
                 Text(
                     text = activity.dayLabel,
-                    fontSize = 12.sp,
+                    fontSize = if (isLargeFont) 10.sp else 12.sp,
+                    maxLines = 1,
+                    softWrap = false,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -335,7 +376,11 @@ fun TrackerRow(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = if (tracker.isConnected) "Connected as ${tracker.username}" else "Not connected",
+                text = if (tracker.isConnected) {
+                    tracker.username?.takeIf { it.isNotBlank() }?.let { "Connected as $it" } ?: "Connected"
+                } else {
+                    "Not connected"
+                },
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
