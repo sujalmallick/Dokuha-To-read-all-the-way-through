@@ -23,7 +23,7 @@ internal fun ContentDrawScope.recordLiquefiablesIntoLayer(
 ): Boolean = with(reusableScope) {
   if (positionOnScreen.isUnspecified) return false
   if (intSize.width <= 0 || intSize.height <= 0) return false
-  val liquefiables = liquefiables.fastFilter { boundsInRoot.overlaps(it.boundsOnScreen) }
+  val liquefiables = liquefiables.fastFilter { !it.isRecording && boundsInRoot.overlaps(it.boundsOnScreen) }
   if (liquefiables.isEmpty()) return false
 
   return try {

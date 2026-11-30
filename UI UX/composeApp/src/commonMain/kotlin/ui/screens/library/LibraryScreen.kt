@@ -359,13 +359,13 @@ fun LibraryScreenContent(
             .fillMaxSize()
             .background(PanelBackground)
     ) {
-        // Main scrollable content (glass sampling source)
+        // Main scrollable content (glass sampling source only when standalone, not nested under MainTabScreen's glassSource)
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Adaptive(minSize = 112.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .glassSource(glassState),
+                .let { if (sharedGlassState == null) it.glassSource(glassState) else it },
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -396,7 +396,7 @@ fun LibraryScreenContent(
                                     contentDescription = "Exit selection mode",
                                     size = 38.dp,
                                     iconSize = 18.dp,
-                                    glassState = glassState,
+                                    glassState = null,
                                     onClick = {
                                         isSelectionMode = false
                                         selectedMangaUrls = emptySet()
@@ -459,7 +459,7 @@ fun LibraryScreenContent(
                                         contentDescription = "Filter library",
                                         size = 40.dp,
                                         iconSize = 20.dp,
-                                        glassState = glassState,
+                                        glassState = null,
                                         onClick = { isFilterSheetVisible = true }
                                     )
                                     if (libraryFilter.isActive) {
@@ -481,7 +481,7 @@ fun LibraryScreenContent(
                                     contentDescription = "Select titles",
                                     size = 40.dp,
                                     iconSize = 20.dp,
-                                    glassState = glassState,
+                                    glassState = null,
                                     onClick = {
                                         isSelectionMode = true
                                     }
@@ -493,7 +493,7 @@ fun LibraryScreenContent(
                                     contentDescription = if (isSearchActive) "Close search" else "Search library",
                                     size = 40.dp,
                                     iconSize = 20.dp,
-                                    glassState = glassState,
+                                    glassState = null,
                                     onClick = {
                                         if (isSearchActive) {
                                             isSearchActive = false

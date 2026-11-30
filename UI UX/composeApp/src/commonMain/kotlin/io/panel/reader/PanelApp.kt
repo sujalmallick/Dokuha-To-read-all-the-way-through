@@ -1,9 +1,11 @@
 package io.panel.reader
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -24,6 +26,7 @@ import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatformTools
 import org.koin.dsl.KoinAppDeclaration
 import ui.components.AntiBotChallengeSheet
+import ui.glass.LocalReduceGlass
 import ui.screens.library.LibraryScreen
 import ui.screens.maintab.MainTabScreen
 import ui.screens.splash.SplashScreenContent
@@ -61,6 +64,26 @@ private fun InitSingletonImageLoader(koin: org.koin.core.Koin) {
     }
 }
 
+internal fun prewarmStartupSingletons(koin: org.koin.core.Koin) {
+    val getters = listOf(
+        { koin.getOrNull<data.mock.PanelRepository>() },
+        { koin.getOrNull<core.download.DownloadManager>() },
+        { koin.getOrNull<data.download.DownloadManager>() },
+        { koin.getOrNull<data.profile.ProfileRepository>() },
+        { koin.getOrNull<data.tracker.TrackerRepository>() },
+        { koin.getOrNull<data.library.CategoryRepository>() },
+    )
+    for (getter in getters) {
+        try {
+            getter()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            // Failure-tolerant: individual screen/DI callers handle missing or failed singletons.
+        }
+    }
+}
+
 @OptIn(cafe.adriel.voyager.core.annotation.ExperimentalVoyagerApi::class)
 @Composable
 private fun PanelAppRoot() {
@@ -79,7 +102,10 @@ private fun PanelAppRoot() {
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
-            koin.get<io.panel.reader.db.PanelDatabase>()
+            runCatching {
+                koin.getOrNull<io.panel.reader.db.PanelDatabase>()
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            prewarmStartupSingletons(koin)
         }
     }
 
@@ -103,30 +129,32 @@ private fun PanelAppRoot() {
         glassQualitySetting = glassQuality,
         reduceMotion = reduceMotion
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            if (showSplash) {
-                SplashScreenContent(
-                    onFinished = {
-                        showSplash = false
-                    }
-                )
-            } else {
-                val antiBotManager = koinInject<AntiBotChallengeManager>()
-                val activeChallenge by antiBotManager.activeChallenge.collectAsState()
+        CompositionLocalProvider(LocalReduceGlass provides reduceGlass) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (showSplash) {
+                        SplashScreenContent(
+                            onFinished = { showSplash = false }
+                        )
+                    } else {
+                        val antiBotManager = koinInject<AntiBotChallengeManager>()
+                        val activeChallenge by antiBotManager.activeChallenge.collectAsState()
 
-                val initialScreen = remember(isOnboarded) {
-                    if (isOnboarded) MainTabScreen() else WelcomeScreen()
+                        val initialScreen = remember(isOnboarded) {
+                            if (isOnboarded) MainTabScreen() else WelcomeScreen()
+                        }
+                        Navigator(initialScreen) { navigator ->
+                            SlideTransition(
+                                navigator = navigator,
+                                disposeScreenAfterTransitionEnd = true
+                            )
+                        }
+                        AntiBotChallengeSheet(activeChallenge)
+                    }
                 }
-                Navigator(initialScreen) { navigator ->
-                    SlideTransition(
-                        navigator = navigator,
-                        disposeScreenAfterTransitionEnd = true
-                    )
-                }
-                AntiBotChallengeSheet(activeChallenge)
             }
         }
     }
