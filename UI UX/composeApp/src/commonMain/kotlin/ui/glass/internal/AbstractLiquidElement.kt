@@ -23,9 +23,9 @@ import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.ObserverModifierNode
 import androidx.compose.ui.node.currentValueOf
-import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.observeReads
+import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalGraphicsContext
@@ -111,10 +111,17 @@ internal abstract class AbstractLiquidNode(
     reusableScope.layoutDirection = currentValueOf(LocalLayoutDirection)
     block(reusableScope)
 
-    val ancestor = Snapshot.withoutReadObservation {
-      (findNearestAncestor(LiquefiableNode.LiquefiableKey) as? LiquefiableNode)?.liquefiable
+    val ancestors = Snapshot.withoutReadObservation {
+      buildSet {
+        traverseAncestors(LiquefiableNode.LiquefiableKey) { node ->
+          (node as? LiquefiableNode)?.liquefiable?.let(::add)
+          true
+        }
+      }
     }
-    reusableScope.liquefiables = liquidState.liquefiables.fastFilter { it != ancestor }
+    reusableScope.liquefiables = liquidState.liquefiables.fastFilter {
+      it !in ancestors && !it.isRecording
+    }
 
     if (reusableScope.size.isSpecified) {
       invalidateDrawIfNeeded()

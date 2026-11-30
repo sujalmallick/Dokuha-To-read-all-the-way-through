@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.toSize
 internal class Liquefiable {
   internal var layer: GraphicsLayer? by mutableStateOf(null)
   internal var boundsOnScreen: Rect by mutableStateOf(Rect.Zero)
+  internal var isRecording: Boolean = false
 
   override fun toString(): String = Snapshot.withoutReadObservation {
     """
@@ -96,12 +97,17 @@ internal class LiquefiableNode(
   }
 
   override fun ContentDrawScope.draw() {
-    if (size.minDimension < 1f) {
+    if (size.minDimension < 1f || liquefiable.isRecording) {
       drawContent()
       return
     }
     val contentLayer = Snapshot.withoutReadObservation { obtainGraphicsLayer() }
-    contentLayer.record { this@draw.drawContent() }
+    liquefiable.isRecording = true
+    try {
+      contentLayer.record { this@draw.drawContent() }
+    } finally {
+      liquefiable.isRecording = false
+    }
     drawLayer(contentLayer)
   }
 }
