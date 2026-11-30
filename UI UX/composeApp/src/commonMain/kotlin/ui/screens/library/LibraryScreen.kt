@@ -969,23 +969,22 @@ fun LibraryScreenContent(
                     .padding(horizontal = 20.dp, vertical = 14.dp)
             )
         } else if (showBottomBar) {
-            // Subtle fade scrim so scrolling list titles never collide visually with the floating nav bar
+            // Solid-bottom fade scrim so content behind the navbar never blurs or glows through the dock
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(104.dp)
+                    .height(112.dp)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.90f),
-                                MaterialTheme.colorScheme.background
-                            )
+                            0.0f to Color.Transparent,
+                            0.28f to MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                            0.45f to MaterialTheme.colorScheme.background,
+                            1.0f to MaterialTheme.colorScheme.background
                         )
                     )
             )
-            // STANDARD NAVIGATION DOCK + DETACHED "+" (opens Browse, hides in selection/modal)
+            // STANDARD NAVIGATION DOCK + DETACHED GLOBAL SEARCH (hides in selection/modal)
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -998,7 +997,7 @@ fun LibraryScreenContent(
                 PanelBottomNavBar(
                     selectedTab = PanelTab.LIBRARY,
                     onTabSelected = onTabSelected,
-                    glassState = glassState,
+                    glassState = null,
                     modifier = Modifier.weight(1f)
                 )
                 if (!isAnyModalSheetOpen) {
