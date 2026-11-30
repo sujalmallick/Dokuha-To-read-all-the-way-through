@@ -35,8 +35,11 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
@@ -44,7 +47,12 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -95,8 +103,34 @@ import data.library.DefaultCategoryRepository
 import data.mock.FakePanelRepository
 import data.mock.PanelRepository
 import data.settings.SettingsRepository
+import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
+import panelreader.composeapp.generated.resources.Res
+import panelreader.composeapp.generated.resources.library_browse_a11y
+import panelreader.composeapp.generated.resources.library_browse_button
+import panelreader.composeapp.generated.resources.library_category_empty_subtitle
+import panelreader.composeapp.generated.resources.library_category_empty_title
+import panelreader.composeapp.generated.resources.library_clear_search
+import panelreader.composeapp.generated.resources.library_empty_subtitle
+import panelreader.composeapp.generated.resources.library_empty_title
+import panelreader.composeapp.generated.resources.library_greeting_afternoon
+import panelreader.composeapp.generated.resources.library_greeting_evening
+import panelreader.composeapp.generated.resources.library_greeting_morning
+import panelreader.composeapp.generated.resources.library_greeting_night
+import panelreader.composeapp.generated.resources.library_greeting_subtitle
+import panelreader.composeapp.generated.resources.library_incognito_mark_read_notice
+import panelreader.composeapp.generated.resources.library_next_chapter_section
+import panelreader.composeapp.generated.resources.library_removed_snackbar
+import panelreader.composeapp.generated.resources.library_reset_filters
+import panelreader.composeapp.generated.resources.library_search_empty_subtitle
+import panelreader.composeapp.generated.resources.library_search_empty_title
+import panelreader.composeapp.generated.resources.library_show_all_categories
+import panelreader.composeapp.generated.resources.library_toggle_view_grid_a11y
+import panelreader.composeapp.generated.resources.library_toggle_view_list_a11y
+import panelreader.composeapp.generated.resources.library_undo
+import panelreader.composeapp.generated.resources.library_your_library_eyebrow
+import panelreader.composeapp.generated.resources.library_your_library_title
 import ui.components.CategoryPillRow
 import ui.components.ContinueReadingCompactCard
 import ui.components.MangaCoverCard
@@ -104,6 +138,8 @@ import ui.components.PanelBottomNavBar
 import ui.components.PanelCircleIconButton
 import ui.components.PanelProgressBar
 import ui.components.PanelTab
+import ui.glass.GlassQuality
+import ui.screens.profile.ProfileScreen
 import ui.components.glass.GlassButton
 import ui.components.glass.GlassButtonVariant
 import ui.components.glass.GlassChip
@@ -176,6 +212,11 @@ class LibraryScreen : Screen {
                     PanelTab.BROWSE -> navigator.replaceAll(MainTabScreen(PanelTab.BROWSE))
                     PanelTab.MORE -> navigator.replaceAll(MainTabScreen(PanelTab.MORE))
                 }
+            },
+            onOpenProfile = {
+                if (navigator.lastItem is LibraryScreen) {
+                    navigator.push(ProfileScreen())
+                }
             }
         )
     }
@@ -191,11 +232,15 @@ fun LibraryScreenContent(
     onOpenManga: (SourceManga) -> Unit,
     onResumeChapter: (SourceManga, SourceChapter) -> Unit,
     onTabSelected: (PanelTab) -> Unit,
+    onOpenProfile: () -> Unit = {},
     modifier: Modifier = Modifier,
     initialSelectionMode: Boolean = false,
     initialSelectedUrls: Set<String> = emptySet(),
     onModalSheetVisibilityChanged: (Boolean) -> Unit = {},
-    sharedGlassState: PanelGlassState? = null
+    sharedGlassState: PanelGlassState? = null,
+    greetingHourOverride: Int? = null,
+    initialIsListView: Boolean = false,
+    initialHasLoadedOverride: Boolean? = null
 ) {
     val tokens = LocalGlassTokens.current
     val showUnreadCount = settingsRepository?.showUnreadCount?.collectAsState()?.value ?: true
@@ -322,12 +367,76 @@ fun LibraryScreenContent(
     var isCategoryEditSheetVisible by rememberSaveable { mutableStateOf(false) }
     var isBatchMoveSheetVisible by rememberSaveable { mutableStateOf(false) }
     var showRemoveConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var isListView by rememberSaveable { mutableStateOf(initialIsListView) }
+    var singleMoveTargetUrls by rememberSaveable(stateSaver = selectedUrlsSaver) { mutableStateOf(emptySet()) }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val isIncognito = settingsRepository?.incognitoMode?.collectAsState()?.value ?: false
+    val effectiveHasLoaded = initialHasLoadedOverride ?: hasLoadedLibrary
+
+    val currentHour = remember(greetingHourOverride) {
+        greetingHourOverride ?: core.platform.currentHourOfDay()
+    }
+    val greetingText = when (currentHour) {
+        in 5..11 -> stringResource(Res.string.library_greeting_morning)
+        in 12..16 -> stringResource(Res.string.library_greeting_afternoon)
+        in 17..20 -> stringResource(Res.string.library_greeting_evening)
+        else -> stringResource(Res.string.library_greeting_night)
+    }
+    val incognitoMarkReadMsg = stringResource(Res.string.library_incognito_mark_read_notice)
+    val undoLabel = stringResource(Res.string.library_undo)
+
+    val markSingleMangaRead: (SourceManga) -> Unit = { manga ->
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            if (settingsRepository?.incognitoMode?.value == true) {
+                snackbarHostState.showSnackbar(incognitoMarkReadMsg)
+                return@launch
+            }
+            try {
+                val sid = if (manga.sourceId != 0L) manga.sourceId.toString() else null
+                val chapters = repository.getChapters(manga.url, sid).first()
+                if (chapters.isNotEmpty()) {
+                    repository.markChaptersRead(chapters.map { it.url }, isRead = true)
+                }
+                snackbarHostState.showSnackbar("Marked \"${manga.title}\" as read")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                snackbarHostState.showSnackbar("Failed to mark \"${manga.title}\" as read")
+            }
+        }
+    }
+
+    val removeSingleMangaWithUndo: (SourceManga) -> Unit = { manga ->
+        val previousCats = catRepo.mangaCategoryMappings.value[manga.url].orEmpty()
+        coroutineScope.launch {
+            try {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                repository.toggleFavorite(manga, false)
+                val result = snackbarHostState.showSnackbar(
+                    message = "Removed \"${manga.title}\"",
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    repository.toggleFavorite(manga, true)
+                    if (previousCats.isNotEmpty()) {
+                        catRepo.setMangaCategories(manga.url, previousCats)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                snackbarHostState.showSnackbar("Failed to remove \"${manga.title}\"")
+            }
+        }
+    }
 
     core.platform.PlatformBackHandler(
         enabled = showRemoveConfirmDialog ||
             isBatchMoveSheetVisible ||
+            singleMoveTargetUrls.isNotEmpty() ||
             isCategoryEditSheetVisible ||
             isFilterSheetVisible ||
             isSelectionMode ||
@@ -336,6 +445,7 @@ fun LibraryScreenContent(
         when {
             showRemoveConfirmDialog -> showRemoveConfirmDialog = false
             isBatchMoveSheetVisible -> isBatchMoveSheetVisible = false
+            singleMoveTargetUrls.isNotEmpty() -> singleMoveTargetUrls = emptySet()
             isCategoryEditSheetVisible -> isCategoryEditSheetVisible = false
             isFilterSheetVisible -> isFilterSheetVisible = false
             isSelectionMode -> {
@@ -349,7 +459,10 @@ fun LibraryScreenContent(
         }
     }
 
-    val isAnyModalSheetOpen = isFilterSheetVisible || isCategoryEditSheetVisible || isBatchMoveSheetVisible
+    val isAnyModalSheetOpen = isFilterSheetVisible ||
+        isCategoryEditSheetVisible ||
+        isBatchMoveSheetVisible ||
+        singleMoveTargetUrls.isNotEmpty()
     LaunchedEffect(isAnyModalSheetOpen, isSelectionMode) {
         onModalSheetVisibilityChanged(isAnyModalSheetOpen || isSelectionMode)
     }
@@ -357,20 +470,35 @@ fun LibraryScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PanelBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
+        // Subtle top ambient gradient using theme accent tokens (zero hardcoded hex)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+
         // Main scrollable content (glass sampling source only when standalone, not nested under MainTabScreen's glassSource)
         LazyVerticalGrid(
             state = gridState,
-            columns = GridCells.Adaptive(minSize = 112.dp),
+            columns = GridCells.Adaptive(minSize = 132.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .let { if (sharedGlassState == null) it.glassSource(glassState) else it },
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 16.dp,
-                bottom = 120.dp
+                top = 12.dp,
+                bottom = 152.dp
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -432,79 +560,41 @@ fun LibraryScreenContent(
                             )
                         }
                     } else {
-                        // STANDARD HEADER
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Library",
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary,
-                                letterSpacing = (-0.5).sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                // Filter Toggle Icon with active filter indicator
-                                Box {
-                                    PanelCircleIconButton(
-                                        icon = Icons.Default.FilterList,
-                                        contentDescription = "Filter library",
-                                        size = 40.dp,
-                                        iconSize = 20.dp,
-                                        glassState = null,
-                                        onClick = { isFilterSheetVisible = true }
-                                    )
-                                    if (libraryFilter.isActive) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(top = 4.dp, end = 4.dp)
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primary)
-                                                .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                                        )
-                                    }
+                        // V2 TOP ROW: Avatar (opens Profile) + Scrolling Category Chips (NO filter/select/search here)
+                        LibraryV2HeaderRow(
+                            categories = categories.sortedBy { it.order }.map { it.name },
+                            selectedCategory = categoryName,
+                            onOpenProfile = onOpenProfile,
+                            onCategorySelected = { name ->
+                                val found = categories.find { it.name == name }
+                                if (found != null) {
+                                    catRepo.selectCategory(found.id)
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                // Batch Selection Toggle Icon
-                                PanelCircleIconButton(
-                                    icon = Icons.Default.Checklist,
-                                    contentDescription = "Select titles",
-                                    size = 40.dp,
-                                    iconSize = 20.dp,
-                                    glassState = null,
-                                    onClick = {
-                                        isSelectionMode = true
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                // Search Icon
-                                PanelCircleIconButton(
-                                    icon = if (isSearchActive) Icons.Default.Close else Icons.Default.Search,
-                                    contentDescription = if (isSearchActive) "Close search" else "Search library",
-                                    size = 40.dp,
-                                    iconSize = 20.dp,
-                                    glassState = null,
-                                    onClick = {
-                                        if (isSearchActive) {
-                                            isSearchActive = false
-                                            searchQuery = ""
-                                        } else {
-                                            isSearchActive = true
-                                        }
-                                    }
-                                )
+                            },
+                            onEditCategoriesClick = {
+                                isCategoryEditSheetVisible = true
                             }
-                        }
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // V2 GREETING LINE: Time-based greeting + Filter/Select/Search (collapses at <=360dp or >=1.5x fontScale)
+                        LibraryV2GreetingRow(
+                            greetingText = greetingText,
+                            subtitleText = stringResource(Res.string.library_greeting_subtitle),
+                            hasActiveFilter = libraryFilter.isActive,
+                            isSearchActive = isSearchActive,
+                            onOpenFilter = { isFilterSheetVisible = true },
+                            onEnterSelection = { isSelectionMode = true },
+                            onToggleSearch = {
+                                if (isSearchActive) {
+                                    isSearchActive = false
+                                    searchQuery = ""
+                                } else {
+                                    isSearchActive = true
+                                }
+                            }
+                        )
 
                         AnimatedVisibility(visible = isSearchActive) {
                             androidx.compose.material3.OutlinedTextField(
@@ -543,24 +633,6 @@ fun LibraryScreenContent(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Category Filter Pills with "+ Edit" button
-                        CategoryPillRow(
-                            categories = categories.sortedBy { it.order }.map { it.name },
-                            selectedCategory = categoryName,
-                            onCategorySelected = { name ->
-                                val found = categories.find { it.name == name }
-                                if (found != null) {
-                                    catRepo.selectCategory(found.id)
-                                }
-                            },
-                            onEditCategoriesClick = {
-                                isCategoryEditSheetVisible = true
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
                         // Active Filter Chips Strip
                         if (libraryFilter.isActive) {
                             Spacer(modifier = Modifier.height(10.dp))
@@ -575,159 +647,172 @@ fun LibraryScreenContent(
                 }
             }
 
-            // Continue Reading Section (Only in non-selection mode)
-            if (!isSelectionMode) {
-                if (recentlyReadItems.size > 1) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Continue Reading",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = "${recentlyReadItems.size} in progress",
-                                    fontSize = 12.sp,
-                                    color = TextTertiary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(horizontal = 2.dp)
-                            ) {
-                                items(recentlyReadItems, key = { it.manga.url }) { recentItem ->
-                                    val pageLabel = if (recentItem.lastPageRead > 0) "P. ${recentItem.lastPageRead}" else ""
-                                    ContinueReadingCompactCard(
-                                        manga = recentItem.manga,
-                                        chapter = recentItem.chapter,
-                                        progressText = pageLabel,
-                                        onResume = { onResumeChapter(recentItem.manga, recentItem.chapter) },
-                                        onClick = { onOpenManga(recentItem.manga) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else if (recentlyReadItems.size == 1) {
-                    val recentItem = recentlyReadItems.first()
-                    val pageLabel = if (recentItem.lastPageRead > 0) "Page ${recentItem.lastPageRead}" else "In progress"
-                    val mangaStats = libraryStats[recentItem.manga.url]
-                    val realProgress = if (mangaStats != null && mangaStats.totalChapters > 0) {
-                        (mangaStats.readChapters.toFloat() / mangaStats.totalChapters.toFloat()).coerceIn(0.02f, 1f)
-                    } else 0.05f
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) {
-                            Text(
-                                text = "Continue Reading",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            ContinueReadingCard(
+            // V2 CAROUSEL & HERO CARD (hidden in selection mode, loading state, or new-user empty state)
+            val isNewUserEmpty = effectiveHasLoaded && allLibraryItems.isEmpty() && recentlyReadItems.isEmpty()
+            val showDiscoverySections = !isSelectionMode && effectiveHasLoaded && !isNewUserEmpty
+
+            if (showDiscoverySections && recentlyReadItems.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 2.dp)
+                    ) {
+                        items(recentlyReadItems, key = { it.manga.url }) { recentItem ->
+                            val stats = libraryStats[recentItem.manga.url]
+                            val unread = if (stats != null) (stats.totalChapters - stats.readChapters).coerceAtLeast(0) else null
+                            LibraryV2CarouselCard(
                                 manga = recentItem.manga,
                                 chapter = recentItem.chapter,
-                                progress = realProgress,
-                                progressText = pageLabel,
+                                unreadCount = unread,
+                                showUnreadBadge = showUnreadCount,
                                 onResume = { onResumeChapter(recentItem.manga, recentItem.chapter) },
-                                onClick = { onOpenManga(recentItem.manga) }
+                                onOpen = { onOpenManga(recentItem.manga) }
                             )
-                        }
-                    }
-                } else {
-                    val fallbackPair = continueReadingPair
-                    if (fallbackPair != null) {
-                        val (manga, chapter) = fallbackPair
-                        val mangaStats = libraryStats[manga.url]
-                        val realProgress = if (mangaStats != null && mangaStats.totalChapters > 0) {
-                            (mangaStats.readChapters.toFloat() / mangaStats.totalChapters.toFloat()).coerceIn(0.02f, 1f)
-                        } else 0f
-                        val pctText = "${(realProgress * 100).toInt()}%"
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Column(modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) {
-                                Text(
-                                    text = "Continue Reading",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                ContinueReadingCard(
-                                    manga = manga,
-                                    chapter = chapter,
-                                    progress = realProgress,
-                                    progressText = pctText,
-                                    onResume = { onResumeChapter(manga, chapter) },
-                                    onClick = { onOpenManga(manga) }
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            // Empty / Loading Library State
-            if (filteredLibraryItems.isEmpty()) {
+            if (showDiscoverySections) {
+                val heroPair = continueReadingPair ?: recentlyReadItems.firstOrNull()?.let { it.manga to it.chapter }
+                if (heroPair != null) {
+                    val (heroManga, heroChapter) = heroPair
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(modifier = Modifier.padding(top = 4.dp)) {
+                            Text(
+                                text = stringResource(Res.string.library_next_chapter_section),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            LibraryV2HeroCard(
+                                manga = heroManga,
+                                chapter = heroChapter,
+                                stats = libraryStats[heroManga.url],
+                                isIncognito = isIncognito,
+                                onAssignCategory = { singleMoveTargetUrls = setOf(heroManga.url) },
+                                onOpen = { onOpenManga(heroManga) },
+                                onMarkRead = { markSingleMangaRead(heroManga) },
+                                onRemove = { removeSingleMangaWithUndo(heroManga) },
+                                onResume = { onResumeChapter(heroManga, heroChapter) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // "Your Library" Section Header + List/Grid Toggle
+            if (!isNewUserEmpty || !effectiveHasLoaded) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 80.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (!hasLoadedLibrary && allLibraryItems.isEmpty()) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        } else {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                val hasQuery = searchQuery.isNotBlank()
-                                Text(
-                                    text = if (libraryFilter.isActive || hasQuery) {
-                                        "No matching titles"
-                                    } else if (selectedCategory != DefaultCategories.ALL) {
-                                        "No titles in this category"
-                                    } else {
-                                        "Your library is empty"
-                                    },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = if (libraryFilter.isActive || hasQuery) {
-                                        "No titles match your active filter or search criteria."
-                                    } else if (selectedCategory != DefaultCategories.ALL) {
-                                        "Add titles to \"$categoryName\" to see them here."
-                                    } else {
-                                        "Install an extension and favorite manga or novels to see them here."
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 32.dp)
-                                )
-                                if (libraryFilter.isActive || hasQuery) {
-                                    Spacer(modifier = Modifier.height(6.dp))
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = stringResource(Res.string.library_your_library_eyebrow),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = stringResource(Res.string.library_your_library_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        LibraryRoundedIconButton(
+                            icon = if (isListView) Icons.Default.GridView else Icons.AutoMirrored.Filled.ViewList,
+                            contentDescription = if (isListView) {
+                                stringResource(Res.string.library_toggle_view_grid_a11y)
+                            } else {
+                                stringResource(Res.string.library_toggle_view_list_a11y)
+                            },
+                            onClick = { isListView = !isListView }
+                        )
+                    }
+                }
+            }
+
+            // Loading Skeleton / Empty States
+            if (!effectiveHasLoaded) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    LibraryV2SkeletonCard()
+                }
+            } else if (filteredLibraryItems.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    val hasQuery = searchQuery.isNotBlank()
+                    GlassSurface(
+                        shape = RoundedCornerShape(18.dp),
+                        style = GlassStyle.REGULAR,
+                        context = GlassSurfaceContext.STANDARD,
+                        forcedQuality = GlassQuality.BALANCED,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = if (isNewUserEmpty) 32.dp else 4.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    libraryFilter.isActive || hasQuery -> stringResource(Res.string.library_search_empty_title)
+                                    selectedCategory != DefaultCategories.ALL -> stringResource(Res.string.library_category_empty_title)
+                                    else -> stringResource(Res.string.library_empty_title)
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = when {
+                                    libraryFilter.isActive || hasQuery -> stringResource(Res.string.library_search_empty_subtitle)
+                                    selectedCategory != DefaultCategories.ALL -> stringResource(Res.string.library_category_empty_subtitle, categoryName)
+                                    else -> stringResource(Res.string.library_empty_subtitle)
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            when {
+                                hasQuery && !libraryFilter.isActive -> {
                                     GlassButton(
-                                        text = "Reset Filters",
+                                        text = stringResource(Res.string.library_clear_search),
+                                        variant = GlassButtonVariant.GLASS,
+                                        onClick = { searchQuery = "" }
+                                    )
+                                }
+                                libraryFilter.isActive || hasQuery -> {
+                                    GlassButton(
+                                        text = stringResource(Res.string.library_reset_filters),
                                         variant = GlassButtonVariant.GLASS,
                                         onClick = {
                                             libraryFilter = LibraryFilter()
                                             searchQuery = ""
                                         }
                                     )
-                                } else if (selectedCategory == DefaultCategories.ALL) {
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                }
+                                selectedCategory != DefaultCategories.ALL -> {
                                     GlassButton(
-                                        text = "Browse Sources",
+                                        text = stringResource(Res.string.library_show_all_categories),
+                                        variant = GlassButtonVariant.GLASS,
+                                        onClick = { catRepo.selectCategory(DefaultCategories.ALL) }
+                                    )
+                                }
+                                else -> {
+                                    GlassButton(
+                                        text = stringResource(Res.string.library_browse_button),
                                         variant = GlassButtonVariant.PRIMARY,
                                         onClick = { onTabSelected(PanelTab.BROWSE) }
                                     )
@@ -736,58 +821,104 @@ fun LibraryScreenContent(
                         }
                     }
                 }
-            }
-
-            // Library Grid Items (responsive adaptive columns)
-            itemsIndexed(filteredLibraryItems, key = { _, manga -> manga.url }) { index, manga ->
-                val isSelected = manga.url in selectedMangaUrls
-                val stats = libraryStats[manga.url]
-                val unread = if (stats != null) (stats.totalChapters - stats.readChapters).coerceAtLeast(0) else null
-                val progressFraction = if (stats != null && stats.totalChapters > 0) {
-                    (stats.readChapters.toFloat() / stats.totalChapters.toFloat()).coerceIn(0f, 1f)
-                } else null
-                val chapterSubtitle = when {
-                    stats != null && stats.totalChapters > 0 && stats.readChapters > 0 ->
-                        "${stats.readChapters}/${stats.totalChapters} ch · ${((progressFraction ?: 0f) * 100).toInt()}%"
-                    stats != null && stats.totalChapters > 0 ->
-                        "${stats.totalChapters} chapters"
-                    else -> "Unread"
-                }
-
-                MangaCoverCard(
-                    title = manga.title,
-                    subtitle = chapterSubtitle,
-                    gradientIndex = index,
-                    thumbnailUrl = manga.thumbnailUrl,
-                    isSelected = isSelected,
-                    isSelectionMode = isSelectionMode,
-                    unreadCount = unread,
-                    showUnreadBadge = showUnreadCount,
-                    progress = progressFraction,
-                    onClick = {
-                        if (isSelectionMode) {
-                            selectedMangaUrls = if (isSelected) {
-                                selectedMangaUrls - manga.url
-                            } else {
-                                selectedMangaUrls + manga.url
-                            }
-                        } else {
-                            onOpenManga(manga)
-                        }
-                    },
-                    onLongClick = {
-                        if (!isSelectionMode) {
-                            isSelectionMode = true
-                            selectedMangaUrls = setOf(manga.url)
-                        } else {
-                            selectedMangaUrls = if (isSelected) {
-                                selectedMangaUrls - manga.url
-                            } else {
-                                selectedMangaUrls + manga.url
+            } else if (isListView) {
+                // Grouped BALANCED Glass List View (V2 default)
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    GlassSurface(
+                        shape = RoundedCornerShape(18.dp),
+                        style = GlassStyle.REGULAR,
+                        context = GlassSurfaceContext.STANDARD,
+                        forcedQuality = GlassQuality.BALANCED,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            filteredLibraryItems.forEachIndexed { idx, manga ->
+                                val isSelected = manga.url in selectedMangaUrls
+                                LibraryV2ListRow(
+                                    manga = manga,
+                                    stats = libraryStats[manga.url],
+                                    isSelected = isSelected,
+                                    isSelectionMode = isSelectionMode,
+                                    showUnreadBadge = showUnreadCount,
+                                    isIncognito = isIncognito,
+                                    onClick = {
+                                        if (isSelectionMode) {
+                                            selectedMangaUrls = if (isSelected) {
+                                                selectedMangaUrls - manga.url
+                                            } else {
+                                                selectedMangaUrls + manga.url
+                                            }
+                                        } else {
+                                            onOpenManga(manga)
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (!isSelectionMode) {
+                                            isSelectionMode = true
+                                            selectedMangaUrls = setOf(manga.url)
+                                        } else {
+                                            selectedMangaUrls = if (isSelected) {
+                                                selectedMangaUrls - manga.url
+                                            } else {
+                                                selectedMangaUrls + manga.url
+                                            }
+                                        }
+                                    },
+                                    onOpen = { onOpenManga(manga) },
+                                    onMoveToCategory = { singleMoveTargetUrls = setOf(manga.url) },
+                                    onMarkRead = { markSingleMangaRead(manga) },
+                                    onRemove = { removeSingleMangaWithUndo(manga) }
+                                )
+                                if (idx < filteredLibraryItems.lastIndex) {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                        thickness = 0.5.dp
+                                    )
+                                }
                             }
                         }
                     }
-                )
+                }
+            } else {
+                // Side-by-side Large Cover Grid View (V2 default)
+                itemsIndexed(filteredLibraryItems, key = { _, manga -> manga.url }) { _, manga ->
+                    val isSelected = manga.url in selectedMangaUrls
+                    LibraryV2GridCard(
+                        manga = manga,
+                        stats = libraryStats[manga.url],
+                        isSelected = isSelected,
+                        isSelectionMode = isSelectionMode,
+                        showUnreadBadge = showUnreadCount,
+                        isIncognito = isIncognito,
+                        onClick = {
+                            if (isSelectionMode) {
+                                selectedMangaUrls = if (isSelected) {
+                                    selectedMangaUrls - manga.url
+                                } else {
+                                    selectedMangaUrls + manga.url
+                                }
+                            } else {
+                                onOpenManga(manga)
+                            }
+                        },
+                        onLongClick = {
+                            if (!isSelectionMode) {
+                                isSelectionMode = true
+                                selectedMangaUrls = setOf(manga.url)
+                            } else {
+                                selectedMangaUrls = if (isSelected) {
+                                    selectedMangaUrls - manga.url
+                                } else {
+                                    selectedMangaUrls + manga.url
+                                }
+                            }
+                        },
+                        onOpen = { onOpenManga(manga) },
+                        onMoveToCategory = { singleMoveTargetUrls = setOf(manga.url) },
+                        onMarkRead = { markSingleMangaRead(manga) },
+                        onRemove = { removeSingleMangaWithUndo(manga) }
+                    )
+                }
             }
         }
 
@@ -836,15 +967,52 @@ fun LibraryScreenContent(
                     .padding(horizontal = 20.dp, vertical = 14.dp)
             )
         } else if (showBottomBar) {
-            // STANDARD NAVIGATION DOCK
-            PanelBottomNavBar(
-                selectedTab = PanelTab.LIBRARY,
-                onTabSelected = onTabSelected,
-                glassState = glassState,
+            // Subtle fade scrim so scrolling list titles never collide visually with the floating nav bar
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.90f),
+                                MaterialTheme.colorScheme.background
+                            )
+                        )
+                    )
+            )
+            // STANDARD NAVIGATION DOCK + DETACHED "+" (opens Browse, hides in selection/modal)
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PanelBottomNavBar(
+                    selectedTab = PanelTab.LIBRARY,
+                    onTabSelected = onTabSelected,
+                    glassState = glassState,
+                    modifier = Modifier.weight(1f)
+                )
+                if (!isAnyModalSheetOpen) {
+                    FloatingBrowseFab(
+                        onClick = { onTabSelected(PanelTab.BROWSE) }
+                    )
+                }
+            }
+        } else if (!isAnyModalSheetOpen) {
+            // Hosted inside MainTabScreen: float "+" cleanly above the shared bottom bar
+            FloatingBrowseFab(
+                onClick = { onTabSelected(PanelTab.BROWSE) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 20.dp, bottom = 90.dp)
             )
         }
 
@@ -872,14 +1040,20 @@ fun LibraryScreenContent(
             }
         )
 
-        // LAYER 4: Batch Move Sheet Modal
+        // LAYER 4: Batch / Single-Title Move Sheet Modal
+        val activeMoveUrls = if (singleMoveTargetUrls.isNotEmpty()) singleMoveTargetUrls else selectedMangaUrls
         BatchMoveSheet(
             categories = categories.filter { it.id != DefaultCategories.ALL },
-            selectedCount = selectedMangaUrls.size,
-            isVisible = isBatchMoveSheetVisible,
-            onDismiss = { isBatchMoveSheetVisible = false },
+            selectedCount = activeMoveUrls.size,
+            isVisible = isBatchMoveSheetVisible || singleMoveTargetUrls.isNotEmpty(),
+            onDismiss = {
+                isBatchMoveSheetVisible = false
+                singleMoveTargetUrls = emptySet()
+            },
             onSelectCategory = { targetCategory ->
-                catRepo.batchAssignCategory(selectedMangaUrls, targetCategory.id)
+                catRepo.batchAssignCategory(activeMoveUrls, targetCategory.id)
+                isBatchMoveSheetVisible = false
+                singleMoveTargetUrls = emptySet()
                 isSelectionMode = false
                 selectedMangaUrls = emptySet()
             }
@@ -936,6 +1110,32 @@ fun LibraryScreenContent(
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 88.dp)
+        )
+    }
+}
+
+@Composable
+private fun FloatingBrowseFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val browseA11y = stringResource(Res.string.library_browse_a11y)
+    val fabShape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = modifier
+            .size(52.dp)
+            .clip(fabShape)
+            .background(MaterialTheme.colorScheme.onSurface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, fabShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = browseA11y },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Add,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.size(24.dp)
         )
     }
 }

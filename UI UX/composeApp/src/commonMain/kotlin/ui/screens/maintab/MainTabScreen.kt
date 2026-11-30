@@ -172,6 +172,7 @@ class MainTabScreen(
                                 }
                             },
                             onTabSelected = { currentTabName = it.name },
+                            onOpenProfile = { safePush(ProfileScreen()) },
                             showBottomBar = false,
                             onModalSheetVisibilityChanged = { isModalSheetOpen = it }
                         )

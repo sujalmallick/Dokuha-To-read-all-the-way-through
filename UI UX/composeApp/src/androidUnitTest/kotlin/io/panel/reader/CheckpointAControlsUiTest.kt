@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.Navigator
@@ -388,6 +390,10 @@ class CheckpointAControlsUiTest {
 
         // Clicking Reset Filters restores library items
         composeTestRule.onNodeWithText("Reset Filters").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3_000) {
+            composeTestRule.onAllNodesWithText("Aurora Blade").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onRoot().performTouchInput { swipeUp() }
         composeTestRule.waitUntil(timeoutMillis = 3_000) {
             composeTestRule.onAllNodesWithText(downloadedManga.title).fetchSemanticsNodes().isNotEmpty()
         }
