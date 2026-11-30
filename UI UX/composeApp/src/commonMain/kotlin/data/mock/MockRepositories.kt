@@ -9,17 +9,6 @@ import core.source.SourcePage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
-/**
- * Backward-compatibility alias for [InstalledExtensionInfo].
- * Retained so existing UI, repository, and test references to `MockExtension` continue to compile
- * without breaking callers while production code migrates to [InstalledExtensionInfo].
- */
-@Deprecated(
-    message = "Use core.extensions.model.InstalledExtensionInfo directly",
-    replaceWith = ReplaceWith("InstalledExtensionInfo", "core.extensions.model.InstalledExtensionInfo")
-)
-typealias MockExtension = InstalledExtensionInfo
-
 data class MockUpdateItem(
     val manga: SourceManga,
     val chapter: SourceChapter,
@@ -72,16 +61,6 @@ data class MockDownloadItem(
 
 typealias StorageInfo = core.source.StorageInfo
 
-/**
- * Backward-compatibility alias for [core.source.StorageInfo].
- * Retained so existing UI, repository, and screenshot tests continue to compile
- * while production code migrates to [core.source.StorageInfo].
- */
-@Deprecated(
-    message = "Use core.source.StorageInfo directly",
-    replaceWith = ReplaceWith("StorageInfo", "core.source.StorageInfo")
-)
-typealias MockStorageInfo = core.source.StorageInfo
 typealias BrowseSortOrder = core.source.BrowseSortOrder
 typealias BrowseFilters = core.source.BrowseFilters
 val AvailableBrowseGenres = core.source.AvailableBrowseGenres
