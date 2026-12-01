@@ -14,7 +14,7 @@ import kotlin.concurrent.Volatile
 
 class IosNetworkConnectivityProvider : NetworkConnectivityProvider {
     @Volatile
-    private var lastIsWifi: Boolean = true
+private var lastIsWifi: Boolean = false
 
     private val monitor = nw_path_monitor_create().also { m ->
         nw_path_monitor_set_update_handler(m) { path ->
