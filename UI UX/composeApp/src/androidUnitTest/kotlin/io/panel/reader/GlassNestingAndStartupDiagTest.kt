@@ -36,6 +36,7 @@ class GlassNestingAndStartupDiagTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
     @After
     fun tearDown() {
         stopKoin()

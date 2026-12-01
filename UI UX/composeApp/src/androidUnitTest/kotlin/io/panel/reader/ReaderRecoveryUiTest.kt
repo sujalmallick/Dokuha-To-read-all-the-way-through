@@ -42,6 +42,7 @@ class ReaderRecoveryUiTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
+    @OptIn(coil3.annotation.DelicateCoilApi::class)
     @After
     fun tearDown() {
         coil3.SingletonImageLoader.reset()
