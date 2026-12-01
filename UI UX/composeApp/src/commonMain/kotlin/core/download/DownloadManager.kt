@@ -501,7 +501,7 @@ class DownloadManager(
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             throw IllegalArgumentException("Unsupported page URL: $url")
         }
-        val client = httpClient ?: return generatePlaceholderImageBytes()
+val client = httpClient ?: throw IllegalStateException("HttpClient is not configured")
         val response: HttpResponse = client.request(url) {
             method = HttpMethod.Get
             headers {
