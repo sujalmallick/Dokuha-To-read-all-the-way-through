@@ -960,7 +960,8 @@ class SqlDelightPanelRepository(
         name = name,
         dateUpload = date_upload,
         chapterNumber = chapter_number.toFloat(),
-        scanlator = scanlator
+        scanlator = scanlator,
+        isBookmarked = bookmark != 0L
     )
 
     private fun GetContinueReading.toPair(): Pair<SourceManga, SourceChapter> {

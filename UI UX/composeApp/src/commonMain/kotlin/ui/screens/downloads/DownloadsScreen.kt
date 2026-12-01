@@ -182,7 +182,9 @@ fun DownloadsScreenContent(
         }
     }
 
-    val anyActive = effectiveQueue.any { it.status == DownloadStatus.DOWNLOADING }
+    val anyActive = effectiveQueue.any {
+        it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED
+    }
 
     Box(
         modifier = modifier

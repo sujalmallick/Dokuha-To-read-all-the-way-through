@@ -422,7 +422,13 @@ class FakePanelRepository : PanelRepository {
                 dateUpload = 1716595200000L
             )
         )
-        return flowOf(chapters)
+        return kotlinx.coroutines.flow.flowOf(chapters).let { baseFlow ->
+            bookmarkedChapterUrls.let { bookmarkFlow ->
+                kotlinx.coroutines.flow.combine(baseFlow, bookmarkFlow) { list, bookmarked ->
+                    list.map { it.copy(isBookmarked = it.url in bookmarked) }
+                }
+            }
+        }
     }
 
     override fun resolveSource(

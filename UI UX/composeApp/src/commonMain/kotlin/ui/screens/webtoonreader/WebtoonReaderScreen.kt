@@ -277,6 +277,10 @@ data class WebtoonReaderScreen(
         val resolvedTitleKey = remember(mangaDetails?.title, mangaUrl) {
             canonicalTitleKey(mangaDetails?.title ?: mangaUrl, isNovel = false)
         }
+        val currentChapter = chapters.getOrNull(currentChapterIndex)
+        var isCurrentBookmarked by remember(currentChapterUrl, currentChapter?.isBookmarked) {
+            mutableStateOf(currentChapter?.isBookmarked == true)
+        }
 
         Box(modifier = Modifier.fillMaxSize()) {
             WebtoonReaderScreenContent(
@@ -288,6 +292,22 @@ data class WebtoonReaderScreen(
                 titleKey = resolvedTitleKey,
                 readerPrefsRepository = readerPrefsRepository,
                 onOpenSettings = { isSettingsOpen = true },
+                isBookmarked = isCurrentBookmarked,
+                onToggleBookmark = {
+                    val next = !isCurrentBookmarked
+                    isCurrentBookmarked = next
+                    coroutineScope.launchSafe(
+                        tag = "WebtoonReaderScreen",
+                        onError = {
+                            isCurrentBookmarked = !next
+                            coroutineScope.launchSafe("WebtoonReaderScreen", onError = {}) {
+                                snackbarHostState.showSnackbar("Could not update chapter bookmark.")
+                            }
+                        }
+                    ) {
+                        repository.setChapterBookmark(currentChapterUrl, next)
+                    }
+                },
                 onRetryPages = { pagesRefreshTrigger++ },
                 isOfflineCached = isDownloaded,
                 onProgressChange = { page, isCompleted ->
@@ -379,6 +399,8 @@ fun WebtoonReaderScreenContent(
     titleKey: String? = null,
     readerPrefsRepository: ReaderPrefsRepository? = null,
     onOpenSettings: () -> Unit = {},
+    isBookmarked: Boolean = false,
+    onToggleBookmark: (() -> Unit)? = null,
     onRetryPages: () -> Unit = {},
     isOfflineCached: Boolean = false,
     onProgressChange: (page: Int, isCompleted: Boolean) -> Unit = { _, _ -> },
@@ -1231,6 +1253,21 @@ fun WebtoonReaderScreenContent(
                             isAutoscrollActive = !isAutoscrollActive
                             isAutoscrollPausedByTouch = false
                         }
+                    )
+                }
+
+                if (onToggleBookmark != null) {
+                    PanelCircleIconButton(
+                        icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
+                        size = 48.dp,
+                        iconSize = 20.dp,
+                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else barContent,
+                        glassState = null,
+                        backgroundColor = Color.Transparent,
+                        borderColor = Color.Transparent,
+                        modifier = Modifier.requiredSize(48.dp),
+                        onClick = onToggleBookmark
                     )
                 }
 

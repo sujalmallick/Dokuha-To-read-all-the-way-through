@@ -33,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -594,10 +596,12 @@ fun ChapterRowItem(
     title: String,
     date: String,
     isRead: Boolean = false,
+    isBookmarked: Boolean = false,
     isDownloaded: Boolean = false,
     downloadStatus: DownloadStatus? = null,
     downloadProgress: Float? = null,
     onClick: () -> Unit,
+    onBookmarkClick: (() -> Unit)? = null,
     onDownloadClick: () -> Unit = {},
     onOptionsClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -648,6 +652,18 @@ fun ChapterRowItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val primaryColor = MaterialTheme.colorScheme.primary
+            if (onBookmarkClick != null) {
+                PanelCircleIconButton(
+                    icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                    contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
+                    size = 36.dp,
+                    iconSize = 18.dp,
+                    tint = if (isBookmarked) primaryColor else TextSecondary,
+                    backgroundColor = if (isBookmarked) primaryColor.copy(alpha = 0.15f) else PanelSurfaceSubtle,
+                    borderColor = if (isBookmarked) primaryColor.copy(alpha = 0.40f) else GlassBorderStrong,
+                    onClick = onBookmarkClick
+                )
+            }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(48.dp)

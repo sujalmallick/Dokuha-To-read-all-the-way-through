@@ -237,9 +237,13 @@ data class NovelReaderScreen(
         LaunchedEffect(currentChapterUrl) {
             repository.recordHistory(currentChapterUrl)
         }
-        val isBookmarked by remember(repository, currentChapterUrl) {
+        val currentChapter = chapters.getOrNull(currentChapterIndex)
+        val repoBookmarked by remember(repository, currentChapterUrl) {
             repository.isChapterBookmarked(currentChapterUrl)
         }.collectAsState(initial = false)
+        var isCurrentBookmarked by remember(currentChapterUrl, currentChapter?.isBookmarked, repoBookmarked) {
+            mutableStateOf(repoBookmarked || currentChapter?.isBookmarked == true)
+        }
 
         NovelReaderScreenContent(
             chapterUrl = currentChapterUrl,
@@ -249,6 +253,17 @@ data class NovelReaderScreen(
             settingsRepository = settingsRepository,
             titleKey = resolvedTitleKey,
             readerPrefsRepository = readerPrefsRepository,
+            isBookmarked = isCurrentBookmarked,
+            onToggleBookmark = {
+                val next = !isCurrentBookmarked
+                isCurrentBookmarked = next
+                coroutineScope.launchSafe(
+                    tag = "NovelReaderScreen",
+                    onError = { isCurrentBookmarked = !next }
+                ) {
+                    repository.setChapterBookmark(currentChapterUrl, next)
+                }
+            },
             onBack = { navigator.pop() },
             onPreviousChapter = {
                 if (chapters.isNotEmpty() && currentChapterIndex in 0 until chapters.lastIndex) {
@@ -269,12 +284,6 @@ data class NovelReaderScreen(
             hasPreviousChapter = hasPrevious,
             hasNextChapter = hasNext,
             isLoading = isLoading && !loadingTimedOut,
-            isBookmarked = isBookmarked,
-            onToggleBookmark = {
-                coroutineScope.launchSafe(tag = "NovelReaderScreen", onError = {}) {
-                    repository.setChapterBookmark(currentChapterUrl, !isBookmarked)
-                }
-            },
             onProgressChange = { paragraphIndex, isCompleted ->
                 coroutineScope.launchSafe(tag = "NovelReaderScreen", onError = {}) {
                     repository.updateChapterProgress(currentChapterUrl, paragraphIndex, isCompleted)
@@ -668,7 +677,7 @@ fun NovelReaderScreenContent(
                 GlassIconButton(
                     icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                     contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
-                    tint = Color(0xFFF8FAFC),
+                    tint = if (isBookmarked) MaterialTheme.colorScheme.primary else Color(0xFFF8FAFC),
                     style = GlassStyle.READER_HIGH_CONTRAST,
                     context = GlassSurfaceContext.READER_OVERLAY,
                     onClick = onToggleBookmark

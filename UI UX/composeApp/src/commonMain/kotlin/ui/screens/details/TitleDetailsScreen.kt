@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
@@ -226,6 +227,18 @@ data class TitleDetailsScreen(
                     }
                 }
             },
+            onBookmarkChapter = { chapterUrl, isBookmarked ->
+                scope.launchSafe(
+                    tag = "TitleDetailsScreen",
+                    onError = {
+                        scope.launchSafe("TitleDetailsScreen", onError = {}) {
+                            snackbarHostState.showSnackbar("Could not update bookmark. Please try again.")
+                        }
+                    }
+                ) {
+                    repository.setChapterBookmark(chapterUrl, isBookmarked)
+                }
+            },
             onToggleLibrary = {
                 val targetManga = manga ?: SourceManga(
                     url = mangaUrl,
@@ -313,6 +326,7 @@ fun TitleDetailsScreenContent(
     isIncognito: Boolean = false,
     onRefresh: () -> Unit = {},
     onMarkChaptersRead: (List<String>, Boolean) -> Unit = { _, _ -> },
+    onBookmarkChapter: (String, Boolean) -> Unit = { _, _ -> },
     onToggleLibrary: () -> Unit = {},
     onBack: () -> Unit,
     onReadChapter: (SourceChapter) -> Unit,
@@ -936,6 +950,9 @@ fun TitleDetailsScreenContent(
                 val chapterProgress = remember(chapter.url, downloadQueue) {
                     downloadQueue.firstOrNull { it.chapter.url == chapter.url }?.progress
                 }
+                var localBookmarkOverride by remember(chapter.url, chapter.isBookmarked) {
+                    mutableStateOf(chapter.isBookmarked)
+                }
 
                 Box(
                     modifier = Modifier
@@ -947,10 +964,16 @@ fun TitleDetailsScreenContent(
                         title = chapter.name,
                         date = dateStr,
                         isRead = isRead,
+                        isBookmarked = localBookmarkOverride,
                         isDownloaded = isDownloaded,
                         downloadStatus = chapterStatus,
                         downloadProgress = chapterProgress,
                         onClick = { onReadChapter(chapter) },
+                        onBookmarkClick = {
+                            val next = !localBookmarkOverride
+                            localBookmarkOverride = next
+                            onBookmarkChapter(chapter.url, next)
+                        },
                         onDownloadClick = {
                             if (isDownloaded) {
                                 chapterToDeleteDownload = chapter
@@ -971,6 +994,15 @@ fun TitleDetailsScreenContent(
                         expanded = showChapterMenu,
                         onDismissRequest = { showChapterMenu = false }
                     ) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(if (localBookmarkOverride) "Remove bookmark" else "Bookmark chapter") },
+                            onClick = {
+                                showChapterMenu = false
+                                val next = !localBookmarkOverride
+                                localBookmarkOverride = next
+                                onBookmarkChapter(chapter.url, next)
+                            }
+                        )
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text(if (isRead) "Mark as unread" else "Mark as read") },
                             onClick = {
@@ -1024,8 +1056,8 @@ fun TitleDetailsScreenContent(
                 onClick = onBack
             )
             PanelCircleIconButton(
-                icon = if (isInLibrary) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                contentDescription = if (isInLibrary) "Remove from library" else "Add to library",
+                icon = if (isInLibrary) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = if (isInLibrary) "Remove from favorites" else "Add to favorites",
                 size = 48.dp,
                 iconSize = 20.dp,
                 tint = if (isInLibrary) MaterialTheme.colorScheme.primary else Color.White,

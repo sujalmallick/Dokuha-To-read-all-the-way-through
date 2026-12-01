@@ -22,7 +22,8 @@ data class SourceChapter(
     val name: String,
     val dateUpload: Long = 0L,
     val chapterNumber: Float = -1f,
-    val scanlator: String? = null
+    val scanlator: String? = null,
+    val isBookmarked: Boolean = false
 )
 
 @Serializable

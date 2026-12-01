@@ -692,6 +692,8 @@ fun LibraryScreenContent(
                                 chapter = heroChapter,
                                 stats = libraryStats[heroManga.url],
                                 isIncognito = isIncognito,
+                                isFavorite = true,
+                                onToggleFavorite = { removeSingleMangaWithUndo(heroManga) },
                                 onAssignCategory = { singleMoveTargetUrls = setOf(heroManga.url) },
                                 onOpen = { onOpenManga(heroManga) },
                                 onMarkRead = { markSingleMangaRead(heroManga) },
@@ -891,6 +893,8 @@ fun LibraryScreenContent(
                         isSelectionMode = isSelectionMode,
                         showUnreadBadge = showUnreadCount,
                         isIncognito = isIncognito,
+                        isFavorite = true,
+                        onToggleFavorite = { removeSingleMangaWithUndo(manga) },
                         onClick = {
                             if (isSelectionMode) {
                                 selectedMangaUrls = if (isSelected) {

@@ -177,9 +177,11 @@ class DownloadManager(
     fun resumeAll() {
         _queue.update { list ->
             list.map {
-                if (it.status == DownloadStatus.PAUSED) {
-                    it.copy(status = DownloadStatus.QUEUED, error = null)
-                } else it
+                when (it.status) {
+                    DownloadStatus.PAUSED -> it.copy(status = DownloadStatus.QUEUED, error = null)
+                    DownloadStatus.ERROR -> it.copy(status = DownloadStatus.QUEUED, error = null, progress = 0f, downloadedBytes = 0L)
+                    else -> it
+                }
             }
         }
         ensureWorkerRunning()

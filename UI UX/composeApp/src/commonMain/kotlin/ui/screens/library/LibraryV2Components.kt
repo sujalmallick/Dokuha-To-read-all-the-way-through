@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +39,8 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
@@ -93,6 +97,8 @@ import ui.components.glass.GlassSurface
 import ui.glass.GlassQuality
 import ui.glass.GlassSurfaceContext
 import ui.theme.CapsuleShape
+import ui.theme.StatusOngoingGreen
+import kotlin.math.roundToInt
 import ui.theme.LocalGlassTokens
 
 internal fun computeTitleInitials(title: String): String {
@@ -402,9 +408,9 @@ internal fun LibraryRoundedIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    tint: Color = LocalGlassTokens.current.textOnGlass
 ) {
-    val tokens = LocalGlassTokens.current
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = modifier
@@ -425,7 +431,7 @@ internal fun LibraryRoundedIconButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = tokens.textOnGlass,
+                    tint = tint,
                     modifier = Modifier.size(19.dp)
                 )
             }
@@ -453,13 +459,15 @@ internal fun LibraryV2CarouselCard(
     Column(
         modifier = modifier
             .width(124.dp)
-            .clip(coverShape)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onOpen)
+            .padding(bottom = 4.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
+                .clip(coverShape)
         ) {
             LibraryCoverArt(
                 title = manga.title,
@@ -490,6 +498,9 @@ internal fun LibraryV2CarouselCard(
         }
         Spacer(modifier = Modifier.height(8.dp))
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -507,7 +518,8 @@ internal fun LibraryV2CarouselCard(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
         }
         if (subtitle.isNotBlank()) {
@@ -517,18 +529,22 @@ internal fun LibraryV2CarouselCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 2.dp)
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LibraryV2HeroCard(
     manga: SourceManga,
     chapter: SourceChapter,
     stats: LibraryMangaStats?,
     isIncognito: Boolean,
+    isFavorite: Boolean = true,
+    onToggleFavorite: (() -> Unit)? = null,
     onAssignCategory: () -> Unit,
     onOpen: () -> Unit,
     onMarkRead: () -> Unit,
@@ -540,9 +556,12 @@ internal fun LibraryV2HeroCard(
     val cardShape = RoundedCornerShape(22.dp)
     val chapterLabel = chapter.name.takeIf { it.isNotBlank() }
         ?: chapter.chapterNumber.takeIf { it >= 0f }?.let { "Chapter ${it.toInt()}" }
-    val metaLine = listOfNotNull(
-        manga.author?.takeIf { it.isNotBlank() },
-        stats?.totalChapters?.takeIf { it > 0 }?.let { "$it ch" }
+    val remainingCount = if (stats != null && stats.totalChapters > 0) {
+        (stats.totalChapters - stats.readChapters).coerceAtLeast(0)
+    } else null
+    val subtitleLine = listOfNotNull(
+        chapterLabel,
+        remainingCount?.takeIf { it > 0 }?.let { "$it left" }
     ).joinToString(" · ")
 
     var menuExpanded by remember { mutableStateOf(false) }
@@ -566,15 +585,15 @@ internal fun LibraryV2HeroCard(
         ) {
             val compactHero = maxWidth < 330.dp
             val coverWidth = if (compactHero) 72.dp else 88.dp
-            val coverHeight = if (compactHero) 96.dp else 116.dp
-            val innerPadding = if (compactHero) 10.dp else 14.dp
-            val rowSpacing = if (compactHero) 10.dp else 14.dp
+            val coverHeight = if (compactHero) 98.dp else 118.dp
+            val innerPadding = if (compactHero) 12.dp else 16.dp
+            val rowSpacing = if (compactHero) 12.dp else 16.dp
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(innerPadding),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 LibraryCoverArt(
                     title = manga.title,
@@ -586,117 +605,121 @@ internal fun LibraryV2HeroCard(
 
                 Spacer(modifier = Modifier.width(rowSpacing))
 
-            Column(modifier = Modifier.weight(1f)) {
-                if (!chapterLabel.isNullOrBlank()) {
-                    Text(
-                        text = chapterLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tokens.subtextOnGlass,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                }
-                Text(
-                    text = manga.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = tokens.textOnGlass,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (metaLine.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = metaLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = tokens.subtextOnGlass,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = coverHeight),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        LibraryRoundedIconButton(
-                            icon = Icons.Default.Add,
-                            contentDescription = "Assign category to ${manga.title}",
-                            onClick = onAssignCategory
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = manga.title,
+                            style = if (compactHero) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = tokens.textOnGlass,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Box {
-                            LibraryRoundedIconButton(
-                                icon = Icons.Default.MoreHoriz,
-                                contentDescription = "More options for ${manga.title}",
-                                onClick = { menuExpanded = true }
-                            )
-                            LibraryItemOverflowMenu(
-                                expanded = menuExpanded,
-                                isIncognito = isIncognito,
-                                onDismiss = { menuExpanded = false },
-                                onOpen = onOpen,
-                                onMoveToCategory = onAssignCategory,
-                                onMarkRead = onMarkRead,
-                                onRemove = onRemove
+                        if (subtitleLine.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = subtitleLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tokens.subtextOnGlass,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    // Capsule Read button with blue-violet gradient from theme accent tokens
-                    val startAccent = lerp(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.scrim,
-                        0.18f
-                    )
-                    val endAccent = lerp(
-                        PanelAccentColors[1],
-                        MaterialTheme.colorScheme.scrim,
-                        0.25f
-                    )
-                    val readBrush = Brush.horizontalGradient(
-                        colors = listOf(startAccent, endAccent)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = if (compactHero) 76.dp else 88.dp, minHeight = 48.dp)
-                            .clip(CapsuleShape)
-                            .background(readBrush)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(color = Color.White.copy(alpha = 0.2f)),
-                                role = Role.Button,
-                                onClick = onResume
-                            )
-                            .padding(horizontal = if (compactHero) 12.dp else 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (onToggleFavorite != null) {
+                                LibraryRoundedIconButton(
+                                    icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                    contentDescription = if (isFavorite) "Remove ${manga.title} from favorites" else "Add ${manga.title} to favorites",
+                                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else tokens.subtextOnGlass,
+                                    onClick = onToggleFavorite
+                                )
+                            }
+                            Box {
+                                LibraryRoundedIconButton(
+                                    icon = Icons.Default.MoreHoriz,
+                                    contentDescription = "More options for ${manga.title}",
+                                    onClick = { menuExpanded = true }
+                                )
+                                LibraryItemOverflowMenu(
+                                    expanded = menuExpanded,
+                                    isIncognito = isIncognito,
+                                    isFavorite = isFavorite,
+                                    onDismiss = { menuExpanded = false },
+                                    onOpen = onOpen,
+                                    onToggleFavorite = onToggleFavorite,
+                                    onMoveToCategory = onAssignCategory,
+                                    onMarkRead = onMarkRead,
+                                    onRemove = onRemove
+                                )
+                            }
+                        }
+
+                        // Capsule Read button with blue-violet gradient from theme accent tokens
+                        val startAccent = lerp(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.scrim,
+                            0.18f
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(Res.string.library_read_cta),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1
+                        val endAccent = lerp(
+                            PanelAccentColors[1],
+                            MaterialTheme.colorScheme.scrim,
+                            0.25f
                         )
+                        val readBrush = Brush.horizontalGradient(
+                            colors = listOf(startAccent, endAccent)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = if (compactHero) 76.dp else 92.dp, minHeight = 48.dp)
+                                .clip(CapsuleShape)
+                                .background(readBrush)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = ripple(color = Color.White.copy(alpha = 0.2f)),
+                                    role = Role.Button,
+                                    onClick = onResume
+                                )
+                                .padding(horizontal = if (compactHero) 12.dp else 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(Res.string.library_read_cta),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Clip
+                            )
+                        }
                     }
                 }
             }
-        }
         }
     }
 }
@@ -854,6 +877,8 @@ internal fun LibraryV2GridCard(
     isSelectionMode: Boolean,
     showUnreadBadge: Boolean,
     isIncognito: Boolean,
+    isFavorite: Boolean = true,
+    onToggleFavorite: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onOpen: () -> Unit,
@@ -871,6 +896,9 @@ internal fun LibraryV2GridCard(
     } else null
     val progressFraction = if (stats != null && stats.totalChapters > 0 && stats.readChapters > 0) {
         (stats.readChapters.toFloat() / stats.totalChapters.toFloat()).coerceIn(0f, 1f)
+    } else null
+    val readPercent = if (stats != null && stats.totalChapters > 0 && stats.readChapters > 0) {
+        ((stats.readChapters * 100f) / stats.totalChapters.toFloat()).roundToInt().coerceIn(1, 100)
     } else null
     val chapterLine = when {
         stats != null && stats.readChapters > 0 && stats.totalChapters > 0 ->
@@ -940,21 +968,43 @@ internal fun LibraryV2GridCard(
                         )
                     }
                 }
-            } else if (showUnreadBadge && unreadCount != null && unreadCount > 0) {
-                Box(
+            } else if ((showUnreadBadge && unreadCount != null && unreadCount > 0) || (readPercent != null && readPercent > 0)) {
+                val showRemaining = showUnreadBadge && unreadCount != null && unreadCount > 0
+                val showPercent = readPercent != null && readPercent > 0
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(8.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f))
-                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = unreadCount.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    if (showRemaining) {
+                        Text(
+                            text = unreadCount.toString(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    if (showRemaining && showPercent) {
+                        Text(
+                            text = "·",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (showPercent) {
+                        Text(
+                            text = "$readPercent%",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = StatusOngoingGreen
+                        )
+                    }
                 }
             }
 
@@ -985,8 +1035,10 @@ internal fun LibraryV2GridCard(
                     LibraryItemOverflowMenu(
                         expanded = menuExpanded,
                         isIncognito = isIncognito,
+                        isFavorite = isFavorite,
                         onDismiss = { menuExpanded = false },
                         onOpen = onOpen,
+                        onToggleFavorite = onToggleFavorite,
                         onMoveToCategory = onMoveToCategory,
                         onMarkRead = onMarkRead,
                         onRemove = onRemove
@@ -1047,8 +1099,10 @@ internal fun LibraryV2GridCard(
 internal fun LibraryItemOverflowMenu(
     expanded: Boolean,
     isIncognito: Boolean,
+    isFavorite: Boolean = true,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
+    onToggleFavorite: (() -> Unit)? = null,
     onMoveToCategory: () -> Unit,
     onMarkRead: () -> Unit,
     onRemove: () -> Unit
@@ -1065,6 +1119,22 @@ internal fun LibraryItemOverflowMenu(
                 onOpen()
             }
         )
+        if (onToggleFavorite != null) {
+            DropdownMenuItem(
+                text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
+                leadingIcon = {
+                    Icon(
+                        if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = null,
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                onClick = {
+                    onDismiss()
+                    onToggleFavorite()
+                }
+            )
+        }
         DropdownMenuItem(
             text = { Text(stringResource(Res.string.library_action_move_category)) },
             leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },

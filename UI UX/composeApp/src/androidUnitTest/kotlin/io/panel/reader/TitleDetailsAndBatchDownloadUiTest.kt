@@ -134,7 +134,7 @@ class TitleDetailsAndBatchDownloadUiTest {
         composeTestRule.onNodeWithContentDescription("Back")
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
-        composeTestRule.onNodeWithContentDescription("Remove from library")
+        composeTestRule.onNodeWithContentDescription("Remove from favorites")
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
         composeTestRule.onNodeWithContentDescription("Batch download chapters")
