@@ -8,6 +8,9 @@ object DownloadLocationPresets {
     const val EXTERNAL = "External App Storage"
 
     val all: List<String> = listOf(INTERNAL, CACHE, EXTERNAL)
+
+    fun forPlatform(isIos: Boolean): List<String> =
+        if (isIos) listOf(INTERNAL, CACHE) else all
 }
 
 internal fun isValidImageBytes(data: ByteArray): Boolean {

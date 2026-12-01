@@ -21,8 +21,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -214,10 +215,18 @@ class DownloadHardeningTest {
         settings.setDownloadOnlyOnWifi(true)
         var onWifi = false
         val networkProvider = NetworkConnectivityProvider { onWifi }
+        val client = HttpClient(MockEngine {
+            respond(
+                content = validJpegBytes,
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "image/jpeg")
+            )
+        })
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         try {
             val dm = DownloadManager(
                 downloadStorage = storage,
+                httpClient = client,
                 coroutineScope = scope,
                 autoRefreshStorage = false,
                 settingsRepository = settings,
@@ -241,6 +250,7 @@ class DownloadHardeningTest {
             }
             assertTrue(storage.isChapterDownloaded(ch.url))
         } finally {
+            client.close()
             scope.cancel()
         }
     }
@@ -252,26 +262,39 @@ class DownloadHardeningTest {
         settings.setDownloadOnlyOnWifi(false)
         settings.setConcurrentDownloads(2)
 
-        val activeCount = AtomicInteger(0)
-        val maxObserved = AtomicInteger(0)
+        val countMutex = Mutex()
+        var activeCount = 0
+        var maxObserved = 0
         val twoActiveReached = CompletableDeferred<Unit>()
         val releaseGate = CompletableDeferred<Unit>()
 
         val source = comicSource { ch ->
-            val current = activeCount.incrementAndGet()
-            maxObserved.updateAndGet { prev -> maxOf(prev, current) }
-            if (current >= 2) {
-                twoActiveReached.complete(Unit)
+            countMutex.withLock {
+                activeCount++
+                if (activeCount > maxObserved) maxObserved = activeCount
+                if (activeCount >= 2) {
+                    twoActiveReached.complete(Unit)
+                }
             }
             releaseGate.await()
-            activeCount.decrementAndGet()
+            countMutex.withLock {
+                activeCount--
+            }
             listOf(SourcePage(0, "https://example.com/${ch.url}.jpg", "https://example.com/${ch.url}.jpg"))
         }
 
+        val client = HttpClient(MockEngine {
+            respond(
+                content = validJpegBytes,
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "image/jpeg")
+            )
+        })
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         try {
             val dm = DownloadManager(
                 downloadStorage = storage,
+                httpClient = client,
                 coroutineScope = scope,
                 autoRefreshStorage = false,
                 settingsRepository = settings
@@ -281,15 +304,18 @@ class DownloadHardeningTest {
 
             dm.enqueue(manga, chapters, source)
             withTimeout(5_000) { twoActiveReached.await() }
-            assertEquals(2, maxObserved.get(), "Expected max 2 concurrent downloads")
+            val midObserved = countMutex.withLock { maxObserved }
+            assertEquals(2, midObserved, "Expected max 2 concurrent downloads")
 
             releaseGate.complete(Unit)
             withTimeout(5_000) {
                 dm.completedDownloads.first { it.size == 4 }
             }
-            assertEquals(2, maxObserved.get(), "Concurrency must never exceed limit of 2")
+            val finalObserved = countMutex.withLock { maxObserved }
+            assertEquals(2, finalObserved, "Concurrency must never exceed limit of 2")
         } finally {
             releaseGate.cancel()
+            client.close()
             scope.cancel()
         }
     }

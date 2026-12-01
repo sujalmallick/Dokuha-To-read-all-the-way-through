@@ -1145,8 +1145,14 @@ class DownloadsSettingsScreen : Screen {
                                     title = "Download location",
                                     value = downloadLocation,
                                     onClick = {
-                                        val presets = core.download.DownloadLocationPresets.all
-val nextIdx = ((presets.indexOf(downloadLocation).coerceAtLeast(0) + 1) % presets.size)
+                                        val presets = core.download.DownloadLocationPresets.forPlatform(!core.platform.PlatformInfo.isAndroid)
+                                        val normalized = if (downloadLocation == "Internal storage / Dokuha / Downloads") {
+                                            core.download.DownloadLocationPresets.INTERNAL
+                                        } else {
+                                            downloadLocation
+                                        }
+                                        val currentIdx = presets.indexOf(normalized)
+                                        val nextIdx = if (currentIdx >= 0) (currentIdx + 1) % presets.size else 1.coerceAtMost(presets.lastIndex)
                                         repo.setDownloadLocation(presets[nextIdx])
                                     }
                                 )

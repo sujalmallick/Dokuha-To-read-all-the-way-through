@@ -2,6 +2,7 @@ package core.platform
 
 import platform.Network.nw_interface_type_wifi
 import platform.Network.nw_path_get_status
+import platform.Network.nw_path_is_expensive
 import platform.Network.nw_path_monitor_create
 import platform.Network.nw_path_monitor_set_queue
 import platform.Network.nw_path_monitor_set_update_handler
@@ -21,7 +22,8 @@ private var lastIsWifi: Boolean = false
             if (path != null) {
                 val satisfied = nw_path_get_status(path) == nw_path_status_satisfied
                 val isWifi = nw_path_uses_interface_type(path, nw_interface_type_wifi)
-                lastIsWifi = satisfied && isWifi
+                val isExpensive = nw_path_is_expensive(path)
+                lastIsWifi = satisfied && isWifi && !isExpensive
             }
         }
         nw_path_monitor_set_queue(m, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND.toLong(), 0u))

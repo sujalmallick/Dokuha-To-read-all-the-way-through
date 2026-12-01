@@ -401,7 +401,7 @@ class PersistentSettingsRepository(
     override val deleteAfterReading: StateFlow<Boolean> = _deleteAfterReading.asStateFlow()
 
     private val _concurrentDownloads = MutableStateFlow(
-        storage.getInt(KEY_CONCURRENT_DOWNLOADS, 2).coerceIn(1, 3)
+        storage.getInt(KEY_CONCURRENT_DOWNLOADS, 2).coerceIn(1, 5)
     )
     override val concurrentDownloads: StateFlow<Int> = _concurrentDownloads.asStateFlow()
 
@@ -426,7 +426,7 @@ class PersistentSettingsRepository(
     }
 
     override fun setConcurrentDownloads(count: Int) {
-        val clamped = count.coerceIn(1, 3)
+        val clamped = count.coerceIn(1, 5)
         _concurrentDownloads.value = clamped
         storage.putInt(KEY_CONCURRENT_DOWNLOADS, clamped)
     }

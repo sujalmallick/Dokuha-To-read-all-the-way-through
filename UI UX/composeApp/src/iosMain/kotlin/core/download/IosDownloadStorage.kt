@@ -54,7 +54,10 @@ class IosDownloadStorage(
     private fun activeRoot(): Path = rootForLocation(settingsRepository?.downloadLocation?.value)
 
     private fun allRoots(): List<Path> =
-        (listOf(activeRoot()) + DownloadLocationPresets.all.map(::rootForLocation))
+        (listOf(activeRoot()) + listOf(
+            DownloadLocationPresets.INTERNAL,
+            DownloadLocationPresets.CACHE
+        ).map(::rootForLocation))
             .distinctBy { it.toString() }
 
     private fun chapterDirName(chapterUrl: String): String {
