@@ -344,6 +344,8 @@ class SqlDelightPanelRepository(
                     }
                     val updated = database.chapterQueries.getChaptersByMangaId(mangaId).executeAsList().map { it.toSourceChapter() }
                     emit(updated)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.w("SqlDelightPanelRepository", "Error getting chapters from source ${matchingDynamic.name}: ${e::class.simpleName}")
                     if (cached.isEmpty()) emit(emptyList())

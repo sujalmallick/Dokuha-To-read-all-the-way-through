@@ -1,5 +1,7 @@
 package core.extensions
 
+import core.network.resolveHostIps
+
 /**
  * Validates, normalizes, and fingerprints third-party extension repository URLs.
  *
@@ -101,17 +103,87 @@ object ExtensionRepoValidator {
     }
 
     /**
+     * Validates an outbound HTTP(S) URL for SSRF safety before executing an extension network request.
+     * Blocks non-HTTP(S) schemes, localhost/internal hostnames, private/loopback/link-local IPs,
+     * and DNS resolutions pointing to private/reserved subnets.
+     */
+    fun validateOutboundHttpUrl(
+        url: String,
+        dnsResolver: ((String) -> List<String>)? = ::resolveHostIps
+    ): Result<Unit> {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) {
+            return Result.failure(IllegalArgumentException("SSRF blocked: URL cannot be empty"))
+        }
+        val lower = trimmed.lowercase()
+        val afterScheme = when {
+            lower.startsWith("https://") -> trimmed.substring(8)
+            lower.startsWith("http://") -> trimmed.substring(7)
+            else -> return Result.failure(
+                IllegalArgumentException("SSRF blocked: Only http:// and https:// schemes are allowed")
+            )
+        }
+
+        val authority = afterScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+        val hostPort = authority.substringAfterLast('@')
+        if (hostPort.isEmpty()) {
+            return Result.failure(IllegalArgumentException("SSRF blocked: Missing host in URL"))
+        }
+
+        val host = if (hostPort.startsWith("[")) {
+            hostPort.substringAfter('[').substringBefore(']')
+        } else {
+            hostPort.substringBefore(':')
+        }.trim().lowercase()
+
+        if (host.isEmpty() || host.contains(' ')) {
+            return Result.failure(IllegalArgumentException("SSRF blocked: Invalid host '$host'"))
+        }
+
+        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+            return Result.failure(IllegalArgumentException("SSRF blocked: Localhost and internal domains are not allowed ($host)"))
+        }
+
+        if (isPrivateOrReservedIp(host)) {
+            return Result.failure(IllegalArgumentException("SSRF blocked: Private or reserved IP address ($host)"))
+        }
+
+        if (dnsResolver != null) {
+            val resolvedIps = dnsResolver(host)
+            if (resolvedIps.any { isPrivateOrReservedIp(it) }) {
+                return Result.failure(
+                    IllegalArgumentException("SSRF blocked: Host '$host' resolves to a private or loopback IP address")
+                )
+            }
+        }
+
+        return Result.success(Unit)
+    }
+
+    /**
      * Checks if an IP string belongs to private, loopback, link-local, carrier-grade NAT, or reserved subnets.
      */
     fun isPrivateOrReservedIp(ipStr: String): Boolean {
-        // IPv6 Loopback, Link-Local, and Unique-Local
-        if (ipStr == "::1" || ipStr.startsWith("fe80:", ignoreCase = true) ||
-            ipStr.startsWith("fc00:", ignoreCase = true) || ipStr.startsWith("fd00:", ignoreCase = true)
+        val normalized = ipStr.trim().removePrefix("[").substringBefore(']').substringBefore('%').lowercase()
+        if (normalized.isEmpty()) return false
+
+        // IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1)
+        if (normalized.startsWith("::ffff:")) {
+            return isPrivateOrReservedIp(normalized.removePrefix("::ffff:"))
+        }
+
+        // IPv6 Loopback, Unspecified, Link-Local (fe80::/10), and Unique-Local (fc00::/7 -> fc.. / fd..)
+        if (normalized == "::1" ||
+            normalized == "::" ||
+            normalized == "0:0:0:0:0:0:0:1" ||
+            normalized.startsWith("fe80:") ||
+            normalized.startsWith("fc") ||
+            normalized.startsWith("fd")
         ) {
             return true
         }
 
-        val parts = ipStr.split('.')
+        val parts = normalized.split('.')
         if (parts.size != 4) return false
         val octets = parts.mapNotNull { it.toIntOrNull() }
         if (octets.size != 4 || octets.any { it !in 0..255 }) return false
