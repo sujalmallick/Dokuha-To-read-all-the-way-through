@@ -1123,22 +1123,41 @@ class DownloadsSettingsScreen : Screen {
                                 SettingsRow.Toggle(
                                     title = "Download only on Wi-Fi",
                                     checked = downloadOnlyOnWifi,
-                                    onCheckedChange = { repo.setDownloadOnlyOnWifi(it) },
-                                    enabled = false,
-                                    disabledNotice = "Not available yet"
+                                    onCheckedChange = { repo.setDownloadOnlyOnWifi(it) }
                                 )
                                 SettingsSeparator()
                                 SettingsRow.Toggle(
                                     title = "Delete after reading",
                                     subtitle = "Automatically removes chapter files upon finishing",
                                     checked = deleteAfterReading,
-                                    onCheckedChange = { repo.setDeleteAfterReading(it) },
-                                    enabled = false,
-                                    disabledNotice = "Not available yet"
+                                    onCheckedChange = { repo.setDeleteAfterReading(it) }
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Slider(
+                                    title = "Concurrency Limit",
+                                    value = concurrentDownloads.toFloat(),
+                                    valueRange = 1f..5f,
+                                    onValueChange = { repo.setConcurrentDownloads(it.roundToInt().coerceIn(1, 5)) },
+                                    valueDisplay = "$concurrentDownloads"
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Navigation(
+                                    title = "Download location",
+                                    value = downloadLocation,
+                                    onClick = {
+                                        val presets = core.download.DownloadLocationPresets.forPlatform(!core.platform.PlatformInfo.isAndroid)
+                                        val normalized = if (downloadLocation == "Internal storage / Dokuha / Downloads") {
+                                            core.download.DownloadLocationPresets.INTERNAL
+                                        } else {
+                                            downloadLocation
+                                        }
+                                        val currentIdx = presets.indexOf(normalized)
+                                        val nextIdx = if (currentIdx >= 0) (currentIdx + 1) % presets.size else 1.coerceAtMost(presets.lastIndex)
+                                        repo.setDownloadLocation(presets[nextIdx])
+                                    }
                                 )
                             }
                         }
-                        // TODO: restore Download location & Concurrency Limit once DownloadManager enforces them
                     }
                 }
             }

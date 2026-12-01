@@ -417,7 +417,7 @@ class FakeSettingsRepository : SettingsRepository {
     }
 
     override fun setConcurrentDownloads(count: Int) {
-        _concurrentDownloads.value = count.coerceIn(1, 3)
+        _concurrentDownloads.value = count.coerceIn(1, 5)
     }
 
     override fun setDownloadLocation(location: String) {

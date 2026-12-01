@@ -1,5 +1,6 @@
 package core.download
 
+import core.platform.NetworkConnectivityProvider
 import core.source.ComicSource
 import core.source.ContentSource
 import core.source.NovelSource
@@ -7,12 +8,15 @@ import core.source.SourceChapter
 import core.source.SourceManga
 import core.source.StorageInfo
 import core.storage.StorageProvider
+import data.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.request.headers
 import io.ktor.client.request.request
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpMethod
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -64,7 +68,9 @@ class DownloadManager(
     private var sourceProvider: ((SourceManga, SourceChapter) -> ContentSource?)? = null,
     private val storageProvider: StorageProvider? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val autoRefreshStorage: Boolean = true
+    private val autoRefreshStorage: Boolean = true,
+    private val settingsRepository: SettingsRepository? = null,
+    private val networkProvider: NetworkConnectivityProvider? = null
 ) {
     private val _queue = MutableStateFlow<List<DownloadJob>>(emptyList())
     val queue: StateFlow<List<DownloadJob>> = _queue.asStateFlow()
@@ -78,9 +84,7 @@ class DownloadManager(
     private val taskSources = MutableStateFlow<Map<String, ContentSource?>>(emptyMap())
     private val trackedBytesByChapter = MutableStateFlow<Map<String, Pair<Boolean, Long>>>(emptyMap())
     private val mutex = Mutex()
-    private var workerJob: Job? = null
-    @kotlin.concurrent.Volatile
-    private var activeJobId: String? = null
+    private val activeWorkers = mutableMapOf<String, Job>()
     private val storageRefreshScheduler = StorageRefreshScheduler(
         scope = coroutineScope,
         compute = ::computeStorageInfo,
@@ -144,7 +148,7 @@ class DownloadManager(
         _queue.update { list ->
             list.map { item ->
                 if (item.id == id || item.chapter.url == id || item.id == makeJobId(item.manga.url, id)) {
-                    item.copy(status = DownloadStatus.QUEUED)
+                    item.copy(status = DownloadStatus.QUEUED, error = null)
                 } else item
             }
         }
@@ -174,7 +178,7 @@ class DownloadManager(
         _queue.update { list ->
             list.map {
                 if (it.status == DownloadStatus.PAUSED) {
-                    it.copy(status = DownloadStatus.QUEUED)
+                    it.copy(status = DownloadStatus.QUEUED, error = null)
                 } else it
             }
         }
@@ -185,25 +189,22 @@ class DownloadManager(
         val matchedJobs = _queue.value.filter {
             it.id == id || it.chapter.url == id || it.id == makeJobId(it.manga.url, id)
         }
-        var cancelledDownloading = false
         val removedIds = mutableListOf<String>()
         for (job in matchedJobs) {
             removedIds.add(job.id)
             downloadStorage.deleteChapter(job.chapter.url)
-            if (job.status == DownloadStatus.DOWNLOADING || job.id == activeJobId) {
-                cancelledDownloading = true
-            }
         }
         removedIds.add(id)
         taskSources.update { current -> current - removedIds }
         _queue.update { list ->
             list.filterNot { it.id == id || it.chapter.url == id || it.id == makeJobId(it.manga.url, id) }
         }
-        if (cancelledDownloading) {
+        if (matchedJobs.isNotEmpty()) {
             coroutineScope.launch {
                 mutex.withLock {
-                    workerJob?.cancel()
-                    workerJob = null
+                    for (job in matchedJobs) {
+                        activeWorkers.remove(job.id)?.cancel()
+                    }
                     ensureWorkerRunningLocked()
                 }
             }
@@ -275,6 +276,13 @@ class DownloadManager(
         refreshStorageInfo()
     }
 
+    private fun maxConcurrentDownloads(): Int =
+        (settingsRepository?.concurrentDownloads?.value ?: 1).coerceIn(1, 5)
+
+    private fun isBlockedByWifiPolicy(): Boolean =
+        settingsRepository?.downloadOnlyOnWifi?.value == true &&
+            networkProvider?.isUnmeteredWifi() == false
+
     private fun ensureWorkerRunning() {
         coroutineScope.launch {
             mutex.withLock {
@@ -284,13 +292,59 @@ class DownloadManager(
     }
 
     private fun ensureWorkerRunningLocked() {
-        if (workerJob?.isActive == true) return
-        workerJob = coroutineScope.launch {
-            while (isActive) {
-                val nextJob = _queue.value.firstOrNull { it.status == DownloadStatus.QUEUED } ?: break
-                val shouldContinue = processJob(nextJob)
-                if (!shouldContinue) break
+        activeWorkers.entries.removeAll { !it.value.isActive }
+        val limit = maxConcurrentDownloads()
+        while (activeWorkers.size < limit) {
+            val initialJob = claimNextQueuedJobLocked() ?: break
+            val worker = coroutineScope.launch {
+                var currentId = initialJob.id
+                var currentJob: DownloadJob? = initialJob
+                try {
+                    while (isActive && currentJob != null) {
+                        val shouldContinue = processJob(currentJob)
+                        if (!shouldContinue) break
+                        val next = claimNextQueuedJob(previousJobId = currentId, self = coroutineContext[Job])
+                        currentJob = next
+                        if (next != null) {
+                            currentId = next.id
+                        }
+                    }
+                } finally {
+                    mutex.withLock {
+                        activeWorkers.remove(currentId)
+                    }
+                }
             }
+            activeWorkers[initialJob.id] = worker
+        }
+    }
+
+    private fun claimNextQueuedJobLocked(): DownloadJob? {
+        val nextJob = _queue.value.firstOrNull {
+            it.status == DownloadStatus.QUEUED && !activeWorkers.containsKey(it.id)
+        } ?: return null
+        // Claim immediately only if a source is available (or sourceProvider is wired)
+        val hasSource = taskSources.value[nextJob.id] != null || sourceProvider != null
+        if (hasSource) {
+            _queue.update { list ->
+                list.map { if (it.id == nextJob.id) it.copy(status = DownloadStatus.DOWNLOADING) else it }
+            }
+        }
+        return nextJob
+    }
+
+    private suspend fun claimNextQueuedJob(previousJobId: String, self: Job?): DownloadJob? {
+        return mutex.withLock {
+            activeWorkers.remove(previousJobId)
+            activeWorkers.entries.removeAll { !it.value.isActive }
+            if (activeWorkers.size >= maxConcurrentDownloads()) {
+                return@withLock null
+            }
+            val next = claimNextQueuedJobLocked() ?: return@withLock null
+            if (self != null) {
+                activeWorkers[next.id] = self
+            }
+            next
         }
     }
 
@@ -320,18 +374,36 @@ class DownloadManager(
             return true
         }
 
-        // Mark as DOWNLOADING
-        activeJobId = jobId
+        if (isBlockedByWifiPolicy()) {
+            _queue.update { list ->
+                list.map {
+                    if (it.id == jobId) {
+                        it.copy(
+                            status = DownloadStatus.PAUSED,
+                            speedBytesPerSec = 0L,
+                            error = "Waiting for Wi-Fi"
+                        )
+                    } else it
+                }
+            }
+            return false
+        }
+
+        // Ensure marked as DOWNLOADING
         _queue.update { list ->
-            list.map { if (it.id == jobId) it.copy(status = DownloadStatus.DOWNLOADING) else it }
+            list.map { if (it.id == jobId) it.copy(status = DownloadStatus.DOWNLOADING, error = null) else it }
         }
 
         try {
             if (job.manga.isNovel || (source is NovelSource && source !is ComicSource)) {
                 // Process novel download
                 val content = (source as? NovelSource)?.getChapterContent(job.chapter)
-                val text = content?.plainText ?: content?.htmlBody ?: "Downloaded novel content for ${job.chapter.name}"
-                val title = content?.title ?: job.chapter.name
+                    ?: throw IllegalStateException("Failed to fetch novel content for ${job.chapter.name}")
+                val text = content.plainText.ifBlank { content.htmlBody }
+                if (text.isBlank()) {
+                    throw IllegalStateException("Empty novel content for ${job.chapter.name}")
+                }
+                val title = content.title.ifBlank { job.chapter.name }
                 val textBytes = text.encodeToByteArray().size.toLong()
 
                 downloadStorage.saveNovelContent(chapterUrl, title, text)
@@ -355,6 +427,20 @@ class DownloadManager(
                     val current = _queue.value.firstOrNull { it.id == jobId }
                     if (current == null || current.status == DownloadStatus.PAUSED) {
                         return true
+                    }
+                    if (isBlockedByWifiPolicy()) {
+                        _queue.update { list ->
+                            list.map {
+                                if (it.id == jobId) {
+                                    it.copy(
+                                        status = DownloadStatus.PAUSED,
+                                        speedBytesPerSec = 0L,
+                                        error = "Waiting for Wi-Fi"
+                                    )
+                                } else it
+                            }
+                        }
+                        return false
                     }
 
                     val pageUrl = page.imageUrl ?: page.url
@@ -400,37 +486,43 @@ class DownloadManager(
             throw e
         } catch (e: Exception) {
             core.logging.AppLogger.e("DownloadManager", "Download failed for ${job.chapter.url}: ${e.message}", e)
+            downloadStorage.deleteChapter(chapterUrl)
             _queue.update { list ->
                 list.map {
                     if (it.id == jobId) it.copy(status = DownloadStatus.ERROR, error = e.message ?: "Download failed", speedBytesPerSec = 0L)
                     else it
                 }
             }
-        } finally {
-            if (activeJobId == jobId) {
-                activeJobId = null
-            }
         }
         return true
     }
 
     private suspend fun downloadPageBytes(url: String, headersMap: Map<String, String>): ByteArray {
-        if (httpClient != null && (url.startsWith("http://") || url.startsWith("https://"))) {
-            return try {
-                val response: HttpResponse = httpClient.request(url) {
-                    method = HttpMethod.Get
-                    headers {
-                        headersMap.forEach { (k, v) -> append(k, v) }
-                    }
-                }
-                response.readRawBytes()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                generatePlaceholderImageBytes()
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            throw IllegalArgumentException("Unsupported page URL: $url")
+        }
+val client = httpClient ?: throw IllegalStateException("HttpClient is not configured")
+        val response: HttpResponse = client.request(url) {
+            method = HttpMethod.Get
+            headers {
+                headersMap.forEach { (k, v) -> append(k, v) }
             }
         }
-        return generatePlaceholderImageBytes()
+        if (!response.status.isSuccess()) {
+            throw IllegalStateException("HTTP ${response.status.value} downloading page: $url")
+        }
+        val contentType = response.contentType()
+        if (contentType != null &&
+            contentType.contentType != "image" &&
+            !(contentType.contentType == "application" && contentType.contentSubtype == "octet-stream")
+        ) {
+            throw IllegalStateException("Unexpected Content-Type '$contentType' for $url")
+        }
+        val bytes = response.readRawBytes()
+        if (!isValidImageBytes(bytes)) {
+            throw IllegalStateException("Invalid image payload (${bytes.size} bytes) for $url")
+        }
+        return bytes
     }
 
     private fun generatePlaceholderImageBytes(): ByteArray {

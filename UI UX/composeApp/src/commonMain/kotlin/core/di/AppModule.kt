@@ -62,7 +62,9 @@ val appModule = module {
             downloadStorage = get(),
             httpClient = getOrNull(),
             storageProvider = getOrNull(),
-            autoRefreshStorage = false
+            autoRefreshStorage = false,
+            settingsRepository = getOrNull(),
+            networkProvider = getOrNull()
         )
     }
     single { AntiBotChallengeManager(headlessSolver = getOrNull()) }

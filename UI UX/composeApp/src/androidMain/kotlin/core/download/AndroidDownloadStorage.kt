@@ -2,6 +2,7 @@ package core.download
 
 import android.content.Context
 import core.source.SourcePage
+import data.settings.SettingsRepository
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -20,14 +21,40 @@ private data class AndroidNovelSavedData(
     val content: String
 )
 
-class AndroidDownloadStorage(context: Context) : DownloadStorage {
-    private val root = File(context.filesDir, "downloads").apply { mkdirs() }
+class AndroidDownloadStorage(
+    private val context: Context,
+    private val settingsRepository: SettingsRepository? = null
+) : DownloadStorage {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
-    private fun getChapterDir(chapterUrl: String): File {
+    private fun rootForLocation(location: String?): File = when (location) {
+        DownloadLocationPresets.CACHE -> File(context.cacheDir, "downloads")
+        DownloadLocationPresets.EXTERNAL -> File(context.getExternalFilesDir(null) ?: context.filesDir, "downloads")
+        else -> File(context.filesDir, "downloads")
+    }
+
+    private fun activeRoot(): File = rootForLocation(settingsRepository?.downloadLocation?.value)
+
+    private fun allRoots(): List<File> =
+        (listOf(activeRoot()) + DownloadLocationPresets.all.map(::rootForLocation))
+            .distinctBy { it.absolutePath }
+
+    private fun chapterDirName(chapterUrl: String): String {
         val safeName = chapterUrl.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(50)
         val hash = (chapterUrl.hashCode() and 0x7FFFFFFF).toString(16)
-        return File(root, "${safeName}_$hash")
+        return "${safeName}_$hash"
+    }
+
+    private fun getChapterDir(chapterUrl: String): File {
+        val dirName = chapterDirName(chapterUrl)
+        return File(activeRoot(), dirName)
+    }
+
+    private fun findExistingChapterDir(chapterUrl: String): File? {
+        val dirName = chapterDirName(chapterUrl)
+        return allRoots().map { File(it, dirName) }.firstOrNull { dir ->
+            dir.exists() && (File(dir, "manifest.json").exists() || File(dir, "novel.json").exists())
+        }
     }
 
     override fun savePageImage(chapterUrl: String, pageIndex: Int, data: ByteArray): String {
@@ -63,8 +90,7 @@ class AndroidDownloadStorage(context: Context) : DownloadStorage {
     }
 
     override fun getDownloadedPages(chapterUrl: String): List<SourcePage>? {
-        val dir = getChapterDir(chapterUrl)
-        if (!dir.exists()) return null
+        val dir = findExistingChapterDir(chapterUrl) ?: return null
         val manifestFile = File(dir, "manifest.json")
         if (!manifestFile.exists()) return null
         return try {
@@ -88,8 +114,7 @@ class AndroidDownloadStorage(context: Context) : DownloadStorage {
     }
 
     override fun getDownloadedNovel(chapterUrl: String): Pair<String, String>? {
-        val dir = getChapterDir(chapterUrl)
-        if (!dir.exists()) return null
+        val dir = findExistingChapterDir(chapterUrl) ?: return null
         val file = File(dir, "novel.json")
         if (!file.exists()) return null
         return try {
@@ -101,22 +126,27 @@ class AndroidDownloadStorage(context: Context) : DownloadStorage {
     }
 
     override fun isChapterDownloaded(chapterUrl: String): Boolean {
-        val dir = getChapterDir(chapterUrl)
-        if (!dir.exists()) return false
-        val manifest = File(dir, "manifest.json")
-        val novel = File(dir, "novel.json")
-        return manifest.exists() || novel.exists()
+        return findExistingChapterDir(chapterUrl) != null
     }
 
     override fun deleteChapter(chapterUrl: String): Boolean {
-        val dir = getChapterDir(chapterUrl)
-        return if (dir.exists()) dir.deleteRecursively() else false
+        val dirName = chapterDirName(chapterUrl)
+        var deleted = false
+        for (r in allRoots()) {
+            val dir = File(r, dirName)
+            if (dir.exists() && dir.deleteRecursively()) {
+                deleted = true
+            }
+        }
+        return deleted
     }
 
     override fun getStorageBreakdown(): DownloadStorageBreakdown {
         var totalBytes = 0L
-        if (root.exists()) {
-            root.walkTopDown().filter { it.isFile }.forEach { totalBytes += it.length() }
+        for (r in allRoots()) {
+            if (r.exists()) {
+                r.walkTopDown().filter { it.isFile }.forEach { totalBytes += it.length() }
+            }
         }
         val usedMb = totalBytes / (1024f * 1024f)
         val usedGb = totalBytes / (1024f * 1024f * 1024f)
