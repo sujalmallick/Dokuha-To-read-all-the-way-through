@@ -338,7 +338,8 @@ class SqlDelightPanelRepository(
                                 sourceOrder = idx.toLong(),
                                 dateFetch = currentTimeMillis(),
                                 dateUpload = ch.dateUpload,
-                                lastModifiedAt = currentTimeMillis()
+                                lastModifiedAt = currentTimeMillis(),
+                                isUpdate = existingCh?.is_update ?: 0L
                             )
                         }
                     }
@@ -550,6 +551,11 @@ class SqlDelightPanelRepository(
                     source.getChapterList(mangaRow.toSourceManga())
                 }.getOrNull() ?: continue
 
+                val hadExistingChapters = database.chapterQueries
+                    .getChaptersByMangaId(mangaRow.id)
+                    .executeAsList()
+                    .isNotEmpty()
+
                 database.transaction {
                     for ((idx, ch) in fetched.withIndex()) {
                         val existingCh = database.chapterQueries.getChapterByUrl(ch.url).executeAsOneOrNull()
@@ -569,7 +575,8 @@ class SqlDelightPanelRepository(
                             sourceOrder = idx.toLong(),
                             dateFetch = existingCh?.date_fetch?.takeIf { it > 0L } ?: now,
                             dateUpload = ch.dateUpload,
-                            lastModifiedAt = now
+                            lastModifiedAt = now,
+                            isUpdate = existingCh?.is_update ?: if (hadExistingChapters) 1L else 0L
                         )
                     }
                 }
