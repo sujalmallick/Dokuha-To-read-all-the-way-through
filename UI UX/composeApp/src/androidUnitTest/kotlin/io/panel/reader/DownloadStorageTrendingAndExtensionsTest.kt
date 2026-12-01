@@ -54,7 +54,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
-class BackendIssues23_24_25Test {
+class DownloadStorageTrendingAndExtensionsTest {
 
     private val dbName = "test_backend_23_24_25.db"
 

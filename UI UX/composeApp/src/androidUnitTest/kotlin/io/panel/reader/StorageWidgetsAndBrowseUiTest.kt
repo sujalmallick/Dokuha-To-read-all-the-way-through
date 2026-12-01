@@ -38,7 +38,7 @@ import ui.theme.PanelTheme
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class BackendIssuesUiTest {
+class StorageWidgetsAndBrowseUiTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()

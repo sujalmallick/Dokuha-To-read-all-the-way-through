@@ -43,7 +43,7 @@ import kotlin.test.assertEquals
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w420dp-h920dp-xhdpi")
-class Pr3BrowseAndSourceDetailTest {
+class BrowseAndSourceDetailUiTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
