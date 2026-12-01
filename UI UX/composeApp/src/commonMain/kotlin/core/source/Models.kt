@@ -155,5 +155,21 @@ data class SourceInfo(
     val name: String,
     val type: String, // Manga, Manhwa, Novel
     val languages: List<String>,
-    val iconUrl: String? = null
+    val iconUrl: String? = null,
+    val isNsfw: Boolean = false
 )
+
+fun matchesSourceContentFilters(
+    languages: List<String>,
+    isNsfw: Boolean,
+    languageFilters: Set<String>,
+    showNsfw: Boolean
+): Boolean {
+    if (!showNsfw && isNsfw) return false
+    if (languageFilters.isEmpty()) return true
+    val normalizedSelected = languageFilters.map { it.trim().lowercase() }.toSet()
+    return languages.any { lang ->
+        val normalized = lang.trim().lowercase()
+        normalized == "all" || normalized == "multi" || normalized in normalizedSelected
+    }
+}

@@ -86,6 +86,21 @@ import ui.theme.TextPrimary
 import ui.theme.TextSecondary
 import ui.theme.ThemeMode
 
+internal suspend fun triggerLaunchUpdateIfEnabled(
+    settingsRepository: SettingsRepository,
+    repository: PanelRepository
+): Boolean {
+    if (!settingsRepository.updateOnAppLaunch.value) return false
+    return try {
+        repository.refreshLibraryUpdates()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        false
+    }
+}
+
 class MainTabScreen(
     private val initialTab: PanelTab = PanelTab.LIBRARY
 ) : Screen {
@@ -122,6 +137,10 @@ class MainTabScreen(
 
         LaunchedEffect(currentTab) {
             isModalSheetOpen = false
+        }
+
+        LaunchedEffect(Unit) {
+            triggerLaunchUpdateIfEnabled(settingsRepository, repository)
         }
 
         LaunchedEffect(incognitoSplashTrigger) {
@@ -260,7 +279,14 @@ class MainTabScreen(
                         )
                     }
                     PanelTab.BROWSE -> {
-                        val sources by repository.getSources().collectAsState(initial = emptyList())
+                        val rawSources by repository.getSources().collectAsState(initial = emptyList())
+                        val languageFilters by settingsRepository.languageFilters.collectAsState()
+                        val showNsfw by settingsRepository.showNsfw.collectAsState()
+                        val sources = remember(rawSources, languageFilters, showNsfw) {
+                            rawSources.filter {
+                                core.source.matchesSourceContentFilters(it.languages, it.isNsfw, languageFilters, showNsfw)
+                            }
+                        }
                         val trending by repository.getTrending().collectAsState(initial = emptyList())
                         BrowseScreenContent(
                             sources = sources,
