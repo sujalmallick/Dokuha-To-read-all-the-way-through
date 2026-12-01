@@ -1,6 +1,7 @@
 package core.logging
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 import platform.CoreGraphics.CGRectMake
@@ -15,6 +16,8 @@ import platform.UIKit.popoverPresentationController
 
 @OptIn(ExperimentalForeignApi::class)
 actual object PlatformLogger {
+    actual val fileSystem: FileSystem = FileSystem.SYSTEM
+
     actual fun getLogDirectory(): Path {
         val paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true)
         val documentsDirectory = paths.firstOrNull() as? String ?: "/tmp"

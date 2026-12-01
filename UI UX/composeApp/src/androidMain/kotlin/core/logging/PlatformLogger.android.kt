@@ -5,12 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 import org.koin.core.context.GlobalContext
 import java.io.File
 
 actual object PlatformLogger {
+    actual val fileSystem: FileSystem = FileSystem.SYSTEM
     private var appContext: Context? = null
 
     fun init(context: Context) {

@@ -424,6 +424,8 @@ class DownloadManager(
                     }
                 }
                 response.readRawBytes()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 generatePlaceholderImageBytes()
             }

@@ -897,6 +897,31 @@ class SqlDelightPanelRepository(
         }
     }
 
+    override fun isChapterBookmarked(chapterUrl: String): Flow<Boolean> {
+        return database.chapterQueries.getChapterByUrl(chapterUrl)
+            .asFlow()
+            .mapToOneOrNull(Dispatchers.Default)
+            .map { it?.bookmark == 1L }
+    }
+
+    override fun getBookmarkedChapterUrls(mangaUrl: String): Flow<Set<String>> {
+        return database.chapterQueries.getChaptersByMangaUrl(mangaUrl)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { chapters ->
+                chapters.filter { it.bookmark == 1L }.map { it.url }.toSet()
+            }
+    }
+
+    override suspend fun setChapterBookmark(chapterUrl: String, isBookmarked: Boolean) {
+        withContext(Dispatchers.Default) {
+            database.chapterQueries.setChapterBookmark(
+                bookmark = if (isBookmarked) 1L else 0L,
+                url = chapterUrl
+            )
+        }
+    }
+
     private fun Mangas.toSourceManga(): SourceManga = SourceManga(
         url = url,
         title = title,

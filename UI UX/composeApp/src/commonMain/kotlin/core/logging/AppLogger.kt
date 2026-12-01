@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import okio.FileSystem
 import okio.Path
 import okio.buffer
 import okio.use
@@ -26,7 +25,7 @@ object AppLogger {
 
     private val scope = CoroutineScope(Dispatchers.Default)
     private val mutex = Mutex()
-    private val fileSystem = FileSystem.SYSTEM
+    private val fileSystem get() = PlatformLogger.fileSystem
 
     private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
     val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()

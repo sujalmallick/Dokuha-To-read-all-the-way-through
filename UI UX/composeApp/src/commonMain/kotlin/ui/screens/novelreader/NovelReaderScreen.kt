@@ -237,6 +237,9 @@ data class NovelReaderScreen(
         LaunchedEffect(currentChapterUrl) {
             repository.recordHistory(currentChapterUrl)
         }
+        val isBookmarked by remember(repository, currentChapterUrl) {
+            repository.isChapterBookmarked(currentChapterUrl)
+        }.collectAsState(initial = false)
 
         NovelReaderScreenContent(
             chapterUrl = currentChapterUrl,
@@ -266,6 +269,12 @@ data class NovelReaderScreen(
             hasPreviousChapter = hasPrevious,
             hasNextChapter = hasNext,
             isLoading = isLoading && !loadingTimedOut,
+            isBookmarked = isBookmarked,
+            onToggleBookmark = {
+                coroutineScope.launchSafe(tag = "NovelReaderScreen", onError = {}) {
+                    repository.setChapterBookmark(currentChapterUrl, !isBookmarked)
+                }
+            },
             onProgressChange = { paragraphIndex, isCompleted ->
                 coroutineScope.launchSafe(tag = "NovelReaderScreen", onError = {}) {
                     repository.updateChapterProgress(currentChapterUrl, paragraphIndex, isCompleted)
@@ -296,6 +305,8 @@ fun NovelReaderScreenContent(
     hasPreviousChapter: Boolean = true,
     hasNextChapter: Boolean = true,
     isLoading: Boolean = false,
+    isBookmarked: Boolean = false,
+    onToggleBookmark: () -> Unit = {},
     onProgressChange: (Int, Boolean) -> Unit = { _, _ -> },
     onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -654,7 +665,14 @@ fun NovelReaderScreenContent(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // TODO: wire chapter bookmark persistence to PanelRepository before re-enabling
+                GlassIconButton(
+                    icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                    contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
+                    tint = Color(0xFFF8FAFC),
+                    style = GlassStyle.READER_HIGH_CONTRAST,
+                    context = GlassSurfaceContext.READER_OVERLAY,
+                    onClick = onToggleBookmark
+                )
                 GlassIconButton(
                     icon = Icons.Default.MoreVert,
                     contentDescription = "Novel settings",
