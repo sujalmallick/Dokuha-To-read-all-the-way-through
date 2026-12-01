@@ -7,7 +7,10 @@ import core.source.SourceChapter
 import core.source.SourceManga
 import core.source.SourcePage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 data class MockUpdateItem(
     val manga: SourceManga,
@@ -106,6 +109,9 @@ interface PanelRepository {
     suspend fun recordHistory(chapterUrl: String) {}
     fun getReadChapterUrls(mangaUrl: String): Flow<Set<String>> = flowOf(emptySet())
     suspend fun markChaptersRead(chapterUrls: List<String>, isRead: Boolean) {}
+    fun isChapterBookmarked(chapterUrl: String): Flow<Boolean> = flowOf(false)
+    fun getBookmarkedChapterUrls(mangaUrl: String): Flow<Set<String>> = flowOf(emptySet())
+    suspend fun setChapterBookmark(chapterUrl: String, isBookmarked: Boolean) {}
     suspend fun refreshLibraryUpdates(): Int = 0
 
     fun enqueueDownload(manga: SourceManga, chapter: SourceChapter) {}
@@ -125,6 +131,20 @@ typealias SourceInfo = core.source.SourceInfo
 typealias MockSourceInfo = core.source.SourceInfo
 
 class FakePanelRepository : PanelRepository {
+
+    private val bookmarkedChapterUrls = MutableStateFlow<Set<String>>(emptySet())
+
+    override fun isChapterBookmarked(chapterUrl: String): Flow<Boolean> =
+        bookmarkedChapterUrls.map { it.contains(chapterUrl) }
+
+    override fun getBookmarkedChapterUrls(mangaUrl: String): Flow<Set<String>> =
+        bookmarkedChapterUrls
+
+    override suspend fun setChapterBookmark(chapterUrl: String, isBookmarked: Boolean) {
+        bookmarkedChapterUrls.update { current ->
+            if (isBookmarked) current + chapterUrl else current - chapterUrl
+        }
+    }
 
     private val lastHorizon = SourceManga(
         url = "manga/the-last-horizon",

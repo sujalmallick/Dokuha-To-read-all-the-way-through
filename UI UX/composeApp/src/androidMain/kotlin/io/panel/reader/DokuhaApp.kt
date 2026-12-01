@@ -41,6 +41,18 @@ class DokuhaApp : Application() {
                 Log.e("DokuhaApp", "Failed to start Koin in DokuhaApp", e)
             }
         }
+
+        try {
+            val settings = GlobalContext.getOrNull()?.getOrNull<data.settings.SettingsRepository>()
+            val hours = settings?.updateInterval?.value?.intervalHoursOrNull()
+            if (hours != null) {
+                core.updates.LibraryUpdateScheduler.schedulePeriodicUpdates(hours)
+            } else {
+                core.updates.LibraryUpdateScheduler.cancel()
+            }
+        } catch (e: Throwable) {
+            Log.w("DokuhaApp", "Failed to schedule library updates on startup", e)
+        }
     }
 
     companion object {

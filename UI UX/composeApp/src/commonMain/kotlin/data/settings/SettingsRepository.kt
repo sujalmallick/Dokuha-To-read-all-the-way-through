@@ -34,7 +34,15 @@ enum class UpdateInterval(val label: String) {
     EVERY_12_HOURS("Every 12 hours"),
     DAILY("Daily"),
     EVERY_2_DAYS("Every 2 days"),
-    WEEKLY("Weekly")
+    WEEKLY("Weekly");
+
+    fun intervalHoursOrNull(): Long? = when (this) {
+        MANUAL -> null
+        EVERY_12_HOURS -> 12L
+        DAILY -> 24L
+        EVERY_2_DAYS -> 48L
+        WEEKLY -> 168L
+    }
 }
 
 enum class AppLogoStyle(val displayName: String, val subtitle: String) {

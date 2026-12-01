@@ -12,6 +12,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -244,6 +245,8 @@ class JsBridge(
                     body = responseBody
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             diagnosticLogs.add("[JsBridge] HTTP request error for $url: ${e.message}")
             JsHttpResponse(
