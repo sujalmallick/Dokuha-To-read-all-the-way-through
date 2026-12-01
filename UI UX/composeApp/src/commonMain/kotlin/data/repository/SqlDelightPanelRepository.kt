@@ -338,12 +338,15 @@ class SqlDelightPanelRepository(
                                 sourceOrder = idx.toLong(),
                                 dateFetch = currentTimeMillis(),
                                 dateUpload = ch.dateUpload,
-                                lastModifiedAt = currentTimeMillis()
+                                lastModifiedAt = currentTimeMillis(),
+                                isUpdate = existingCh?.is_update ?: 0L
                             )
                         }
                     }
                     val updated = database.chapterQueries.getChaptersByMangaId(mangaId).executeAsList().map { it.toSourceChapter() }
                     emit(updated)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.w("SqlDelightPanelRepository", "Error getting chapters from source ${matchingDynamic.name}: ${e::class.simpleName}")
                     if (cached.isEmpty()) emit(emptyList())
@@ -548,6 +551,11 @@ class SqlDelightPanelRepository(
                     source.getChapterList(mangaRow.toSourceManga())
                 }.getOrNull() ?: continue
 
+                val hadExistingChapters = database.chapterQueries
+                    .getChaptersByMangaId(mangaRow.id)
+                    .executeAsList()
+                    .isNotEmpty()
+
                 database.transaction {
                     for ((idx, ch) in fetched.withIndex()) {
                         val existingCh = database.chapterQueries.getChapterByUrl(ch.url).executeAsOneOrNull()
@@ -567,7 +575,8 @@ class SqlDelightPanelRepository(
                             sourceOrder = idx.toLong(),
                             dateFetch = existingCh?.date_fetch?.takeIf { it > 0L } ?: now,
                             dateUpload = ch.dateUpload,
-                            lastModifiedAt = now
+                            lastModifiedAt = now,
+                            isUpdate = existingCh?.is_update ?: if (hadExistingChapters) 1L else 0L
                         )
                     }
                 }
@@ -905,6 +914,31 @@ class SqlDelightPanelRepository(
                     }
                 }
             }
+        }
+    }
+
+    override fun isChapterBookmarked(chapterUrl: String): Flow<Boolean> {
+        return database.chapterQueries.getChapterByUrl(chapterUrl)
+            .asFlow()
+            .mapToOneOrNull(Dispatchers.Default)
+            .map { it?.bookmark == 1L }
+    }
+
+    override fun getBookmarkedChapterUrls(mangaUrl: String): Flow<Set<String>> {
+        return database.chapterQueries.getChaptersByMangaUrl(mangaUrl)
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { chapters ->
+                chapters.filter { it.bookmark == 1L }.map { it.url }.toSet()
+            }
+    }
+
+    override suspend fun setChapterBookmark(chapterUrl: String, isBookmarked: Boolean) {
+        withContext(Dispatchers.Default) {
+            database.chapterQueries.setChapterBookmark(
+                bookmark = if (isBookmarked) 1L else 0L,
+                url = chapterUrl
+            )
         }
     }
 

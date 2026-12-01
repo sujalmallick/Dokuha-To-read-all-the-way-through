@@ -7,10 +7,10 @@ import core.extensions.js.JsExtensionManifest
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,43 +69,17 @@ class DefaultExtensionRepository(
         val target = _extensions.value.find { it.id == extensionId } ?: return
         if (target.status == ExtensionStatus.INSTALLED || target.status == ExtensionStatus.INSTALLING) return
 
-        // Set to INSTALLING state
-        _extensions.update { list ->
-            list.map { item ->
-                if (item.id == extensionId) {
-                    item.copy(status = ExtensionStatus.INSTALLING, installProgress = 0.1f)
-                } else item
-            }
-        }
-
-        scope.launch {
-            // Simulated smooth progress increments
-            delay(120)
-            _extensions.update { list ->
-                list.map { if (it.id == extensionId) it.copy(installProgress = 0.5f) else it }
-            }
-            delay(150)
-            _extensions.update { list ->
-                list.map { if (it.id == extensionId) it.copy(installProgress = 0.9f) else it }
-            }
-            delay(100)
+        val catalogItem = extensionManager?.availableExtensions?.value?.firstOrNull { it.id == extensionId }
+        if (extensionManager == null || catalogItem == null) {
             _extensions.update { list ->
                 list.map {
                     if (it.id == extensionId) {
-                        it.copy(
-                            status = ExtensionStatus.INSTALLED,
-                            installProgress = 1.0f,
-                            updateVersion = null
-                        )
+                        it.copy(status = ExtensionStatus.INSTALLED, installProgress = 1.0f, updateVersion = null)
                     } else it
                 }
             }
+            return
         }
-    }
-
-    override fun updateExtension(extensionId: String) {
-        val target = _extensions.value.find { it.id == extensionId } ?: return
-        if (target.status != ExtensionStatus.UPDATE_AVAILABLE) return
 
         _extensions.update { list ->
             list.map { item ->
@@ -116,11 +90,41 @@ class DefaultExtensionRepository(
         }
 
         scope.launch {
-            delay(150)
-            _extensions.update { list ->
-                list.map { if (it.id == extensionId) it.copy(installProgress = 0.7f) else it }
+            val repoBase = catalogItem.repoBaseUrl.ifBlank {
+                extensionManager.repoUrls.value.firstOrNull().orEmpty()
             }
-            delay(150)
+            val succeeded = try {
+                extensionManager.installExtension(catalogItem, repoBase)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            _extensions.update { list ->
+                list.map {
+                    if (it.id == extensionId) {
+                        if (succeeded) {
+                            it.copy(
+                                versionName = catalogItem.version,
+                                status = ExtensionStatus.INSTALLED,
+                                installProgress = 1.0f,
+                                updateVersion = null
+                            )
+                        } else {
+                            it.copy(status = ExtensionStatus.AVAILABLE, installProgress = 0f)
+                        }
+                    } else it
+                }
+            }
+        }
+    }
+
+    override fun updateExtension(extensionId: String) {
+        val target = _extensions.value.find { it.id == extensionId } ?: return
+        if (target.status != ExtensionStatus.UPDATE_AVAILABLE) return
+
+        val catalogItem = extensionManager?.availableExtensions?.value?.firstOrNull { it.id == extensionId }
+        if (extensionManager == null || catalogItem == null) {
             _extensions.update { list ->
                 list.map {
                     if (it.id == extensionId) {
@@ -131,6 +135,44 @@ class DefaultExtensionRepository(
                             updateVersion = null,
                             installProgress = 1.0f
                         )
+                    } else it
+                }
+            }
+            return
+        }
+
+        _extensions.update { list ->
+            list.map { item ->
+                if (item.id == extensionId) {
+                    item.copy(status = ExtensionStatus.INSTALLING, installProgress = 0.2f)
+                } else item
+            }
+        }
+
+        scope.launch {
+            val repoBase = catalogItem.repoBaseUrl.ifBlank {
+                extensionManager.repoUrls.value.firstOrNull().orEmpty()
+            }
+            val succeeded = try {
+                extensionManager.installExtension(catalogItem, repoBase)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            _extensions.update { list ->
+                list.map {
+                    if (it.id == extensionId) {
+                        if (succeeded) {
+                            it.copy(
+                                versionName = catalogItem.version,
+                                status = ExtensionStatus.INSTALLED,
+                                updateVersion = null,
+                                installProgress = 1.0f
+                            )
+                        } else {
+                            it.copy(status = ExtensionStatus.UPDATE_AVAILABLE, installProgress = 0f)
+                        }
                     } else it
                 }
             }

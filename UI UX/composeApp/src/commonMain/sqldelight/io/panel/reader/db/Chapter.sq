@@ -12,6 +12,7 @@ CREATE TABLE chapters (
     date_fetch INTEGER NOT NULL DEFAULT 0,
     date_upload INTEGER NOT NULL DEFAULT 0,
     last_modified_at INTEGER NOT NULL DEFAULT 0,
+    is_update INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY(manga_id) REFERENCES mangas(id) ON DELETE CASCADE,
     CONSTRAINT chapters_manga_id_url_unique UNIQUE (manga_id, url)
 );
@@ -51,11 +52,11 @@ insertOrUpdateChapter:
 INSERT OR REPLACE INTO chapters (
     id, manga_id, url, name, scanlator, read, bookmark,
     last_page_read, chapter_number, source_order, date_fetch,
-    date_upload, last_modified_at
+    date_upload, last_modified_at, is_update
 ) VALUES (
     :id, :mangaId, :url, :name, :scanlator, :read, :bookmark,
     :lastPageRead, :chapterNumber, :sourceOrder, :dateFetch,
-    :dateUpload, :lastModifiedAt
+    :dateUpload, :lastModifiedAt, :isUpdate
 );
 
 updateChapterProgress:
@@ -87,6 +88,6 @@ SELECT
     m.source_id AS manga_source_id
 FROM chapters c
 JOIN mangas m ON c.manga_id = m.id
-WHERE m.favorite = 1 AND c.date_fetch > 0
+WHERE m.favorite = 1 AND c.is_update = 1
 ORDER BY c.date_fetch DESC, c.chapter_number DESC
 LIMIT :limit;

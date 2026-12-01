@@ -300,6 +300,10 @@ class ExtensionManager(
 
         return try {
             val response = client.get(pkgUrl)
+            if (response.status.value !in 200..299) {
+                core.logging.AppLogger.w("ExtensionManager", "Failed to download ${catalogItem.id}: HTTP ${response.status.value}")
+                return false
+            }
             val script = response.bodyAsText()
 
             // Verify SHA-256 fingerprint if provided

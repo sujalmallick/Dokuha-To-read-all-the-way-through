@@ -38,7 +38,7 @@ import ui.theme.ThemeMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi")
-class Pr5ReadersTest {
+class ReadersAndReaderSettingsUiTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()

@@ -10,6 +10,7 @@ import core.source.SourceChapter
 import core.source.SourceFilter
 import core.source.SourceManga
 import core.source.SourcePage
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -63,6 +64,8 @@ class JsExtensionSource(
         return try {
             val result = engine.callFunction("extension.getLatestUpdates", page)
             parseMangasPage(result)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             getPopular(page)
         }
@@ -72,6 +75,8 @@ class JsExtensionSource(
         return try {
             val result = engine.callFunction("extension.search", query, page)
             parseMangasPage(result)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             val popular = getPopular(page)
             if (query.isBlank()) {
@@ -104,6 +109,8 @@ class JsExtensionSource(
             val pages = parsePageList(result)
             core.logging.AppLogger.d("JsExtensionSource", "parsePageList parsed ${pages.size} pages")
             pages
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             core.logging.AppLogger.e("JsExtensionSource", "Error calling extension.getPages: ${e.message}", e)
             emptyList()

@@ -1,0 +1,4 @@
+ALTER TABLE chapters ADD COLUMN is_update INTEGER NOT NULL DEFAULT 0;
+UPDATE chapters SET is_update = 1 WHERE date_fetch > 0;
+ALTER TABLE categories ADD COLUMN slug TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS categories_slug_idx ON categories(slug);

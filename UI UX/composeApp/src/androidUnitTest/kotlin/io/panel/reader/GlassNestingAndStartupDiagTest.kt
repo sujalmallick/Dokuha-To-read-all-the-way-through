@@ -31,7 +31,7 @@ import ui.theme.PanelTheme
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h852dp-xhdpi")
-class PrGlassNestingAndDiagTest {
+class GlassNestingAndStartupDiagTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()

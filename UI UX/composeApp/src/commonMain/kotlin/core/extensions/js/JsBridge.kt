@@ -1,5 +1,6 @@
 package core.extensions.js
 
+import core.extensions.ExtensionRepoValidator
 import core.extensions.Sha256
 import core.platform.currentTimeMillis
 import core.storage.KeyValueStorage
@@ -12,6 +13,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -35,7 +37,10 @@ class JsBridge(
     private val antiBotResolver: AntiBotResolver? = null,
     private val storage: KeyValueStorage? = null,
     private val secureStorage: SecureStorage? = null,
-    val diagnosticLogs: MutableList<String> = mutableListOf()
+    val diagnosticLogs: MutableList<String> = mutableListOf(),
+    private val urlValidator: (String) -> Result<Unit> = { url ->
+        ExtensionRepoValidator.validateOutboundHttpUrl(url)
+    }
 ) {
     private val cookieJar = mutableMapOf<String, String>()
     private val inMemoryStorage = mutableMapOf<String, String>()
@@ -48,7 +53,7 @@ class JsBridge(
     /**
      * Registers host functions into a JsEngine instance for this bridge.
      */
-    fun registerFunctions(engine: JsEngine, sourceId: Long = 0L) {
+    suspend fun registerFunctions(engine: JsEngine, sourceId: Long = 0L) {
         engine.setGlobalFunction("__dokuha_log") { args ->
             val lvl = args.getOrNull(0)?.toString() ?: "LOG"
             val msg = args.getOrNull(1)?.toString() ?: ""
@@ -137,6 +142,7 @@ class JsBridge(
         body: String? = null,
         timeoutMs: Long = 15_000L
     ): JsHttpResponse {
+        urlValidator(url).getOrThrow()
         val client = httpClient ?: error("HttpClient is not configured in JsBridge")
 
         val mergedHeaders = headersMap.toMutableMap()
@@ -159,6 +165,7 @@ class JsBridge(
         // Cloudflare / Anti-bot challenge detection (with single-attempt guard & domain cooldown)
         if (isCloudflareChallengeResponse(response) && antiBotResolver != null && !isDomainInCooldown(domain)) {
             val verificationUrl = getHumanVerificationUrl(url, method)
+            urlValidator(verificationUrl).getOrThrow()
             val requestUserAgent = mergedHeaders.entries
                 .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
                 ?: currentUserAgent
@@ -244,6 +251,8 @@ class JsBridge(
                     body = responseBody
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             diagnosticLogs.add("[JsBridge] HTTP request error for $url: ${e.message}")
             JsHttpResponse(

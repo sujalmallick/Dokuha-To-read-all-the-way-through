@@ -7,7 +7,7 @@ import data.download.DownloadManager as DataDownloadManager
 import data.extension.DefaultExtensionRepository
 import data.extension.ExtensionRepository
 import data.library.CategoryRepository
-import data.library.DefaultCategoryRepository
+import data.library.SqlDelightCategoryRepository
 import data.db.DatabaseDriverFactory
 import data.mock.PanelRepository
 import data.profile.PersistentProfileRepository
@@ -117,5 +117,5 @@ val appModule = module {
         )
     }
     single<ExtensionRepository> { DefaultExtensionRepository(httpClient = getOrNull(), extensionManager = getOrNull()) }
-    single<CategoryRepository> { DefaultCategoryRepository() }
+    single<CategoryRepository> { SqlDelightCategoryRepository(database = get()) }
 }
