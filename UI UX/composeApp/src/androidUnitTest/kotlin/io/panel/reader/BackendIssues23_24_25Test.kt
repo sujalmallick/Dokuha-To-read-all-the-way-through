@@ -461,16 +461,16 @@ class BackendIssues23_24_25Test {
                         if (failFirst.getAndDecrement() > 0) {
                             throw IllegalStateException("Transient failure")
                         }
-                        listOf(SourcePage(index = 0, url = "local://p0", imageUrl = "local://p0"))
+                        listOf(SourcePage(index = 0, url = "https://example.com/p0.jpg", imageUrl = "https://example.com/p0.jpg"))
                     }
                     chHang.url -> {
                         // Write page 0 directly to simulate partial download before suspending
                         downloadStorage.savePageImage(chHang.url, 0, byteArrayOf(1, 2, 3))
                         page0Saved.complete(Unit)
                         hangGate.await()
-                        listOf(SourcePage(index = 0, url = "local://p0", imageUrl = "local://p0"))
+                        listOf(SourcePage(index = 0, url = "https://example.com/p0.jpg", imageUrl = "https://example.com/p0.jpg"))
                     }
-                    else -> listOf(SourcePage(index = 0, url = "local://p0", imageUrl = "local://p0"))
+                    else -> listOf(SourcePage(index = 0, url = "https://example.com/p0.jpg", imageUrl = "https://example.com/p0.jpg"))
                 }
             }
         }

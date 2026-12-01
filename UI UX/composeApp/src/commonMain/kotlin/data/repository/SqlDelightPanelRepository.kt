@@ -894,6 +894,17 @@ class SqlDelightPanelRepository(
                     )
                 }
             }
+            if (isRead && settingsRepository?.deleteAfterReading?.value == true) {
+                chapterUrls.forEach { url ->
+                    if (downloadStorage?.isChapterDownloaded(url) == true || downloadManager?.isChapterDownloaded(url) == true) {
+                        if (downloadManager != null) {
+                            downloadManager.deleteDownloadedChapter(url)
+                        } else {
+                            downloadStorage?.deleteChapter(url)
+                        }
+                    }
+                }
+            }
         }
     }
 

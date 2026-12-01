@@ -1,6 +1,7 @@
 package core.download
 
 import core.source.SourcePage
+import data.settings.SettingsRepository
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -8,6 +9,7 @@ import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
+import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
@@ -31,25 +33,45 @@ private data class IosNovelSavedData(
  * NSDocumentDirectory/downloads directory.
  */
 @OptIn(ExperimentalForeignApi::class)
-class IosDownloadStorage : DownloadStorage {
+class IosDownloadStorage(
+    private val settingsRepository: SettingsRepository? = null
+) : DownloadStorage {
     private val fileSystem = FileSystem.SYSTEM
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
 
-    private val root: Path by lazy {
-        val docsUrl = NSFileManager.defaultManager.URLsForDirectory(
-            NSDocumentDirectory,
+    private fun rootForLocation(location: String?): Path {
+        val dirType = if (location == DownloadLocationPresets.CACHE) NSCachesDirectory else NSDocumentDirectory
+        val url = NSFileManager.defaultManager.URLsForDirectory(
+            dirType,
             NSUserDomainMask
         ).firstOrNull() as? NSURL
-        val basePath = docsUrl?.path ?: "/tmp"
+        val basePath = url?.path ?: "/tmp"
         val downloadsPath = "$basePath/downloads".toPath()
         fileSystem.createDirectories(downloadsPath)
-        downloadsPath
+        return downloadsPath
+    }
+
+    private fun activeRoot(): Path = rootForLocation(settingsRepository?.downloadLocation?.value)
+
+    private fun allRoots(): List<Path> =
+        (listOf(activeRoot()) + DownloadLocationPresets.all.map(::rootForLocation))
+            .distinctBy { it.toString() }
+
+    private fun chapterDirName(chapterUrl: String): String {
+        val safeName = chapterUrl.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(50)
+        val hash = (chapterUrl.hashCode() and 0x7FFFFFFF).toString(16)
+        return "${safeName}_$hash"
     }
 
     private fun getChapterDir(chapterUrl: String): Path {
-        val safeName = chapterUrl.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(50)
-        val hash = (chapterUrl.hashCode() and 0x7FFFFFFF).toString(16)
-        return root / "${safeName}_$hash"
+        return activeRoot() / chapterDirName(chapterUrl)
+    }
+
+    private fun findExistingChapterDir(chapterUrl: String): Path? {
+        val dirName = chapterDirName(chapterUrl)
+        return allRoots().map { it / dirName }.firstOrNull { dir ->
+            fileSystem.exists(dir / "manifest.json") || fileSystem.exists(dir / "novel.json")
+        }
     }
 
     override fun savePageImage(chapterUrl: String, pageIndex: Int, data: ByteArray): String {
@@ -96,7 +118,7 @@ class IosDownloadStorage : DownloadStorage {
     }
 
     override fun getDownloadedPages(chapterUrl: String): List<SourcePage>? {
-        val dir = getChapterDir(chapterUrl)
+        val dir = findExistingChapterDir(chapterUrl) ?: return null
         val manifestPath = dir / "manifest.json"
         if (!fileSystem.exists(manifestPath)) return null
         return runCatching {
@@ -120,7 +142,7 @@ class IosDownloadStorage : DownloadStorage {
     }
 
     override fun getDownloadedNovel(chapterUrl: String): Pair<String, String>? {
-        val dir = getChapterDir(chapterUrl)
+        val dir = findExistingChapterDir(chapterUrl) ?: return null
         val novelPath = dir / "novel.json"
         if (!fileSystem.exists(novelPath)) return null
         return runCatching {
@@ -131,25 +153,33 @@ class IosDownloadStorage : DownloadStorage {
     }
 
     override fun isChapterDownloaded(chapterUrl: String): Boolean {
-        val dir = getChapterDir(chapterUrl)
-        if (!fileSystem.exists(dir)) return false
-        return fileSystem.exists(dir / "manifest.json") || fileSystem.exists(dir / "novel.json")
+        return findExistingChapterDir(chapterUrl) != null
     }
 
     override fun deleteChapter(chapterUrl: String): Boolean {
-        val dir = getChapterDir(chapterUrl)
-        if (!fileSystem.exists(dir)) return false
-        fileSystem.deleteRecursively(dir)
-        return true
+        val dirName = chapterDirName(chapterUrl)
+        var deleted = false
+        for (r in allRoots()) {
+            val dir = r / dirName
+            if (fileSystem.exists(dir)) {
+                fileSystem.deleteRecursively(dir)
+                deleted = true
+            }
+        }
+        return deleted
     }
 
     override fun getStorageBreakdown(): DownloadStorageBreakdown {
         var totalBytes = 0L
-        if (fileSystem.exists(root)) {
-            fileSystem.listRecursively(root).forEach { path ->
-                val meta = fileSystem.metadataOrNull(path)
-                if (meta?.isRegularFile == true) {
-                    totalBytes += meta.size ?: 0L
+        for (r in allRoots()) {
+            if (fileSystem.exists(r)) {
+                runCatching {
+                    fileSystem.listRecursively(r).forEach { path ->
+                        val meta = fileSystem.metadataOrNull(path)
+                        if (meta?.isRegularFile == true) {
+                            totalBytes += meta.size ?: 0L
+                        }
+                    }
                 }
             }
         }

@@ -2,6 +2,44 @@ package core.download
 
 import core.source.SourcePage
 
+object DownloadLocationPresets {
+    const val INTERNAL = "Internal Storage / Dokuha"
+    const val CACHE = "App Cache / Temporary"
+    const val EXTERNAL = "External App Storage"
+
+    val all: List<String> = listOf(INTERNAL, CACHE, EXTERNAL)
+}
+
+internal fun isValidImageBytes(data: ByteArray): Boolean {
+    if (data.size < 4) return false
+    // JPEG: FF D8 FF
+    if (data[0] == 0xFF.toByte() && data[1] == 0xD8.toByte() && data[2] == 0xFF.toByte()) {
+        return true
+    }
+    // PNG: 89 50 4E 47
+    if (data[0] == 0x89.toByte() && data[1] == 0x50.toByte() && data[2] == 0x4E.toByte() && data[3] == 0x47.toByte()) {
+        return true
+    }
+    // GIF: 47 49 46 38
+    if (data[0] == 0x47.toByte() && data[1] == 0x49.toByte() && data[2] == 0x46.toByte() && data[3] == 0x38.toByte()) {
+        return true
+    }
+    // WebP: RIFF....WEBP
+    if (data.size >= 12 &&
+        data[0] == 0x52.toByte() &&
+        data[1] == 0x49.toByte() &&
+        data[2] == 0x46.toByte() &&
+        data[3] == 0x46.toByte() &&
+        data[8] == 0x57.toByte() &&
+        data[9] == 0x45.toByte() &&
+        data[10] == 0x42.toByte() &&
+        data[11] == 0x50.toByte()
+    ) {
+        return true
+    }
+    return false
+}
+
 internal fun detectImageExtension(data: ByteArray): String {
     if (data.size >= 4 &&
         data[0] == 0x89.toByte() &&
