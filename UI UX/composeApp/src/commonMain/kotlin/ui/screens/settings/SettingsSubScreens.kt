@@ -1146,7 +1146,7 @@ class DownloadsSettingsScreen : Screen {
                                     value = downloadLocation,
                                     onClick = {
                                         val presets = core.download.DownloadLocationPresets.all
-                                        val nextIdx = (presets.indexOf(downloadLocation) + 1) % presets.size
+val nextIdx = ((presets.indexOf(downloadLocation).coerceAtLeast(0) + 1) % presets.size)
                                         repo.setDownloadLocation(presets[nextIdx])
                                     }
                                 )
