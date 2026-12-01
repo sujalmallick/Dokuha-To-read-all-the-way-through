@@ -50,7 +50,7 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [33], qualifiers = "w420dp-h920dp-xhdpi")
-class Pr2LibraryAndMainTabTest {
+class LibraryAndCategorySheetsUiTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()

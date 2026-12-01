@@ -44,7 +44,7 @@ import ui.theme.ThemeMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
-class Pr8SettingsMoreTest {
+class SettingsAndMoreUiTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()

@@ -38,7 +38,7 @@ import kotlin.test.assertNull
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class Pr0CrashFixesUiTest {
+class UiEdgeCaseSafetyTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
