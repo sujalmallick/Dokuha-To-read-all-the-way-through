@@ -61,7 +61,7 @@ import ui.components.ReaderResetOverridesControl
 import ui.components.ReaderScopeToggle
 import ui.components.SettingLabelWithCustomBadge
 import ui.components.adaptiveReaderSheetSurface
-import ui.glass.rememberPanelGlassState
+import ui.glass.PanelGlassState
 import ui.theme.CapsuleShape
 import kotlin.math.roundToInt
 
@@ -103,9 +103,9 @@ fun NovelSettingsSheetCard(
     readerPrefsRepository: ReaderPrefsRepository? = null,
     scope: ReaderSettingsScope = ReaderSettingsScope.ALL_TITLES,
     onScopeChanged: (ReaderSettingsScope) -> Unit = {},
+    glassState: PanelGlassState? = null,
     modifier: Modifier = Modifier
 ) {
-    val glassState = rememberPanelGlassState()
     val repo = settingsRepository ?: remember { FakeSettingsRepository() }
     val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
     val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }

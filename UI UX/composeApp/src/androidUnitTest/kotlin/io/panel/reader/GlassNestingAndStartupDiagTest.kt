@@ -147,4 +147,154 @@ class GlassNestingAndStartupDiagTest {
             koinApp.close()
         }
     }
+
+    @Test
+    fun updatesScreen_withSharedGlassState_doesNotRegisterDuplicateGlassSource() {
+        lateinit var sharedState: PanelGlassState
+        composeTestRule.setContent {
+            PanelTheme {
+                sharedState = rememberPanelGlassState()
+                Box(modifier = Modifier.fillMaxSize().glassSource(sharedState)) {
+                    ui.screens.updates.UpdatesScreenContent(
+                        updateGroups = emptyList(),
+                        onOpenManga = {},
+                        onResumeChapter = { _, _ -> },
+                        onTabSelected = {},
+                        showBottomBar = false,
+                        sharedGlassState = sharedState
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        assertEquals(
+            "UpdatesScreenContent must not add a nested glassSource when sharedGlassState is provided",
+            1,
+            sharedState.liquidState.liquefiables.size
+        )
+    }
+
+    @Test
+    fun browseScreen_withSharedGlassState_doesNotRegisterDuplicateGlassSource() {
+        lateinit var sharedState: PanelGlassState
+        val repository = FakePanelRepository()
+        composeTestRule.setContent {
+            PanelTheme {
+                sharedState = rememberPanelGlassState()
+                Box(modifier = Modifier.fillMaxSize().glassSource(sharedState)) {
+                    ui.screens.browse.BrowseScreenContent(
+                        sources = emptyList(),
+                        trending = emptyList(),
+                        repository = repository,
+                        onOpenSource = {},
+                        onSeeAllSources = {},
+                        onOpenManga = {},
+                        onTabSelected = {},
+                        showBottomBar = false,
+                        sharedGlassState = sharedState
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        assertEquals(
+            "BrowseScreenContent must not add a nested glassSource when sharedGlassState is provided",
+            1,
+            sharedState.liquidState.liquefiables.size
+        )
+    }
+
+    @Test
+    fun moreScreen_withSharedGlassState_doesNotRegisterDuplicateGlassSource() {
+        lateinit var sharedState: PanelGlassState
+        composeTestRule.setContent {
+            PanelTheme {
+                sharedState = rememberPanelGlassState()
+                Box(modifier = Modifier.fillMaxSize().glassSource(sharedState)) {
+                    ui.screens.more.MoreScreenContent(
+                        profile = data.profile.UserProfile(name = "Reader"),
+                        themeModeName = "System",
+                        cacheSize = "0 MB",
+                        onOpenProfile = {},
+                        onNavigateAppearance = {},
+                        onNavigateReader = {},
+                        onNavigateLibrary = {},
+                        onNavigateDownloads = {},
+                        onNavigateSources = {},
+                        onNavigateBackup = {},
+                        onNavigateStorage = {},
+                        onNavigateAbout = {},
+                        onTabSelected = {},
+                        showBottomBar = false,
+                        sharedGlassState = sharedState
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        assertEquals(
+            "MoreScreenContent must not add a nested glassSource when sharedGlassState is provided",
+            1,
+            sharedState.liquidState.liquefiables.size
+        )
+    }
+
+    @Test
+    fun sourceDetailScreen_topBarButtonsRenderWithoutNestedGlassSampling() {
+        val repository = FakePanelRepository()
+        var backClicked = false
+        composeTestRule.setContent {
+            PanelTheme {
+                ui.screens.browse.SourceDetailScreenContent(
+                    sourceInfo = core.source.SourceInfo(
+                        id = "1",
+                        name = "Test Source",
+                        type = "Manga",
+                        languages = listOf("EN")
+                    ),
+                    repository = repository,
+                    onBack = { backClicked = true },
+                    onOpenManga = {}
+                )
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Filter source").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back").performClick()
+        assertTrue(backClicked)
+    }
+
+    @Test
+    fun readerAndNovelSettingsSheetCards_renderWithDefaultNullGlassState() {
+        composeTestRule.setContent {
+            PanelTheme {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    ui.screens.novelreader.NovelSettingsSheetCard(
+                        settingsRepository = FakeSettingsRepository()
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Novel Settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun readerSettingsSheetCard_rendersWithDefaultNullGlassState() {
+        composeTestRule.setContent {
+            PanelTheme {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    ui.screens.webtoonreader.ReaderSettingsSheetCard(
+                        settingsRepository = FakeSettingsRepository()
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Reading Settings").assertIsDisplayed()
+    }
 }

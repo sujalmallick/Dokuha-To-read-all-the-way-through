@@ -221,11 +221,12 @@ fun UpdatesScreenContent(
     onClearAllHistory: () -> Unit = {},
     onTabSelected: (PanelTab) -> Unit,
     showBottomBar: Boolean = true,
+    sharedGlassState: ui.glass.PanelGlassState? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
-    val glassState = rememberPanelGlassState()
+    val glassState = sharedGlassState ?: rememberPanelGlassState()
     val listState = rememberLazyListState()
     BindGlassScrollState(glassState, listState)
     var selectedTab by rememberSaveable { mutableStateOf("Updates") }
@@ -294,7 +295,7 @@ fun UpdatesScreenContent(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .glassSource(glassState),
+                .let { if (sharedGlassState == null) it.glassSource(glassState) else it },
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(
                 start = 20.dp,
@@ -340,7 +341,7 @@ fun UpdatesScreenContent(
                                 contentDescription = "Refresh updates",
                                 size = 48.dp,
                                 iconSize = 20.dp,
-                                glassState = glassState,
+                                glassState = null,
                                 modifier = Modifier.graphicsLayer {
                                     rotationZ = if (isRefreshingUpdates) spinAngle else 0f
                                 },

@@ -78,7 +78,7 @@ import ui.components.ReaderResetOverridesControl
 import ui.components.ReaderScopeToggle
 import ui.components.SettingLabelWithCustomBadge
 import ui.components.adaptiveReaderSheetSurface
-import ui.glass.rememberPanelGlassState
+import ui.glass.PanelGlassState
 import ui.theme.CapsuleShape
 import ui.theme.PanelTheme
 
@@ -122,9 +122,9 @@ fun ReaderSettingsSheetCard(
     settingsRepository: SettingsRepository? = null,
     titleKey: String? = null,
     readerPrefsRepository: ReaderPrefsRepository? = null,
+    glassState: PanelGlassState? = null,
     modifier: Modifier = Modifier
 ) {
-    val glassState = rememberPanelGlassState()
     val repo = settingsRepository ?: remember { FakeSettingsRepository() }
     val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
     val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
