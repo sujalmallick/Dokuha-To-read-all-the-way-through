@@ -119,39 +119,27 @@ class JsEngine {
         }
     }
 
-    fun setGlobalFunction(name: String, block: (List<Any?>) -> Any?) {
+    suspend fun setGlobalFunction(name: String, block: (List<Any?>) -> Any?) = mutex.withLock {
         val qjs = quickJs ?: error("JsEngine is closed")
         syncFunctions[name] = block
         val escapedName = name.replace("'", "\\'")
         val bridgeScript = "globalThis['$escapedName'] = function(...args) { return JSON.parse(__dokuha_dispatch('$escapedName', JSON.stringify(args))).v; };"
-        kotlinx.coroutines.runBlocking {
-            mutex.withLock {
-                qjs.evaluate<Any?>(bridgeScript)
-            }
-        }
+        qjs.evaluate<Any?>(bridgeScript)
     }
 
-    fun setGlobalAsyncFunction(name: String, block: suspend (List<Any?>) -> Any?) {
+    suspend fun setGlobalAsyncFunction(name: String, block: suspend (List<Any?>) -> Any?) = mutex.withLock {
         val qjs = quickJs ?: error("JsEngine is closed")
         asyncFunctions[name] = block
         val escapedName = name.replace("'", "\\'")
         val bridgeScript = "globalThis['$escapedName'] = async function(...args) { return JSON.parse(await __dokuha_dispatchAsync('$escapedName', JSON.stringify(args))).v; };"
-        kotlinx.coroutines.runBlocking {
-            mutex.withLock {
-                qjs.evaluate<Any?>(bridgeScript)
-            }
-        }
+        qjs.evaluate<Any?>(bridgeScript)
     }
 
-    fun setGlobalVariable(name: String, jsonValue: String) {
+    suspend fun setGlobalVariable(name: String, jsonValue: String) = mutex.withLock {
         val qjs = quickJs ?: error("JsEngine is closed")
         val escapedName = name.replace("'", "\\'")
         val script = "globalThis['$escapedName'] = $jsonValue;"
-        kotlinx.coroutines.runBlocking {
-            mutex.withLock {
-                qjs.evaluate<Any?>(script)
-            }
-        }
+        qjs.evaluate<Any?>(script)
     }
 
     suspend fun callFunction(functionName: String, vararg args: Any?): String = mutex.withLock {
