@@ -50,6 +50,11 @@ Jump between a title's comic/manhwa adaptation and its counterpart webnovel from
 - **Two-Stage Cloudflare Resolution**: Silent headless `WebView` (Android) / off-screen `WKWebView` (iOS) clearance plus an interactive `ChallengeWebView` fallback.
 - **Persistent Diagnostics**: Rolling multiplatform log persistence (`Okio`) with an in-app Log Viewer (`LogViewerScreen`).
 
+### Library & Personalization
+- **Separate Favorites & Library**: Toggle **Favorites** (`cat-favorites`) independently from library membership across Title Details and Library cards.
+- **Minimal Library Cards**: Clean unread-count cover badges, thin bottom progress bars, and a full-width **"The next chapter awaits"** resume card.
+- **Pixel-Art Profile Avatars**: Choose between initials or custom 12×12 pixel-art avatars (`Ronin`, `Kitsune`, `Mage`, `Cat`, `Knight`) in Profile Settings.
+
 ### Privacy by Architecture & Build Memory
 - **Hardware-Backed Encryption**: Tracker tokens and credentials use Android KeyStore and Apple Keychain.
 - **Direct Cloud Sync**: Connect directly to AniList, MyAnimeList, and Kitsu with zero intermediary servers.
@@ -75,7 +80,7 @@ Jump between a title's comic/manhwa adaptation and its counterpart webnovel from
     <td align="center" width="33%">
       <img src="composeApp/screenshots/02_library.png" alt="Library Screen" width="100%" /><br />
       <b>Dynamic Library</b><br />
-      Quick-resume glass card and manga grid
+      Quick-resume hero card, Favorites, and minimal grid
     </td>
     <td align="center" width="33%">
       <img src="composeApp/screenshots/03_title_details.png" alt="Title Details Screen" width="100%" /><br />
@@ -114,7 +119,7 @@ Jump between a title's comic/manhwa adaptation and its counterpart webnovel from
     <td align="center" width="25%">
       <img src="composeApp/screenshots/07_browse.png" alt="Browse Hub" width="100%" /><br />
       <b>Browse Hub</b><br />
-      Live search and filter bottom sheet
+      Minimal discovery layout, search, and filters
     </td>
     <td align="center" width="25%">
       <img src="composeApp/screenshots/08_extensions.png" alt="Extensions" width="100%" /><br />
@@ -141,12 +146,12 @@ Jump between a title's comic/manhwa adaptation and its counterpart webnovel from
     <td align="center" width="25%">
       <img src="composeApp/screenshots/11_profile.png" alt="Profile" width="100%" /><br />
       <b>Reader Profile</b><br />
-      Reading statistics and linked trackers
+      Pixel-art avatars, stats, and linked trackers
     </td>
     <td align="center" width="25%">
       <img src="composeApp/screenshots/12_more_hub.png" alt="More Hub" width="100%" /><br />
       <b>More Hub</b><br />
-      Profile card and preferences index
+      Pixel-art profile card and preferences index
     </td>
     <td align="center" width="25%">
       <img src="composeApp/screenshots/13_appearance_settings.png" alt="Appearance Settings" width="100%" /><br />

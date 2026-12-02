@@ -345,7 +345,8 @@ class ScreenshotsTest {
             name = "Reader",
             memberSince = "Member since November 2026",
             avatarColorHex = 0xFF38BDF8,
-            initials = "R"
+            initials = "R",
+            avatarId = "pixel_kitsune"
         )
         val stats = ReadingStats(
             chaptersRead = 0,
@@ -391,7 +392,8 @@ class ScreenshotsTest {
             name = "Reader",
             memberSince = "Member since November 2026",
             avatarColorHex = 0xFF38BDF8,
-            initials = "R"
+            initials = "R",
+            avatarId = "pixel_kitsune"
         )
 
         composeTestRule.setContent {
