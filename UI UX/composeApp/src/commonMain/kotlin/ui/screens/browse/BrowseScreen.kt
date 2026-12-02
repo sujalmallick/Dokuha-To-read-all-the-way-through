@@ -110,8 +110,16 @@ class BrowseScreen : Screen {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val repository: PanelRepository = koinInject()
+        val settingsRepository: data.settings.SettingsRepository = koinInject()
 
-        val sources by repository.getSources().collectAsState(initial = emptyList())
+        val rawSources by repository.getSources().collectAsState(initial = emptyList())
+        val languageFilters by settingsRepository.languageFilters.collectAsState()
+        val showNsfw by settingsRepository.showNsfw.collectAsState()
+        val sources = remember(rawSources, languageFilters, showNsfw) {
+            rawSources.filter {
+                core.source.matchesSourceContentFilters(it.languages, it.isNsfw, languageFilters, showNsfw)
+            }
+        }
         val trending by repository.getTrending().collectAsState(initial = emptyList())
 
         BrowseScreenContent(

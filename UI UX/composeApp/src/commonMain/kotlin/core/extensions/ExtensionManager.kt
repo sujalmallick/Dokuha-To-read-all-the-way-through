@@ -584,6 +584,22 @@ class ExtensionManager(
     private fun storageManifestKey(id: String) = "dokuha_ext_manifest_$id"
 
     /**
+     * Returns total persisted UTF-8 byte size of all installed extension manifests/scripts.
+     */
+    fun getInstalledExtensionsStorageBytes(): Long {
+        var totalBytes = 0L
+        for (ext in _installedExtensions.value) {
+            val raw = storage.getString(storageManifestKey(ext.id), "")
+            totalBytes += if (raw.isNotEmpty()) {
+                raw.encodeToByteArray().size.toLong()
+            } else {
+                json.encodeToString(ext).encodeToByteArray().size.toLong()
+            }
+        }
+        return totalBytes
+    }
+
+    /**
      * Extracts extension manifest metadata from a single .js bundle.
      */
     suspend fun extractManifest(script: String): JsExtensionManifest? {

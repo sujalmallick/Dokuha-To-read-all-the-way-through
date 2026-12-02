@@ -800,13 +800,10 @@ fun GlobalReaderSettingsScreenContent(
                                 valueDisplay = "${(brightness * 100).roundToInt()}%"
                             )
                             SettingsSeparator()
-                            // Crop borders: shown disabled with plain text "Coming soon" (no badge)
                             SettingsRow.Toggle(
                                 title = "Crop borders",
                                 checked = cropBorders,
-                                onCheckedChange = onToggleCropBorders,
-                                enabled = false,
-                                disabledNotice = "Coming soon"
+                                onCheckedChange = onToggleCropBorders
                             )
                             SettingsSeparator()
                             SettingsRow.Toggle(
@@ -951,18 +948,24 @@ class LibrarySettingsScreen : Screen {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val repo: SettingsRepository = koinInject()
+        val categoryRepo: data.library.CategoryRepository = koinInject()
 
         val defaultCategory by repo.defaultCategory.collectAsState()
+        val categories by categoryRepo.categories.collectAsState()
         val showUnreadCount by repo.showUnreadCount.collectAsState()
         val updateOnAppLaunch by repo.updateOnAppLaunch.collectAsState()
         val updateInterval by repo.updateInterval.collectAsState()
 
         var isIntervalSheetVisible by rememberSaveable { mutableStateOf(false) }
+        var isDefaultCategorySheetVisible by rememberSaveable { mutableStateOf(false) }
         val scrollState = rememberLazyListState()
         val tokens = LocalGlassTokens.current
 
         PlatformBackHandler(enabled = isIntervalSheetVisible) {
             isIntervalSheetVisible = false
+        }
+        PlatformBackHandler(enabled = isDefaultCategorySheetVisible) {
+            isDefaultCategorySheetVisible = false
         }
 
         Box(
@@ -984,7 +987,12 @@ class LibrarySettingsScreen : Screen {
                         SectionHeader(text = "Shelves & Badges")
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                             SettingsGroup {
-                                // TODO: restore Default Category picker after #20 CategoryRepository persistence
+                                SettingsRow.Navigation(
+                                    title = "Default category",
+                                    value = defaultCategory,
+                                    onClick = { isDefaultCategorySheetVisible = true }
+                                )
+                                SettingsSeparator()
                                 SettingsRow.Toggle(
                                     title = "Show unread count",
                                     subtitle = "Displays numeric unread chapter count on covers",
@@ -1005,9 +1013,7 @@ class LibrarySettingsScreen : Screen {
                                 SettingsRow.Toggle(
                                     title = "Update on app launch",
                                     checked = updateOnAppLaunch,
-                                    onCheckedChange = { repo.setUpdateOnAppLaunch(it) },
-                                    enabled = false,
-                                    disabledNotice = "Not available yet"
+                                    onCheckedChange = { repo.setUpdateOnAppLaunch(it) }
                                 )
                                 SettingsSeparator()
                                 SettingsRow.Navigation(
@@ -1074,6 +1080,57 @@ class LibrarySettingsScreen : Screen {
                                     color = if (interval == updateInterval) primaryColor else MaterialTheme.colorScheme.onSurface
                                 )
                                 if (interval == updateInterval) {
+                                    Text("✓", color = primaryColor, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isDefaultCategorySheetVisible) {
+                val categoryOptions = remember(categories) {
+                    (listOf("Default") + categories.map { it.name }).distinct()
+                }
+                ModalBottomSheet(
+                    onDismissRequest = { isDefaultCategorySheetVisible = false },
+                    sheetState = rememberModalBottomSheetState(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = BottomSheetShape
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(20.dp)
+                    ) {
+                        Text(
+                            text = "Default Category",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        categoryOptions.forEach { categoryName ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clickable(role = Role.Button) {
+                                        repo.setDefaultCategory(categoryName)
+                                        isDefaultCategorySheetVisible = false
+                                    }
+                                    .padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val primaryColor = MaterialTheme.colorScheme.primary
+                                Text(
+                                    text = categoryName,
+                                    fontSize = 15.sp,
+                                    color = if (categoryName == defaultCategory) primaryColor else MaterialTheme.colorScheme.onSurface
+                                )
+                                if (categoryName == defaultCategory) {
                                     Text("✓", color = primaryColor, fontWeight = FontWeight.Bold)
                                 }
                             }
@@ -1325,9 +1382,7 @@ class SourcesSettingsScreen : Screen {
                                     SettingsRow.Toggle(
                                         title = lang.second,
                                         checked = isChecked,
-                                        onCheckedChange = { repo.toggleLanguageFilter(lang.first) },
-                                        enabled = false,
-                                        disabledNotice = "Not available yet"
+                                        onCheckedChange = { repo.toggleLanguageFilter(lang.first) }
                                     )
                                     SettingsSeparator()
                                 }
@@ -1335,9 +1390,7 @@ class SourcesSettingsScreen : Screen {
                                     title = "Show NSFW sources",
                                     subtitle = "Off by default • 18+ content filters",
                                     checked = showNsfw,
-                                    onCheckedChange = { repo.setShowNsfw(it) },
-                                    enabled = false,
-                                    disabledNotice = "Not available yet"
+                                    onCheckedChange = { repo.setShowNsfw(it) }
                                 )
                             }
                         }
@@ -1659,6 +1712,17 @@ class BackupSettingsScreen : Screen {
 // ==========================================
 // 7. STORAGE SETTINGS SCREEN (MINIMAL & MODERN)
 // ==========================================
+internal fun formatExtensionStorageBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 KB"
+    val kb = bytes / 1024.0
+    if (kb < 1024.0) {
+        val roundedKb = kb.roundToInt().coerceAtLeast(1)
+        return "$roundedKb KB"
+    }
+    val mbTenths = ((kb / 1024.0) * 10).roundToInt()
+    return "${mbTenths / 10}.${mbTenths % 10} MB"
+}
+
 class StorageSettingsScreen : Screen {
     @Composable
     override fun Content() {
@@ -1680,6 +1744,11 @@ class StorageSettingsScreen : Screen {
         val freeGbText = "${freeGb.toInt()} GB free of ${storageStats.totalGb.toInt()} GB"
 
         val panelRepository: data.mock.PanelRepository = koinInject()
+        val extensionManager: core.extensions.ExtensionManager = koinInject()
+        val installedExtensions by extensionManager.installedExtensions.collectAsState()
+        val extensionStorageLabel = remember(installedExtensions) {
+            formatExtensionStorageBytes(extensionManager.getInstalledExtensionsStorageBytes())
+        }
         val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         val scrollState = rememberLazyListState()
         val tokens = LocalGlassTokens.current
@@ -1824,7 +1893,16 @@ class StorageSettingsScreen : Screen {
                                     actionLabel = "Clear",
                                     onAction = { isClearHistoryDialogVisible = true }
                                 )
-                                // TODO: restore Installed Extensions size row once real JS storage size is measured
+                                SettingsSeparator()
+
+                                // Row 3: Installed Extensions
+                                StorageActionRow(
+                                    title = "Installed Extensions",
+                                    subtitle = "${installedExtensions.size} extension${if (installedExtensions.size == 1) "" else "s"} stored locally",
+                                    sizeLabel = extensionStorageLabel,
+                                    actionLabel = "Manage",
+                                    onAction = { navigator.push(ui.screens.extensions.ExtensionsScreen()) }
+                                )
                             }
                         }
                         Spacer(modifier = Modifier.height(20.dp))

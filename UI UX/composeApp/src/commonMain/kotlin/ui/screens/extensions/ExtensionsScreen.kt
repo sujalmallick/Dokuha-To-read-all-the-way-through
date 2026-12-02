@@ -125,7 +125,11 @@ class ExtensionsScreen : Screen {
         val repository: ExtensionRepository = koinInject()
         val panelRepository: PanelRepository = koinInject()
         val extensionManager: ExtensionManager = koinInject()
+        val settingsRepository: data.settings.SettingsRepository = koinInject()
         val coroutineScope = rememberCoroutineScope()
+
+        val languageFilters by settingsRepository.languageFilters.collectAsState()
+        val showNsfw by settingsRepository.showNsfw.collectAsState()
 
         val installedExts by extensionManager.installedExtensions.collectAsState(initial = emptyList())
         val availableCatalog by extensionManager.availableExtensions.collectAsState(initial = emptyList())
@@ -248,8 +252,19 @@ class ExtensionsScreen : Screen {
             )
         }
 
+        val filteredExtensions = remember(effectiveExtensions, languageFilters, showNsfw) {
+            effectiveExtensions.filter { ext ->
+                core.source.matchesSourceContentFilters(
+                    languages = listOf(ext.lang),
+                    isNsfw = ext.isNsfw,
+                    languageFilters = languageFilters,
+                    showNsfw = showNsfw
+                )
+            }
+        }
+
         ExtensionsScreenContent(
-            extensions = effectiveExtensions,
+            extensions = filteredExtensions,
             extensionRepository = repository,
             initError = initError,
             onInstall = { ext ->

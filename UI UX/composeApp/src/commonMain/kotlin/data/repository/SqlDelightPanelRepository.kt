@@ -481,7 +481,8 @@ class SqlDelightPanelRepository(
                     name = src.name,
                     type = type,
                     languages = listOf(src.lang.uppercase()),
-                    iconUrl = iconUrl
+                    iconUrl = iconUrl,
+                    isNsfw = src.isNsfw
                 )
             }
         }
