@@ -99,6 +99,7 @@ import ui.components.glass.GlassStyle
 import ui.components.glass.GlassSurface
 import ui.glass.GlassQuality
 import ui.glass.GlassSurfaceContext
+import ui.glass.PanelGlassState
 import ui.theme.CapsuleShape
 import ui.theme.StatusOngoingGreen
 import kotlin.math.roundToInt
@@ -159,7 +160,8 @@ internal fun LibraryV2HeaderRow(
     onCategorySelected: (String) -> Unit,
     onEditCategoriesClick: () -> Unit,
     modifier: Modifier = Modifier,
-    userProfile: UserProfile? = null
+    userProfile: UserProfile? = null,
+    glassState: PanelGlassState? = null
 ) {
     val tokens = LocalGlassTokens.current
     val profileA11y = stringResource(Res.string.library_profile_a11y)
@@ -235,7 +237,8 @@ internal fun LibraryV2HeaderRow(
                         shape = CapsuleShape,
                         style = GlassStyle.CLEAR,
                         context = GlassSurfaceContext.STANDARD,
-                        forcedQuality = GlassQuality.BALANCED,
+                        glassState = glassState,
+                        isHoveredOrFocused = true,
                         modifier = Modifier
                             .defaultMinSize(minHeight = 40.dp)
                             .clip(CapsuleShape)
@@ -266,7 +269,8 @@ internal fun LibraryV2HeaderRow(
                     shape = chipShape,
                     style = GlassStyle.CLEAR,
                     context = GlassSurfaceContext.STANDARD,
-                    forcedQuality = GlassQuality.BALANCED,
+                    glassState = glassState,
+                    isHoveredOrFocused = true,
                     modifier = Modifier
                         .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp)
                         .clip(chipShape)
@@ -299,7 +303,8 @@ internal fun LibraryV2GreetingRow(
     onOpenFilter: () -> Unit,
     onEnterSelection: () -> Unit,
     onToggleSearch: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    glassState: PanelGlassState? = null
 ) {
     val fontScale = LocalDensity.current.fontScale
     var overflowExpanded by remember { mutableStateOf(false) }
@@ -339,6 +344,7 @@ internal fun LibraryV2GreetingRow(
                     LibraryRoundedIconButton(
                         icon = Icons.Default.MoreVert,
                         contentDescription = stringResource(Res.string.library_more_actions_a11y),
+                        glassState = glassState,
                         onClick = { overflowExpanded = true }
                     )
                     DropdownMenu(
@@ -385,6 +391,7 @@ internal fun LibraryV2GreetingRow(
                         LibraryRoundedIconButton(
                             icon = Icons.Default.FilterList,
                             contentDescription = "Filter library",
+                            glassState = glassState,
                             onClick = onOpenFilter
                         )
                         if (hasActiveFilter) {
@@ -402,11 +409,13 @@ internal fun LibraryV2GreetingRow(
                     LibraryRoundedIconButton(
                         icon = Icons.Default.Checklist,
                         contentDescription = "Select titles",
+                        glassState = glassState,
                         onClick = onEnterSelection
                     )
                     LibraryRoundedIconButton(
                         icon = if (isSearchActive) Icons.Default.Close else Icons.Default.Search,
                         contentDescription = if (isSearchActive) "Close search" else "Search library",
+                        glassState = glassState,
                         onClick = onToggleSearch
                     )
                 }
@@ -421,7 +430,8 @@ internal fun LibraryRoundedIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = LocalGlassTokens.current.textOnGlass
+    tint: Color = LocalGlassTokens.current.textOnGlass,
+    glassState: PanelGlassState? = null
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(
@@ -436,7 +446,8 @@ internal fun LibraryRoundedIconButton(
             shape = shape,
             style = GlassStyle.CLEAR,
             context = GlassSurfaceContext.STANDARD,
-            forcedQuality = GlassQuality.BALANCED,
+            glassState = glassState,
+            isHoveredOrFocused = true,
             modifier = Modifier.size(38.dp)
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -562,7 +573,8 @@ internal fun LibraryV2HeroCard(
     onMarkRead: () -> Unit,
     onRemove: () -> Unit,
     onResume: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    glassState: PanelGlassState? = null
 ) {
     val tokens = LocalGlassTokens.current
     val cardShape = RoundedCornerShape(22.dp)
@@ -580,10 +592,11 @@ internal fun LibraryV2HeroCard(
 
     GlassSurface(
         shape = cardShape,
-        style = GlassStyle.REGULAR,
+        style = GlassStyle.CLEAR,
         context = GlassSurfaceContext.STANDARD,
         backdropHint = GlassBackdropHint.OVER_BRIGHT_ART,
-        forcedQuality = GlassQuality.BALANCED,
+        glassState = glassState,
+        isHoveredOrFocused = true,
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
@@ -592,7 +605,6 @@ internal fun LibraryV2HeroCard(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.62f))
         ) {
             val compactHero = maxWidth < 330.dp
             val coverWidth = if (compactHero) 72.dp else 88.dp

@@ -153,7 +153,26 @@ fun GlassButton(
             Box(
                 modifier = baseModifier
                     .clip(shape)
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(MaterialTheme.colorScheme.primary)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.22f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.14f)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 0.9.dp,
+                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.42f),
+                                Color.White.copy(alpha = 0.08f)
+                            )
+                        ),
+                        shape = shape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 buttonContent()

@@ -109,9 +109,10 @@ fun GlassBottomDock(
                 .fillMaxWidth()
                 .heightIn(min = 64.dp),
             shape = CapsuleShape,
-            style = GlassStyle.REGULAR,
+            style = GlassStyle.CLEAR,
             context = GlassSurfaceContext.STANDARD,
             glassState = glassState,
+            isHoveredOrFocused = true,
             forcedQuality = forcedQuality
         ) {
             Box(

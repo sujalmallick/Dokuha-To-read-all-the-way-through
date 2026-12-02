@@ -255,8 +255,10 @@ fun LibraryScreenContent(
     }
 
     val glassState = sharedGlassState ?: rememberPanelGlassState()
+    val bgGlassState = rememberPanelGlassState()
     val gridState = rememberLazyGridState()
     BindGlassScrollState(glassState, gridState)
+    BindGlassScrollState(bgGlassState, gridState)
 
     val categories by catRepo.categories.collectAsState()
     val selectedCategory by catRepo.selectedCategory.collectAsState()
@@ -494,20 +496,28 @@ fun LibraryScreenContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Subtle top ambient gradient using theme accent tokens (zero hardcoded hex)
+        // Sibling background layer as glass source (never an ancestor of glassSurface)
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(260.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            Color.Transparent
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .glassSource(bgGlassState)
+        ) {
+            // Subtle top ambient gradient using theme accent tokens (zero hardcoded hex)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                Color.Transparent
+                            )
                         )
                     )
-                )
-        )
+            )
+        }
 
         // Main scrollable content (glass sampling source only when standalone, not nested under MainTabScreen's glassSource)
         LazyVerticalGrid(
@@ -588,6 +598,7 @@ fun LibraryScreenContent(
                             selectedCategory = categoryName,
                             onOpenProfile = onOpenProfile,
                             userProfile = userProfile,
+                            glassState = bgGlassState,
                             onCategorySelected = { name ->
                                 val found = categories.find { it.name == name }
                                 if (found != null) {
@@ -607,6 +618,7 @@ fun LibraryScreenContent(
                             subtitleText = stringResource(Res.string.library_greeting_subtitle),
                             hasActiveFilter = libraryFilter.isActive,
                             isSearchActive = isSearchActive,
+                            glassState = bgGlassState,
                             onOpenFilter = { isFilterSheetVisible = true },
                             onEnterSelection = { isSelectionMode = true },
                             onToggleSearch = {
@@ -716,6 +728,7 @@ fun LibraryScreenContent(
                                 stats = libraryStats[heroManga.url],
                                 isIncognito = isIncognito,
                                 isFavorite = isHeroFav,
+                                glassState = bgGlassState,
                                 onToggleFavorite = { toggleFavoriteCategory(heroManga) },
                                 onAssignCategory = { singleMoveTargetUrls = setOf(heroManga.url) },
                                 onOpen = { onOpenManga(heroManga) },
@@ -775,10 +788,12 @@ fun LibraryScreenContent(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     val hasQuery = searchQuery.isNotBlank()
                     GlassSurface(
-                        shape = RoundedCornerShape(18.dp),
-                        style = GlassStyle.REGULAR,
+                        shape = RoundedCornerShape(20.dp),
+                        style = GlassStyle.CLEAR,
                         context = GlassSurfaceContext.STANDARD,
-                        forcedQuality = GlassQuality.BALANCED,
+                        glassState = bgGlassState,
+                        isHoveredOrFocused = true,
+                        forcedQuality = GlassQuality.FULL,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = if (isNewUserEmpty) 32.dp else 4.dp)
@@ -1015,7 +1030,7 @@ fun LibraryScreenContent(
             PanelBottomNavBar(
                 selectedTab = PanelTab.LIBRARY,
                 onTabSelected = onTabSelected,
-                glassState = null,
+                glassState = bgGlassState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
