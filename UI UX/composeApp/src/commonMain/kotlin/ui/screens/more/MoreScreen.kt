@@ -236,21 +236,14 @@ fun MoreScreenContent(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
+                                ui.components.ProfileAvatarContent(
+                                    profile = profile,
+                                    initialsFontSize = 20.sp,
                                     modifier = Modifier
                                         .size(54.dp)
                                         .clip(CircleShape)
-                                        .background(Color(profile.avatarColorHex))
-                                        .border(1.5.dp, tokens.borderMid, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = profile.initials,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
+                                        .border(1.5.dp, tokens.borderMid, CircleShape)
+                                )
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(

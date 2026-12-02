@@ -409,6 +409,22 @@ fun LibraryScreenContent(
         }
     }
 
+    val toggleFavoriteCategory: (SourceManga) -> Unit = { manga ->
+        val isFav = "cat-favorites" in catRepo.mangaCategoryMappings.value[manga.url].orEmpty()
+        if (isFav) {
+            catRepo.batchRemoveFromCategory(setOf(manga.url), "cat-favorites")
+        } else {
+            catRepo.batchAssignCategory(setOf(manga.url), "cat-favorites")
+        }
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = if (isFav) "Removed \"${manga.title}\" from Favorites" else "Added \"${manga.title}\" to Favorites",
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
+
     val removeSingleMangaWithUndo: (SourceManga) -> Unit = { manga ->
         val previousCats = catRepo.mangaCategoryMappings.value[manga.url].orEmpty()
         coroutineScope.launch {
@@ -687,13 +703,14 @@ fun LibraryScreenContent(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(10.dp))
+                            val isHeroFav = "cat-favorites" in (mappings[heroManga.url] ?: emptySet())
                             LibraryV2HeroCard(
                                 manga = heroManga,
                                 chapter = heroChapter,
                                 stats = libraryStats[heroManga.url],
                                 isIncognito = isIncognito,
-                                isFavorite = true,
-                                onToggleFavorite = { removeSingleMangaWithUndo(heroManga) },
+                                isFavorite = isHeroFav,
+                                onToggleFavorite = { toggleFavoriteCategory(heroManga) },
                                 onAssignCategory = { singleMoveTargetUrls = setOf(heroManga.url) },
                                 onOpen = { onOpenManga(heroManga) },
                                 onMarkRead = { markSingleMangaRead(heroManga) },
@@ -886,6 +903,7 @@ fun LibraryScreenContent(
                 // Side-by-side Large Cover Grid View (V2 default)
                 itemsIndexed(filteredLibraryItems, key = { _, manga -> manga.url }) { _, manga ->
                     val isSelected = manga.url in selectedMangaUrls
+                    val isMangaFav = "cat-favorites" in (mappings[manga.url] ?: emptySet())
                     LibraryV2GridCard(
                         manga = manga,
                         stats = libraryStats[manga.url],
@@ -893,8 +911,8 @@ fun LibraryScreenContent(
                         isSelectionMode = isSelectionMode,
                         showUnreadBadge = showUnreadCount,
                         isIncognito = isIncognito,
-                        isFavorite = true,
-                        onToggleFavorite = { removeSingleMangaWithUndo(manga) },
+                        isFavorite = isMangaFav,
+                        onToggleFavorite = { toggleFavoriteCategory(manga) },
                         onClick = {
                             if (isSelectionMode) {
                                 selectedMangaUrls = if (isSelected) {

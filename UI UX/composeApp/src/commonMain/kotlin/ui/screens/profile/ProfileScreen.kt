@@ -115,6 +115,9 @@ class ProfileScreen : Screen {
             onUpdateProfile = { name, colorHex ->
                 repository.updateProfile(name, colorHex)
             },
+            onUpdateProfileWithAvatar = { name, colorHex, avatarId ->
+                repository.updateProfile(name, colorHex, avatarId)
+            },
             onToggleTracker = { service ->
                 repository.toggleTrackerConnection(service)
             }
@@ -132,7 +135,8 @@ fun ProfileScreenContent(
     onBack: () -> Unit,
     onUpdateProfile: (String, Long) -> Unit,
     onToggleTracker: (data.profile.TrackerService) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUpdateProfileWithAvatar: ((String, Long, String) -> Unit)? = null
 ) {
     val scrollState = rememberLazyListState()
     var isEditSheetVisible by rememberSaveable { mutableStateOf(false) }
@@ -357,7 +361,8 @@ fun ProfileScreenContent(
             EditProfileSheet(
                 profile = profile,
                 onSave = onUpdateProfile,
-                onDismiss = { isEditSheetVisible = false }
+                onDismiss = { isEditSheetVisible = false },
+                onSaveWithAvatar = onUpdateProfileWithAvatar
             )
         }
     }

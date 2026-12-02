@@ -573,7 +573,6 @@ internal fun LibraryV2HeroCard(
         backdropHint = GlassBackdropHint.OVER_BRIGHT_ART,
         forcedQuality = GlassQuality.BALANCED,
         modifier = modifier
-            .widthIn(max = 720.dp)
             .fillMaxWidth()
             .clip(cardShape)
             .clickable(role = Role.Button, onClick = onOpen)
@@ -671,39 +670,26 @@ internal fun LibraryV2HeroCard(
                             }
                         }
 
-                        // Capsule Read button with blue-violet gradient from theme accent tokens
-                        val startAccent = lerp(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.scrim,
-                            0.18f
-                        )
-                        val endAccent = lerp(
-                            PanelAccentColors[1],
-                            MaterialTheme.colorScheme.scrim,
-                            0.25f
-                        )
-                        val readBrush = Brush.horizontalGradient(
-                            colors = listOf(startAccent, endAccent)
-                        )
+                        // Clean rounded Read button
                         Row(
                             modifier = Modifier
-                                .defaultMinSize(minWidth = if (compactHero) 76.dp else 92.dp, minHeight = 48.dp)
-                                .clip(CapsuleShape)
-                                .background(readBrush)
+                                .defaultMinSize(minWidth = if (compactHero) 76.dp else 88.dp, minHeight = 44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primary)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
-                                    indication = ripple(color = Color.White.copy(alpha = 0.2f)),
+                                    indication = ripple(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f)),
                                     role = Role.Button,
                                     onClick = onResume
                                 )
-                                .padding(horizontal = if (compactHero) 12.dp else 16.dp, vertical = 10.dp),
+                                .padding(horizontal = if (compactHero) 12.dp else 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -711,7 +697,7 @@ internal fun LibraryV2HeroCard(
                                 text = stringResource(Res.string.library_read_cta),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Clip
@@ -968,43 +954,39 @@ internal fun LibraryV2GridCard(
                         )
                     }
                 }
-            } else if ((showUnreadBadge && unreadCount != null && unreadCount > 0) || (readPercent != null && readPercent > 0)) {
-                val showRemaining = showUnreadBadge && unreadCount != null && unreadCount > 0
-                val showPercent = readPercent != null && readPercent > 0
-                Row(
+            } else if (showUnreadBadge && unreadCount != null && unreadCount > 0) {
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
-                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    if (showRemaining) {
-                        Text(
-                            text = unreadCount.toString(),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    if (showRemaining && showPercent) {
-                        Text(
-                            text = "·",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (showPercent) {
-                        Text(
-                            text = "$readPercent%",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.Bold,
-                            color = StatusOngoingGreen
-                        )
-                    }
+                    Text(
+                        text = unreadCount.toString(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            if (!isSelectionMode && readPercent != null && readPercent > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth((readPercent / 100f).coerceIn(0.02f, 1f))
+                            .height(3.dp)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
                 }
             }
 
