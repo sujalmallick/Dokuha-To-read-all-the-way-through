@@ -280,24 +280,6 @@ fun BrowseScreenContent(
             .fillMaxSize()
             .background(PanelBackground)
     ) {
-        // Ambient liquid refraction glow orbs in background
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            if (size.width <= 0f || size.height <= 0f) return@Canvas
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.08f), Color.Transparent),
-                    center = Offset(size.width * 0.85f, size.height * 0.35f),
-                    radius = (size.width * 0.65f).coerceAtLeast(1f)
-                )
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFA855F7).copy(alpha = 0.07f), Color.Transparent),
-                    center = Offset(size.width * 0.15f, size.height * 0.55f),
-                    radius = (size.width * 0.60f).coerceAtLeast(1f)
-                )
-            )
-        }
 
         // LAYER 1: Scrollable Content Layer (marked with glassSource)
         LazyColumn(
@@ -325,13 +307,13 @@ fun BrowseScreenContent(
                         color = TextPrimary,
                         letterSpacing = (-0.5).sp
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Discover stories from around the world.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Discover manga, manhwa & novels",
+                        style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     // Global Search Bar with Filter Button
                     Row(
@@ -720,17 +702,17 @@ fun BrowseScreenContent(
                     }
                 }
 
-                // Trending Now Section
+                // Trending Section
                 if (trending.isNotEmpty()) {
                     item {
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Trending Now",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
+                            text = "Trending",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = TextPrimary
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
 
                     // Trending Cards (horizontally scrollable so >3 items never squish)

@@ -76,7 +76,7 @@ private val ReaderPillInnerShape = RoundedCornerShape(10.dp)
  */
 @Composable
 fun Modifier.adaptiveReaderSheetSurface(
-    glassState: PanelGlassState? = null,
+    @Suppress("UnusedParameter") glassState: PanelGlassState? = null,
     shape: Shape
 ): Modifier {
     val tokens = LocalGlassTokens.current

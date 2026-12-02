@@ -164,12 +164,14 @@ fun matchesSourceContentFilters(
     isNsfw: Boolean,
     languageFilters: Set<String>,
     showNsfw: Boolean
-): Boolean {
-    if (!showNsfw && isNsfw) return false
-    if (languageFilters.isEmpty()) return true
-    val normalizedSelected = languageFilters.map { it.trim().lowercase() }.toSet()
-    return languages.any { lang ->
-        val normalized = lang.trim().lowercase()
-        normalized == "all" || normalized == "multi" || normalized in normalizedSelected
+): Boolean = when {
+    !showNsfw && isNsfw -> false
+    languageFilters.isEmpty() -> true
+    else -> {
+        val normalizedSelected = languageFilters.map { it.trim().lowercase() }.toSet()
+        languages.any { lang ->
+            val normalized = lang.trim().lowercase()
+            normalized == "all" || normalized == "multi" || normalized in normalizedSelected
+        }
     }
 }

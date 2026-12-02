@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
@@ -188,6 +189,9 @@ data class TitleDetailsScreen(
 
         val library by remember { repository.getLibrary("All") }.collectAsState(initial = emptyList())
         val isInLibrary = library.any { it.url == mangaUrl }
+        val categoryRepository: data.library.CategoryRepository = koinInject()
+        val categoryMappings by categoryRepository.mangaCategoryMappings.collectAsState()
+        val isFavorite = "cat-favorites" in (categoryMappings[mangaUrl] ?: emptySet())
 
         val currentManga = manga
         val adaptationManga by remember(currentManga) {
@@ -206,6 +210,7 @@ data class TitleDetailsScreen(
             isLoadingChapters = isLoadingChapters,
             downloadManager = downloadManager,
             isInLibrary = isInLibrary,
+            isFavorite = isFavorite,
             isIncognito = isIncognito,
             trackerRepository = trackerRepository,
             onRefresh = { refreshTrigger++ },
@@ -246,6 +251,7 @@ data class TitleDetailsScreen(
                     thumbnailUrl = initialThumbnailUrl,
                     sourceId = initialSourceId
                 )
+                val removingFromLibrary = isInLibrary
                 scope.launchSafe(
                     tag = "TitleDetailsScreen",
                     onError = {
@@ -254,7 +260,36 @@ data class TitleDetailsScreen(
                         }
                     }
                 ) {
-                    repository.toggleFavorite(targetManga, !isInLibrary)
+                    repository.toggleFavorite(targetManga, !removingFromLibrary)
+                    if (removingFromLibrary) {
+                        categoryRepository.batchRemoveFromCategory(setOf(mangaUrl), "cat-favorites")
+                    }
+                }
+            },
+            onToggleFavorite = {
+                val targetManga = manga ?: SourceManga(
+                    url = mangaUrl,
+                    title = initialTitle.ifBlank { "Unknown" },
+                    thumbnailUrl = initialThumbnailUrl,
+                    sourceId = initialSourceId
+                )
+                val nextFav = !isFavorite
+                scope.launchSafe(
+                    tag = "TitleDetailsScreen",
+                    onError = {
+                        scope.launchSafe("TitleDetailsScreen", onError = {}) {
+                            snackbarHostState.showSnackbar("Could not update favorites. Please try again.")
+                        }
+                    }
+                ) {
+                    if (nextFav) {
+                        if (!isInLibrary) {
+                            repository.toggleFavorite(targetManga, true)
+                        }
+                        categoryRepository.batchAssignCategory(setOf(mangaUrl), "cat-favorites")
+                    } else {
+                        categoryRepository.batchRemoveFromCategory(setOf(mangaUrl), "cat-favorites")
+                    }
                 }
             },
             snackbarHostState = snackbarHostState,
@@ -323,11 +358,13 @@ fun TitleDetailsScreenContent(
     isLoadingDetails: Boolean = false,
     isLoadingChapters: Boolean = false,
     isInLibrary: Boolean = false,
+    isFavorite: Boolean = false,
     isIncognito: Boolean = false,
     onRefresh: () -> Unit = {},
     onMarkChaptersRead: (List<String>, Boolean) -> Unit = { _, _ -> },
     onBookmarkChapter: (String, Boolean) -> Unit = { _, _ -> },
     onToggleLibrary: () -> Unit = {},
+    onToggleFavorite: () -> Unit = onToggleLibrary,
     onBack: () -> Unit,
     onReadChapter: (SourceChapter) -> Unit,
     onOpenAdaptation: (SourceManga) -> Unit = {},
@@ -601,7 +638,7 @@ fun TitleDetailsScreenContent(
                             modifier = Modifier.weight(1f)
                         )
                         ActionGlassButton(
-                            icon = Icons.Default.FavoriteBorder,
+                            icon = Icons.Default.Bookmarks,
                             text = "Track",
                             onClick = { showTrackSheet = true },
                             modifier = Modifier.weight(1f)
@@ -1056,14 +1093,14 @@ fun TitleDetailsScreenContent(
                 onClick = onBack
             )
             PanelCircleIconButton(
-                icon = if (isInLibrary) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                contentDescription = if (isInLibrary) "Remove from favorites" else "Add to favorites",
+                icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
                 size = 48.dp,
                 iconSize = 20.dp,
-                tint = if (isInLibrary) MaterialTheme.colorScheme.primary else Color.White,
+                tint = if (isFavorite) MaterialTheme.colorScheme.primary else Color.White,
                 glassState = glassState,
                 hasDimming = true,
-                onClick = onToggleLibrary
+                onClick = onToggleFavorite
             )
         }
 

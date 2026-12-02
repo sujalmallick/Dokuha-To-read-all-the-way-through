@@ -1750,43 +1750,30 @@ fun WebtoonEndOfChapterCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .clip(CapsuleShape)
-                    .background(primaryAccent.copy(alpha = 0.15f))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = "CHAPTER COMPLETE",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = primaryAccent,
-                    letterSpacing = 1.sp
-                )
-            }
-            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = "$chapterTitle Finished",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFF8FAFC)
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
             val nextLabel = if (nextChapterTitle.isNotBlank()) "Up Next: $nextChapterTitle" else "Up Next: Next Chapter"
             Text(
                 text = if (hasNextChapter) nextLabel else "You have caught up to the latest chapter",
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Normal,
-                color = Color(0xFFCBD5E1)
+                color = TextSecondary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             if (hasNextChapter) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.85f)
-                        .heightIn(min = 50.dp)
-                        .clip(CapsuleShape)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .glassPress(buttonInteraction)
                         .background(primaryAccent)
                         .clickable(
@@ -1803,7 +1790,7 @@ fun WebtoonEndOfChapterCard(
                     ) {
                         Text(
                             text = "Read Next Chapter",
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
@@ -1812,7 +1799,7 @@ fun WebtoonEndOfChapterCard(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }

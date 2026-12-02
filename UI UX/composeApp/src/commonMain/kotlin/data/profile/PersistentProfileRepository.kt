@@ -25,8 +25,10 @@ class PersistentProfileRepository(
     companion object {
         private const val KEY_PROFILE_NAME = "profile_display_name"
         private const val KEY_AVATAR_COLOR = "profile_avatar_color_hex"
+        private const val KEY_AVATAR_ID = "profile_avatar_id"
         private const val DEFAULT_NAME = "Reader"
         private const val DEFAULT_AVATAR_COLOR = 0xFF38BDF8
+        private const val DEFAULT_AVATAR_ID = "initials"
         private const val DEFAULT_MEMBER_SINCE = "Member since November 2026"
     }
 
@@ -38,13 +40,15 @@ class PersistentProfileRepository(
         rawStoredName
     }
     private val initialColor = storage.getLong(KEY_AVATAR_COLOR, DEFAULT_AVATAR_COLOR)
+    private val initialAvatarId = storage.getString(KEY_AVATAR_ID, DEFAULT_AVATAR_ID).ifBlank { DEFAULT_AVATAR_ID }
 
     private val _profile = MutableStateFlow(
         UserProfile(
             name = initialName,
             memberSince = DEFAULT_MEMBER_SINCE,
             avatarColorHex = initialColor,
-            initials = computeInitials(initialName)
+            initials = computeInitials(initialName),
+            avatarId = initialAvatarId
         )
     )
     override val profile: StateFlow<UserProfile> = _profile.asStateFlow()
@@ -84,18 +88,20 @@ class PersistentProfileRepository(
     )
     override val librarySummary: StateFlow<LibrarySummary> = _librarySummary.asStateFlow()
 
-    override fun updateProfile(name: String, avatarColorHex: Long) {
+    override fun updateProfile(name: String, avatarColorHex: Long, avatarId: String) {
         val cleanName = name.trim().ifEmpty { DEFAULT_NAME }
         val updated = _profile.value.copy(
             name = cleanName,
             avatarColorHex = avatarColorHex,
-            initials = computeInitials(cleanName)
+            initials = computeInitials(cleanName),
+            avatarId = avatarId
         )
         _profile.value = updated
 
         // Persist only user-entered fields
         storage.putString(KEY_PROFILE_NAME, cleanName)
         storage.putLong(KEY_AVATAR_COLOR, avatarColorHex)
+        storage.putString(KEY_AVATAR_ID, avatarId)
     }
 
     override fun toggleTrackerConnection(service: TrackerService) {

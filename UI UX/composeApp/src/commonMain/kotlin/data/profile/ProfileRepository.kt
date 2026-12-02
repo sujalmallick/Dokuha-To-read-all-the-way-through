@@ -8,7 +8,8 @@ data class UserProfile(
     val name: String = "Reader",
     val memberSince: String = "Member since November 2026",
     val avatarColorHex: Long = 0xFF38BDF8,
-    val initials: String = "R"
+    val initials: String = "R",
+    val avatarId: String = "initials"
 )
 
 data class ReadingStats(
@@ -47,7 +48,7 @@ interface ProfileRepository {
     val trackers: StateFlow<List<TrackerAccount>>
     val librarySummary: StateFlow<LibrarySummary>
 
-    fun updateProfile(name: String, avatarColorHex: Long)
+    fun updateProfile(name: String, avatarColorHex: Long, avatarId: String = profile.value.avatarId)
     fun toggleTrackerConnection(service: TrackerService)
 }
 
@@ -115,7 +116,7 @@ class FakeProfileRepository : ProfileRepository {
     )
     override val librarySummary: StateFlow<LibrarySummary> = _librarySummary.asStateFlow()
 
-    override fun updateProfile(name: String, avatarColorHex: Long) {
+    override fun updateProfile(name: String, avatarColorHex: Long, avatarId: String) {
         val cleanName = name.trim().ifEmpty { _profile.value.name }
         val initials = cleanName
             .split(" ")
@@ -128,7 +129,8 @@ class FakeProfileRepository : ProfileRepository {
         _profile.value = _profile.value.copy(
             name = cleanName,
             avatarColorHex = avatarColorHex,
-            initials = initials
+            initials = initials,
+            avatarId = avatarId
         )
     }
 

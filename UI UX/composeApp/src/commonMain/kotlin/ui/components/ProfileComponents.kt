@@ -85,23 +85,16 @@ fun ProfileHeader(
             modifier = Modifier.size(86.dp),
             contentAlignment = Alignment.BottomEnd
         ) {
-            // Solid color avatar circle with initials
-            Box(
+            // Avatar circle (initials or pixel-art sprite)
+            ProfileAvatarContent(
+                profile = profile,
+                initialsFontSize = 28.sp,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(76.dp)
                     .clip(CircleShape)
-                    .background(Color(profile.avatarColorHex))
-                    .border(2.dp, tokens.borderMid, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = profile.initials,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
+                    .border(2.dp, tokens.borderMid, CircleShape)
+            )
 
             // Circular lens glass edit button (48dp a11y target)
             PanelCircleIconButton(
@@ -412,10 +405,12 @@ fun TrackerRow(
 fun EditProfileSheet(
     profile: UserProfile,
     onSave: (String, Long) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSaveWithAvatar: ((String, Long, String) -> Unit)? = null
 ) {
     var name by rememberSaveable { mutableStateOf(profile.name) }
     var selectedColor by rememberSaveable { mutableStateOf(profile.avatarColorHex) }
+    var selectedAvatarId by rememberSaveable { mutableStateOf(profile.avatarId) }
     val tokens = LocalGlassTokens.current
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -521,6 +516,57 @@ fun EditProfileSheet(
                 }
             }
 
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Avatar Style",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                PixelAvatarPreset.entries.forEach { preset ->
+                    val isSelected = selectedAvatarId == preset.id
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) { selectedAvatarId = preset.id }
+                            .padding(4.dp)
+                    ) {
+                        ProfileAvatarContent(
+                            profile = profile.copy(
+                                name = name.trim().ifEmpty { profile.name },
+                                avatarColorHex = selectedColor,
+                                avatarId = preset.id
+                            ),
+                            initialsFontSize = 18.sp,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else tokens.borderMid,
+                                    shape = CircleShape
+                                )
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = preset.label,
+                            fontSize = 10.sp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(28.dp))
 
             Row(
@@ -547,7 +593,12 @@ fun EditProfileSheet(
                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(role = Role.Button) {
-                            onSave(name.trim().ifEmpty { profile.name }, selectedColor)
+                            val cleanName = name.trim().ifEmpty { profile.name }
+                            if (onSaveWithAvatar != null) {
+                                onSaveWithAvatar(cleanName, selectedColor, selectedAvatarId)
+                            } else {
+                                onSave(cleanName, selectedColor)
+                            }
                             onDismiss()
                         }
                         .padding(horizontal = 14.dp),
