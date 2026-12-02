@@ -172,6 +172,7 @@ class MainTabScreen(
                             categoryRepository = categoryRepository,
                             settingsRepository = settingsRepository,
                             downloadManager = koinInject(),
+                            profileRepository = koinInject(),
                             sharedGlassState = glassState,
                             onOpenManga = { manga ->
                                 safePush(

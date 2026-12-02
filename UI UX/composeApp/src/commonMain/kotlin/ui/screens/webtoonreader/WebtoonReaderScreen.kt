@@ -584,16 +584,57 @@ fun WebtoonReaderScreenContent(
         // Guard so downward/upward over-scroll at chapter edges requires deliberate user pull & only triggers once
         var hasTriggeredAutoNext by remember(chapterUrl) { mutableStateOf(false) }
         var hasTriggeredAutoPrev by remember(chapterUrl) { mutableStateOf(false) }
+        var hasUserScrolledInChapter by remember(chapterUrl) { mutableStateOf(false) }
         var pullDownOverscrollPx by remember(chapterUrl) { mutableFloatStateOf(0f) }
         var pullUpOverscrollPx by remember(chapterUrl) { mutableFloatStateOf(0f) }
+
+        LaunchedEffect(listState.isScrollInProgress) {
+            if (listState.isScrollInProgress) {
+                hasUserScrolledInChapter = true
+            }
+        }
+
+        val isWebtoonAtBottomEdge = readingMode == DefaultReadingMode.WEBTOON &&
+            hasRestoredSavedPosition &&
+            hasUserScrolledInChapter &&
+            !listState.canScrollForward
+        val canTriggerAutoNext = hasNextChapter &&
+            !hasTriggeredAutoNext &&
+            !isChapterTransitioning &&
+            displayPages.isNotEmpty()
+
+        LaunchedEffect(
+            readingMode,
+            chapterUrl,
+            hasNextChapter,
+            hasTriggeredAutoNext,
+            isChapterTransitioning,
+            hasRestoredSavedPosition,
+            displayPages.size,
+            listState.canScrollForward,
+            hasUserScrolledInChapter
+        ) {
+            if (isWebtoonAtBottomEdge && canTriggerAutoNext) {
+                kotlinx.coroutines.delay(220L)
+                if (!hasTriggeredAutoNext && !isChapterTransitioning && !listState.canScrollForward) {
+                    hasTriggeredAutoNext = true
+                    pullDownOverscrollPx = 0f
+                    safeNextChapter()
+                }
+            }
+        }
+
         val autoNextNestedScroll = remember(chapterUrl, hasNextChapter, hasPreviousChapter, displayPages.size) {
             object : NestedScrollConnection {
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                     if (source != NestedScrollSource.UserInput) {
                         return Offset.Zero
                     }
-                    // Check upward overscroll in onPreScroll so platform bouncy overscroll (iOS) does not consume it first.
-                    if (!listState.canScrollBackward && available.y > 0f && hasPreviousChapter && !hasTriggeredAutoPrev && !isChapterTransitioning && displayPages.isNotEmpty()) {
+                    hasUserScrolledInChapter = true
+                    // Check edge overscroll in onPreScroll so platform bouncy overscroll (iOS) does not consume it first.
+                    val isPullingTop = !listState.canScrollBackward && available.y > 0f
+                    val canTriggerPrev = hasPreviousChapter && !hasTriggeredAutoPrev && !isChapterTransitioning
+                    if (isPullingTop && canTriggerPrev && displayPages.isNotEmpty()) {
                         pullUpOverscrollPx += available.y
                         if (shouldAutoReturnOnTopScroll(
                                 hasPreviousChapter = hasPreviousChapter,
@@ -610,18 +651,10 @@ fun WebtoonReaderScreenContent(
                     } else if (listState.canScrollBackward || available.y < 0f) {
                         pullUpOverscrollPx = 0f
                     }
-                    return Offset.Zero
-                }
 
-                override fun onPostScroll(
-                    consumed: Offset,
-                    available: Offset,
-                    source: NestedScrollSource
-                ): Offset {
-                    if (source != NestedScrollSource.UserInput) {
-                        return Offset.Zero
-                    }
-                    if (!listState.canScrollForward && available.y < 0f && hasNextChapter && !hasTriggeredAutoNext && displayPages.isNotEmpty()) {
+                    val isPullingBottom = !listState.canScrollForward && available.y < 0f
+                    val canTriggerNext = hasNextChapter && !hasTriggeredAutoNext && !isChapterTransitioning
+                    if (isPullingBottom && canTriggerNext && displayPages.isNotEmpty()) {
                         pullDownOverscrollPx += available.y
                         if (shouldAutoAdvanceOnBottomScroll(
                                 hasNextChapter = hasNextChapter,
