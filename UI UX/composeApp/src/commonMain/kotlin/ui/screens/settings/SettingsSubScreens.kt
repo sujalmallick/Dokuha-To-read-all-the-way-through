@@ -1713,14 +1713,15 @@ class BackupSettingsScreen : Screen {
 // 7. STORAGE SETTINGS SCREEN (MINIMAL & MODERN)
 // ==========================================
 internal fun formatExtensionStorageBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 KB"
     val kb = bytes / 1024.0
-    if (kb < 1024.0) {
-        val roundedKb = kb.roundToInt().coerceAtLeast(1)
-        return "$roundedKb KB"
+    return when {
+        bytes <= 0L -> "0 KB"
+        kb < 1024.0 -> "${kb.roundToInt().coerceAtLeast(1)} KB"
+        else -> {
+            val mbTenths = ((kb / 1024.0) * 10).roundToInt()
+            "${mbTenths / 10}.${mbTenths % 10} MB"
+        }
     }
-    val mbTenths = ((kb / 1024.0) * 10).roundToInt()
-    return "${mbTenths / 10}.${mbTenths % 10} MB"
 }
 
 class StorageSettingsScreen : Screen {
