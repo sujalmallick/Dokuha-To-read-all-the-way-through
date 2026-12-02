@@ -1,0 +1,186 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ClassNaming:Issues20_21_81Test.kt$Issues20_21_81Test</ID>
+    <ID>ComplexCondition:CloudflareChallengeHeuristics.kt$CloudflareChallengeHeuristics$host == "::1" || host == "::" || host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd") || host.contains("127.0.0.1") || host.contains("169.254.")</ID>
+    <ID>ComplexCondition:DownloadManager.kt$DownloadManager$contentType != null &amp;&amp; contentType.contentType != "image" &amp;&amp; !(contentType.contentType == "application" &amp;&amp; contentType.contentSubtype == "octet-stream")</ID>
+    <ID>ComplexCondition:DownloadStorage.kt$data.size &gt;= 12 &amp;&amp; data[0] == 0x52.toByte() &amp;&amp; // R data[1] == 0x49.toByte() &amp;&amp; // I data[2] == 0x46.toByte() &amp;&amp; // F data[3] == 0x46.toByte() &amp;&amp; // F data[8] == 0x57.toByte() &amp;&amp; // W data[9] == 0x45.toByte() &amp;&amp; // E data[10] == 0x42.toByte() &amp;&amp; // B data[11] == 0x50.toByte()</ID>
+    <ID>ComplexCondition:DownloadStorage.kt$data.size &gt;= 12 &amp;&amp; data[0] == 0x52.toByte() &amp;&amp; data[1] == 0x49.toByte() &amp;&amp; data[2] == 0x46.toByte() &amp;&amp; data[3] == 0x46.toByte() &amp;&amp; data[8] == 0x57.toByte() &amp;&amp; data[9] == 0x45.toByte() &amp;&amp; data[10] == 0x42.toByte() &amp;&amp; data[11] == 0x50.toByte()</ID>
+    <ID>ComplexCondition:DownloadStorage.kt$data.size &gt;= 4 &amp;&amp; data[0] == 0x47.toByte() &amp;&amp; data[1] == 0x49.toByte() &amp;&amp; data[2] == 0x46.toByte() &amp;&amp; data[3] == 0x38.toByte()</ID>
+    <ID>ComplexCondition:DownloadStorage.kt$data.size &gt;= 4 &amp;&amp; data[0] == 0x89.toByte() &amp;&amp; data[1] == 0x50.toByte() &amp;&amp; data[2] == 0x4E.toByte() &amp;&amp; data[3] == 0x47.toByte()</ID>
+    <ID>ComplexCondition:DownloadStorage.kt$data[0] == 0x47.toByte() &amp;&amp; data[1] == 0x49.toByte() &amp;&amp; data[2] == 0x46.toByte() &amp;&amp; data[3] == 0x38.toByte()</ID>
+    <ID>ComplexCondition:DownloadStorage.kt$data[0] == 0x89.toByte() &amp;&amp; data[1] == 0x50.toByte() &amp;&amp; data[2] == 0x4E.toByte() &amp;&amp; data[3] == 0x47.toByte()</ID>
+    <ID>ComplexCondition:ExtensionRepoValidator.kt$ExtensionRepoValidator$host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")</ID>
+    <ID>ComplexCondition:ExtensionRepoValidator.kt$ExtensionRepoValidator$host.isEmpty() || host.contains(' ') || (!host.contains('.') &amp;&amp; host != "localhost" &amp;&amp; host != "::1")</ID>
+    <ID>ComplexCondition:ExtensionRepoValidator.kt$ExtensionRepoValidator$normalized == "::1" || normalized == "::" || normalized == "0:0:0:0:0:0:0:1" || normalized.startsWith("fe80:") || normalized.startsWith("fc") || normalized.startsWith("fd")</ID>
+    <ID>ComplexCondition:ExtensionRepoValidator.kt$ExtensionRepoValidator$resolvedIps.isNotEmpty() &amp;&amp; resolvedIps.any { isPrivateOrReservedIp(it) || it == "127.0.0.1" || it == "::1" }</ID>
+    <ID>ComplexCondition:LibraryV2Components.kt$(showUnreadBadge &amp;&amp; unreadCount != null &amp;&amp; unreadCount &gt; 0) || (readPercent != null &amp;&amp; readPercent &gt; 0)</ID>
+    <ID>ComplexCondition:LibraryV2Components.kt$showUnreadBadge &amp;&amp; unread != null &amp;&amp; unread &gt; 0 &amp;&amp; !isSelectionMode</ID>
+    <ID>ComplexCondition:SettingsScreen.kt$showDownloads || showSources || showBackup || showStorage</ID>
+    <ID>ComplexCondition:SourceDetailScreen.kt$shouldLoadMore &amp;&amp; !isInitialLoading &amp;&amp; !isLoadingMore &amp;&amp; hasMorePages &amp;&amp; loadError == null</ID>
+    <ID>ComplexCondition:WebtoonReaderScreen.kt$&lt;no name provided&gt;$!listState.canScrollBackward &amp;&amp; available.y &gt; 0f &amp;&amp; hasPreviousChapter &amp;&amp; !hasTriggeredAutoPrev &amp;&amp; !isChapterTransitioning &amp;&amp; displayPages.isNotEmpty()</ID>
+    <ID>ComplexCondition:WebtoonReaderScreen.kt$&lt;no name provided&gt;$!listState.canScrollForward &amp;&amp; available.y &lt; 0f &amp;&amp; hasNextChapter &amp;&amp; !hasTriggeredAutoNext &amp;&amp; displayPages.isNotEmpty()</ID>
+    <ID>EmptyDefaultConstructor:Liquid.kt$LiquidState$public constructor()</ID>
+    <ID>ForbiddenComment:CommonComponents.kt$// TODO: re-enable update download once the blank-page download-integrity bug is fixed</ID>
+    <ID>ForbiddenComment:LibraryScreen.kt$// TODO: re-enable batch Download once the blank-page download-integrity bug is fixed</ID>
+    <ID>ForbiddenComment:MainTabScreen.kt$MainTabScreen$// TODO: re-enable onDownloadUpdate once the blank-page download-integrity bug is fixed</ID>
+    <ID>ForbiddenComment:SettingsSubScreens.kt$LibrarySettingsScreen$// TODO: restore Default Category picker after #20 CategoryRepository persistence</ID>
+    <ID>ForbiddenComment:SettingsSubScreens.kt$StorageSettingsScreen$// TODO: restore Installed Extensions size row once real JS storage size is measured</ID>
+    <ID>ForbiddenComment:UpdatesScreen.kt$// TODO: re-enable update chapter download once the blank-page download-integrity bug is fixed</ID>
+    <ID>ForbiddenComment:UpdatesScreen.kt$UpdatesScreen$// TODO: re-enable onDownloadUpdate once the blank-page download-integrity bug is fixed</ID>
+    <ID>FunctionNaming:MainViewController.kt$fun MainViewController(): UIViewController</ID>
+    <ID>FunctionOnlyReturningConstant:SampleExtensions.kt$SampleExtensions$fun getDemoBundle(id: String): String?</ID>
+    <ID>InvalidPackageDeclaration:MainViewController.kt$package io.panel.reader</ID>
+    <ID>LargeClass:JsBridge.kt$JsBridge</ID>
+    <ID>LargeClass:ScreenshotsTest.kt$ScreenshotsTest</ID>
+    <ID>LargeClass:SqlDelightPanelRepository.kt$SqlDelightPanelRepository : PanelRepository</ID>
+    <ID>LoopWithTooManyJumpStatements:BackupEngine.kt$BackupEngine$for</ID>
+    <ID>LoopWithTooManyJumpStatements:DownloadManager.kt$DownloadManager$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SqlDelightPanelRepository.kt$SqlDelightPanelRepository$for</ID>
+    <ID>MatchingDeclarationName:BatchDownloadSheet.kt$DownloadPreset</ID>
+    <ID>MatchingDeclarationName:BottomNavBar.kt$PanelTab</ID>
+    <ID>MatchingDeclarationName:Buttons.kt$ButtonVariant</ID>
+    <ID>MatchingDeclarationName:GlassButton.kt$GlassButtonVariant</ID>
+    <ID>MatchingDeclarationName:Liquid.kt$LiquidState</ID>
+    <ID>MatchingDeclarationName:NetworkConnectivityProvider.android.kt$AndroidNetworkConnectivityProvider : NetworkConnectivityProvider</ID>
+    <ID>MatchingDeclarationName:NetworkConnectivityProvider.ios.kt$IosNetworkConnectivityProvider : NetworkConnectivityProvider</ID>
+    <ID>MatchingDeclarationName:Spacing.kt$PanelSpacing</ID>
+    <ID>MatchingDeclarationName:Theme.kt$ThemeMode</ID>
+    <ID>NestedBlockDepth:AntiBotChallengeManager.kt$AntiBotChallengeManager$override suspend fun resolveChallenge(url: String, userAgent: String): AntiBotResolutionResult</ID>
+    <ID>NestedBlockDepth:AppLogger.kt$AppLogger$private fun drainQueueLocked()</ID>
+    <ID>NestedBlockDepth:BackupEngine.kt$BackupEngine$suspend fun importJson( jsonString: String, repository: PanelRepository, categoryRepository: CategoryRepository? = null, readerPrefsRepository: ReaderPrefsRepository? = null ): Int</ID>
+    <ID>NestedBlockDepth:DownloadManager.kt$DownloadManager$private suspend fun processJob(job: DownloadJob): Boolean</ID>
+    <ID>NestedBlockDepth:GlassNoMatrixScreenApiTest.kt$GlassNoMatrixScreenApiTest$@Test fun glassSourceFiles_doNotUseMatrixScreenCoordinateApis()</ID>
+    <ID>NestedBlockDepth:JsBridge.kt$Base64Util$fun decode(str: String): ByteArray</ID>
+    <ID>NestedBlockDepth:JsBridge.kt$JsBridge$suspend fun fetch( url: String, method: String = "GET", headersMap: Map&lt;String, String&gt; = emptyMap(), body: String? = null, timeoutMs: Long = 15_000L ): JsHttpResponse</ID>
+    <ID>ReturnCount:AndroidDownloadStorage.kt$AndroidDownloadStorage$override fun getDownloadedNovel(chapterUrl: String): Pair&lt;String, String&gt;?</ID>
+    <ID>ReturnCount:AndroidDownloadStorage.kt$AndroidDownloadStorage$override fun getDownloadedPages(chapterUrl: String): List&lt;SourcePage&gt;?</ID>
+    <ID>ReturnCount:AndroidSecureStorage.kt$AndroidSecureStorage$override fun getSecret(key: String): String?</ID>
+    <ID>ReturnCount:BackupEngine.kt$BackupEngine$suspend fun importJson( jsonString: String, repository: PanelRepository, categoryRepository: CategoryRepository? = null, readerPrefsRepository: ReaderPrefsRepository? = null ): Int</ID>
+    <ID>ReturnCount:CategoryRepository.kt$DefaultCategoryRepository$override fun addCategory(name: String): Result&lt;LibraryCategory&gt;</ID>
+    <ID>ReturnCount:CategoryRepository.kt$DefaultCategoryRepository$override fun deleteCategory(categoryId: String): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:CategoryRepository.kt$DefaultCategoryRepository$override fun renameCategory(categoryId: String, newName: String): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:CloudflareChallengeHeuristics.kt$CloudflareChallengeHeuristics$fun cookieMatchesTargetHost(cookieDomain: String, targetHost: String): Boolean</ID>
+    <ID>ReturnCount:CloudflareChallengeHeuristics.kt$CloudflareChallengeHeuristics$fun extractValidatedHttpHost(url: String): String?</ID>
+    <ID>ReturnCount:CloudflareChallengeHeuristics.kt$CloudflareChallengeHeuristics$private fun isPrivateOrLocalHost(host: String): Boolean</ID>
+    <ID>ReturnCount:CommonComponents.kt$internal fun computeStorageDonutSweeps( totalGb: Float, mangaMb: Float, manhwaMb: Float, novelsMb: Float, othersMb: Float = 0f ): StorageDonutSweeps</ID>
+    <ID>ReturnCount:CoreBackedDownloadManager.kt$CoreBackedDownloadManager$override fun getChapterStatus(mangaUrl: String, chapterUrl: String): DownloadStatus?</ID>
+    <ID>ReturnCount:CoreBackedDownloadManager.kt$CoreBackedDownloadManager$private fun loadPersistedCompleted(): List&lt;DownloadJob&gt;</ID>
+    <ID>ReturnCount:CoreBackedDownloadManager.kt$CoreBackedDownloadManager$private fun loadPersistedTrackedBytes(): Map&lt;String, Pair&lt;Boolean, Long&gt;&gt;</ID>
+    <ID>ReturnCount:DownloadManager.kt$DefaultDownloadManager$override fun getChapterStatus(mangaUrl: String, chapterUrl: String): DownloadStatus?</ID>
+    <ID>ReturnCount:DownloadManager.kt$DownloadManager$fun getChapterStatus(mangaUrl: String, chapterUrl: String): DownloadStatus?</ID>
+    <ID>ReturnCount:DownloadManager.kt$DownloadManager$private suspend fun processJob(job: DownloadJob): Boolean</ID>
+    <ID>ReturnCount:DownloadStorage.kt$internal fun detectImageExtension(data: ByteArray): String</ID>
+    <ID>ReturnCount:DownloadStorage.kt$internal fun isValidImageBytes(data: ByteArray): Boolean</ID>
+    <ID>ReturnCount:ExtensionCatalogParser.kt$ExtensionCatalogParser$fun parseCatalog(rawBody: String, repoBaseUrl: String): List&lt;ExtensionCatalogItem&gt;</ID>
+    <ID>ReturnCount:ExtensionManager.kt$ExtensionManager$suspend fun installExtension(catalogItem: ExtensionCatalogItem, repoBaseUrl: String): Boolean</ID>
+    <ID>ReturnCount:ExtensionManager.kt$fun isNewerVersion(newVer: String, currentVer: String): Boolean</ID>
+    <ID>ReturnCount:ExtensionRepoValidator.kt$ExtensionRepoValidator$fun isPrivateOrReservedIp(ipStr: String): Boolean</ID>
+    <ID>ReturnCount:ExtensionRepoValidator.kt$ExtensionRepoValidator$fun validateAndNormalize( rawUrl: String, dnsResolver: ((String) -&gt; List&lt;String&gt;)? = null ): ValidationResult</ID>
+    <ID>ReturnCount:ExtensionRepoValidator.kt$ExtensionRepoValidator$fun validateOutboundHttpUrl( url: String, dnsResolver: ((String) -&gt; List&lt;String&gt;)? = ::resolveHostIps ): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:ExtensionRepository.kt$DefaultExtensionRepository$override fun addRepository(rawUrl: String, customName: String?): Result&lt;ExtensionRepo&gt;</ID>
+    <ID>ReturnCount:ExtensionRepository.kt$DefaultExtensionRepository$override fun installExtension(extensionId: String)</ID>
+    <ID>ReturnCount:ExtensionRepository.kt$DefaultExtensionRepository$override fun removeRepository(repoId: String): Boolean</ID>
+    <ID>ReturnCount:ExtensionRepository.kt$DefaultExtensionRepository$override fun updateExtension(extensionId: String)</ID>
+    <ID>ReturnCount:ExtensionRepository.kt$DefaultExtensionRepository$override suspend fun fetchAndSideloadExtension(url: String): Result&lt;ExtensionItem&gt;</ID>
+    <ID>ReturnCount:ExtensionRepository.kt$DefaultExtensionRepository$override suspend fun sideloadExtension(script: String): Result&lt;ExtensionItem&gt;</ID>
+    <ID>ReturnCount:HeadlessCloudflareSolver.ios.kt$HeadlessCloudflareSolver$actual override suspend fun solve(url: String, userAgent: String, timeoutMs: Long): HeadlessSolverResult</ID>
+    <ID>ReturnCount:IosCrashHandler.kt$IosCrashHandler$fun readLastCrash(): String?</ID>
+    <ID>ReturnCount:IosDownloadStorage.kt$IosDownloadStorage$override fun getDownloadedNovel(chapterUrl: String): Pair&lt;String, String&gt;?</ID>
+    <ID>ReturnCount:IosDownloadStorage.kt$IosDownloadStorage$override fun getDownloadedPages(chapterUrl: String): List&lt;SourcePage&gt;?</ID>
+    <ID>ReturnCount:JsBridge.kt$JsBridge$fun isCloudflareChallengeResponse(response: JsHttpResponse): Boolean</ID>
+    <ID>ReturnCount:JsBridge.kt$JsBridge$fun isDomainInCooldown(domain: String): Boolean</ID>
+    <ID>ReturnCount:LNReaderSourceAdapter.kt$LNReaderSourceAdapter$private fun parseNovelList(jsonStr: String?): MangasPage</ID>
+    <ID>ReturnCount:LibraryV2Components.kt$internal fun computeTitleInitials(title: String): String</ID>
+    <ID>ReturnCount:MainActivity.kt$MainActivity$@SuppressLint("RestrictedApi") override fun dispatchKeyEvent(event: KeyEvent): Boolean</ID>
+    <ID>ReturnCount:MangayomiSourceAdapter.kt$MangayomiSourceAdapter$private fun parseCatalogResult(result: String?): MangasPage</ID>
+    <ID>ReturnCount:MockRepositories.kt$FakePanelRepository$private fun findMatchingDynamic(url: String, sourceId: String?): core.source.ContentSource?</ID>
+    <ID>ReturnCount:NetworkConnectivityProvider.android.kt$AndroidNetworkConnectivityProvider$override fun isUnmeteredWifi(): Boolean</ID>
+    <ID>ReturnCount:NovelTextSanitizer.kt$NovelTextSanitizer$fun sanitizeForSpeech(raw: String): String</ID>
+    <ID>ReturnCount:PaperbackSourceAdapter.kt$PaperbackSourceAdapter$private fun parsePagedResults(jsonStr: String?): MangasPage</ID>
+    <ID>ReturnCount:PersistentSettingsRepository.kt$PersistentSettingsRepository$override fun addExtensionRepo(name: String, url: String): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:PlatformLogger.android.kt$PlatformLogger$actual fun shareLogFile(filePath: Path)</ID>
+    <ID>ReturnCount:ReaderTapZones.kt$ReaderTapZones$fun resolveActionForFraction( xFraction: Float, isRtl: Boolean = false, tapZonesEnabled: Boolean = true, edgeExclusionFraction: Float = DEFAULT_EDGE_EXCLUSION_FRACTION ): TapAction?</ID>
+    <ID>ReturnCount:SettingsRepository.kt$FakeSettingsRepository$override fun addExtensionRepo(name: String, url: String): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:SqlDelightCategoryRepository.kt$SqlDelightCategoryRepository$override fun addCategory(name: String): Result&lt;LibraryCategory&gt;</ID>
+    <ID>ReturnCount:SqlDelightCategoryRepository.kt$SqlDelightCategoryRepository$override fun deleteCategory(categoryId: String): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:SqlDelightCategoryRepository.kt$SqlDelightCategoryRepository$override fun renameCategory(categoryId: String, newName: String): Result&lt;Unit&gt;</ID>
+    <ID>ReturnCount:SqlDelightPanelRepository.kt$SqlDelightPanelRepository$override fun resolveSource( sourceId: String?, mangaUrl: String?, chapterUrl: String? ): ContentSource?</ID>
+    <ID>ReturnCount:SqlDelightPanelRepository.kt$SqlDelightPanelRepository$override fun searchManga( query: String, sourceId: String?, filters: BrowseFilters ): Flow&lt;List&lt;SourceManga&gt;&gt;</ID>
+    <ID>ReturnCount:SqlDelightPanelRepository.kt$SqlDelightPanelRepository$private fun findMatchingDynamicSource(url: String, sourceId: String?): ContentSource?</ID>
+    <ID>ReturnCount:TrackerRepository.kt$ProductionTrackerRepository$override fun getBinding(mangaUrl: String, service: TrackerService): TrackBinding?</ID>
+    <ID>ReturnCount:TrackerRepository.kt$ProductionTrackerRepository$override suspend fun connectWithToken(service: TrackerService, accessToken: String): Result&lt;TrackerAccount&gt;</ID>
+    <ID>ReturnCount:TrackerRepository.kt$ProductionTrackerRepository$override suspend fun searchMedia(service: TrackerService, query: String): Result&lt;List&lt;TrackSearchResult&gt;&gt;</ID>
+    <ID>ReturnCount:TrackerRepository.kt$ProductionTrackerRepository$override suspend fun syncProgress(binding: TrackBinding): Result&lt;TrackBinding&gt;</ID>
+    <ID>ThrowsCount:DownloadManager.kt$DownloadManager$private suspend fun downloadPageBytes(url: String, headersMap: Map&lt;String, String&gt;): ByteArray</ID>
+    <ID>ThrowsCount:DownloadManager.kt$DownloadManager$private suspend fun processJob(job: DownloadJob): Boolean</ID>
+    <ID>ThrowsCount:LibraryScreen.kt$@Composable fun LibraryScreenContent( repository: PanelRepository, categoryRepository: CategoryRepository? = null, settingsRepository: SettingsRepository? = null, downloadManager: core.download.DownloadManager? = null, showBottomBar: Boolean = true, onOpenManga: (SourceManga) -&gt; Unit, onResumeChapter: (SourceManga, SourceChapter) -&gt; Unit, onTabSelected: (PanelTab) -&gt; Unit, onOpenProfile: () -&gt; Unit = {}, onGlobalSearch: () -&gt; Unit = { onTabSelected(PanelTab.BROWSE) }, modifier: Modifier = Modifier, initialSelectionMode: Boolean = false, initialSelectedUrls: Set&lt;String&gt; = emptySet(), onModalSheetVisibilityChanged: (Boolean) -&gt; Unit = {}, sharedGlassState: PanelGlassState? = null, greetingHourOverride: Int? = null, initialIsListView: Boolean = false, initialHasLoadedOverride: Boolean? = null )</ID>
+    <ID>TooGenericExceptionCaught:BrowseScreen.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:CoroutineSafety.kt$t: Throwable</ID>
+    <ID>TooGenericExceptionCaught:DokuhaApp.kt$DokuhaApp$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:DownloadManager.kt$DownloadManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ExtensionManager.kt$ExtensionManager$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ExtensionRepoValidator.kt$ExtensionRepoValidator$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:ExtensionRepository.kt$DefaultExtensionRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HeadlessCloudflareSolver.android.kt$HeadlessCloudflareSolver$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:HeadlessCloudflareSolver.ios.kt$HeadlessCloudflareSolver$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:JsBridge.kt$JsBridge$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:JsEnginePool.kt$JsEnginePool$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:JsExtensionSource.kt$JsExtensionSource$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SourceDetailScreen.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SqlDelightPanelRepository.kt$SqlDelightPanelRepository$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:WebtoonReaderScreen.kt$WebtoonReaderScreen$t: Throwable</ID>
+    <ID>TooGenericExceptionThrown:BrowseAndSourceDetailUiTest.kt$BrowseAndSourceDetailUiTest.PaginationFailRepo$throw RuntimeException("Page 2 network error")</ID>
+    <ID>TooGenericExceptionThrown:DownloadStorageTrendingAndExtensionsTest.kt$DownloadStorageTrendingAndExtensionsTest.&lt;no name provided&gt;$throw RuntimeException("HTTP 500")</ID>
+    <ID>TooGenericExceptionThrown:DownloadStorageTrendingAndExtensionsTest.kt$DownloadStorageTrendingAndExtensionsTest.&lt;no name provided&gt;$throw RuntimeException("network error")</ID>
+    <ID>TooGenericExceptionThrown:ReaderTtsProfileAndSourceControlsUiTest.kt$ReaderTtsProfileAndSourceControlsUiTest.&lt;no name provided&gt;$throw RuntimeException("Offline")</ID>
+    <ID>TopLevelPropertyNaming:LiquidShader.kt$internal const val LiquidShader = """ uniform shader content; uniform float2 size; uniform float4 cornerRadii; uniform float refraction; uniform float curve; uniform float edge; uniform half4 tint; uniform float saturation; uniform float dispersion; uniform float contrast; const float AA_WIDTH_PX = 1.5; float computeSdf(in float2 p, in float2 b, in half4 r) { r.xy = (p.x &gt; 0.0) ? r.xy : r.zw; // xy is right quadrant, zw is left r.x = (p.y &gt; 0.0) ? r.x : r.y; // x is bottom quadrant, y is top float2 q = abs(p) - b + r.x; return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r.x; } // See `sdgBox` for reference: // https://iquilezles.org/articles/distgradfunctions2d/ float2 computeSdfNormal(float2 pos, float2 shapeSize, half4 vr) { vr.xy = (pos.x &gt; 0.0) ? vr.xy : vr.zw; vr.x = (pos.y &gt; 0.0) ? vr.x : vr.y; float r = vr.x; float2 w = abs(pos) - (shapeSize - r); float2 s = float2(pos.x &lt; 0.0 ? -1.0 : 1.0, pos.y &lt; 0.0 ? -1.0 : 1.0); float g = max(w.x, w.y); float2 q = max(w, 0.0); float l = length(q); // Multiply by s to restore quadrant signs. return s * ((g &gt; 0.0) ? q / l : ((w.x &gt; w.y) ? float2(1.0, 0.0) : float2(0.0, 1.0))); } half3 applyColorAdjustments(half3 color) { float lum = dot(color, half3(0.2126, 0.7152, 0.0722)); color = saturate(mix(half3(lum), color, saturation)); return saturate((color - 0.5) * contrast + 0.5); } half4 main(float2 fragCoord) { float minDimension = min(size.x, size.y); float2 center = size * 0.5; float2 shapeCoord = (fragCoord - center) / minDimension; float2 shapeSize = size / minDimension; float2 halfShapeSize = shapeSize * 0.5; half4 shapeVr = half4(cornerRadii); float shapeSdf = computeSdf(shapeCoord, halfShapeSize, shapeVr); // Using 1.5 softens jagged pixels around corners without softening the edge too much. float aaWidth = AA_WIDTH_PX / minDimension; if (shapeSdf &gt; aaWidth) { return half4(0.0); } half4 lensVr = min(shapeVr * 1.5, half4(min(shapeSize.x, shapeSize.y) * 0.5)); float2 sdfNormal = computeSdfNormal(shapeCoord, halfShapeSize, lensVr); half4 fragColor; float2 baseCoord = fragCoord; // Applies the lens effect. if (refraction &gt; 0.0 &amp;&amp; curve &gt; 0.0) { float lensDepth = 1.0 - saturate(-shapeSdf / refraction); float distortion = 1.0 - sqrt(1.0 - lensDepth * lensDepth); float normalDisplacement = distortion * -curve * minDimension; baseCoord = fragCoord + normalDisplacement * sdfNormal; } // Applies the dispersion effect. if (dispersion &gt; 0.0) { float2 distFromCenter = (fragCoord - center) / size; // Cubic multiply is more efficient than pow() for integer exponents. // Also pow() didn't work for screenshot tests while this does. float2 aberration = dispersion * distFromCenter * distFromCenter * distFromCenter * minDimension; float2 coordR = baseCoord - aberration; float2 coordG = baseCoord; float2 coordB = baseCoord + aberration; // Check if aberrated samples fall outside the shape. float2 shapeCoordR = (coordR - center) / minDimension; float2 shapeCoordB = (coordB - center) / minDimension; bool validR = computeSdf(shapeCoordR, halfShapeSize, shapeVr) &lt;= 0.0; bool validB = computeSdf(shapeCoordB, halfShapeSize, shapeVr) &lt;= 0.0; // Use the existing coord (which is colorG) if the red or blue coord fall outside of the shape. half4 colorG = content.eval(coordG); half4 colorR = validR ? content.eval(coordR) : colorG; half4 colorB = validB ? content.eval(coordB) : colorG; fragColor = half4(colorR.r, colorG.g, colorB.b, colorG.a); } else { fragColor = content.eval(baseCoord); } if (fragColor.a &lt;= 0.0) { fragColor = content.eval(fragCoord); } fragColor.rgb = applyColorAdjustments(fragColor.rgb); // Apply the provided tint before the lighting effects but after color adjustments. // Otherwise we saturate/contrast the user's provided tint instead of the source content. fragColor.rgb = mix(fragColor.rgb, tint.rgb, tint.a); float edgeSmooth = smoothstep(-edge, 0.0, shapeSdf); // Eventually this will become a uniform. float2 lightDirection = float2(-0.15, -0.15); float nDotL = abs(dot(sdfNormal, lightDirection)); float edgeLighting = edgeSmooth * nDotL; fragColor.rgb += edgeLighting; // Centers the AA gradient to the edge of our shape. float aaAlpha = 1.0 - smoothstep(-aaWidth * 0.5, aaWidth * 0.5, shapeSdf); return fragColor * aaAlpha; } """</ID>
+    <ID>UnusedParameter:BrowseFilterSheet.kt$glassState: PanelGlassState</ID>
+    <ID>UnusedParameter:DownloadManager.kt$DownloadManager$mangaUrl: String</ID>
+    <ID>UnusedParameter:JsBridge.kt$JsBridge$sourceId: Long = 0L</ID>
+    <ID>UnusedParameter:LibraryScreen.kt$onGlobalSearch: () -&gt; Unit = { onTabSelected(PanelTab.BROWSE) }</ID>
+    <ID>UnusedParameter:MangaPageCanvas.kt$chapterTitle: String = "Chapter 42"</ID>
+    <ID>UnusedParameter:MangaPageCanvas.kt$isRtl: Boolean = true</ID>
+    <ID>UnusedParameter:MangaPageCanvas.kt$totalPages: Int</ID>
+    <ID>UnusedParameter:NovelReaderScreen.kt$glassState: ui.glass.PanelGlassState</ID>
+    <ID>UnusedParameter:NovelReaderScreen.kt$textColor: Color</ID>
+    <ID>UnusedParameter:ReaderSettingsComponents.kt$glassState: PanelGlassState</ID>
+    <ID>UnusedParameter:ReaderSettingsScreen.kt$onTabSelected: (PanelTab) -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:SampleExtensions.kt$SampleExtensions$id: String</ID>
+    <ID>UnusedParameter:SettingsSubScreens.kt$novelFont: NovelFont</ID>
+    <ID>UnusedParameter:TitleDetailsScreen.kt$onDownloadAll: () -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:TitleDetailsScreen.kt$onDownloadChapter: (SourceChapter) -&gt; Unit = {}</ID>
+    <ID>UnusedParameter:UpdatesScreen.kt$gradientIndex: Int</ID>
+    <ID>UnusedParameter:WebtoonReaderScreen.kt$glassState: PanelGlassState</ID>
+    <ID>UnusedParameter:WebtoonReaderScreen.kt$isOfflineCached: Boolean = false</ID>
+    <ID>UnusedParameter:WebtoonReaderScreen.kt$totalSlices: Int</ID>
+    <ID>UnusedPrivateMember:DownloadManager.kt$DownloadManager$private fun generatePlaceholderImageBytes(): ByteArray</ID>
+    <ID>UnusedPrivateMember:WebtoonReaderScreen.kt$@Composable private fun ReaderModeSwitcher( currentMode: DefaultReadingMode, onSelectMode: (DefaultReadingMode) -&gt; Unit, glassState: PanelGlassState, modifier: Modifier = Modifier, isDualSpread: Boolean = false )</ID>
+    <ID>UnusedPrivateProperty:BrowseFilterSheet.kt$val statusLabels = listOf("All", "Ongoing", "Completed")</ID>
+    <ID>UnusedPrivateProperty:NetworkConnectivityProvider.ios.kt$IosNetworkConnectivityProvider$private val monitor = nw_path_monitor_create().also { m -&gt; nw_path_monitor_set_update_handler(m) { path -&gt; if (path != null) { val satisfied = nw_path_get_status(path) == nw_path_status_satisfied val isWifi = nw_path_uses_interface_type(path, nw_interface_type_wifi) val isExpensive = nw_path_is_expensive(path) lastIsWifi = satisfied &amp;&amp; isWifi &amp;&amp; !isExpensive } } nw_path_monitor_set_queue(m, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND.toLong(), 0u)) nw_path_monitor_start(m) }</ID>
+    <ID>UnusedPrivateProperty:SourceDetailScreen.kt$val coroutineScope = rememberCoroutineScope()</ID>
+    <ID>UnusedPrivateProperty:SplashScreen.kt$val formatGap = if (isCompact) 7.dp else 14.dp</ID>
+    <ID>UseCheckOrError:DownloadManager.kt$DownloadManager$throw IllegalStateException("Empty novel content for ${job.chapter.name}")</ID>
+    <ID>UseCheckOrError:DownloadManager.kt$DownloadManager$throw IllegalStateException("Failed to fetch novel content for ${job.chapter.name}")</ID>
+    <ID>UseCheckOrError:DownloadManager.kt$DownloadManager$throw IllegalStateException("HTTP ${response.status.value} downloading page: $url")</ID>
+    <ID>UseCheckOrError:DownloadManager.kt$DownloadManager$throw IllegalStateException("HttpClient is not configured")</ID>
+    <ID>UseCheckOrError:DownloadManager.kt$DownloadManager$throw IllegalStateException("Invalid image payload (${bytes.size} bytes) for $url")</ID>
+    <ID>UseCheckOrError:DownloadManager.kt$DownloadManager$throw IllegalStateException("No pages found for ${job.chapter.name}")</ID>
+    <ID>UseCheckOrError:DownloadManager.kt$DownloadManager$throw IllegalStateException("Unexpected Content-Type '$contentType' for $url")</ID>
+    <ID>UseCheckOrError:DownloadManagerTest.kt$DownloadManagerTest.&lt;no name provided&gt;$throw IllegalStateException("Comic download must not call getChapterContent")</ID>
+    <ID>UseCheckOrError:DownloadStorageTrendingAndExtensionsTest.kt$DownloadStorageTrendingAndExtensionsTest.&lt;no name provided&gt;$throw IllegalStateException("Transient failure")</ID>
+    <ID>UseCheckOrError:DownloadStorageTrendingAndExtensionsTest.kt$DownloadStorageTrendingAndExtensionsTest.&lt;no name provided&gt;$throw IllegalStateException("Transient storage scan failure")</ID>
+    <ID>UseRequire:DownloadManager.kt$DownloadManager$throw IllegalArgumentException("Unsupported page URL: $url")</ID>
+    <ID>WildcardImport:AntiBotChallengeSheet.kt$import androidx.compose.foundation.layout.*</ID>
+    <ID>WildcardImport:AntiBotChallengeSheet.kt$import androidx.compose.material3.*</ID>
+    <ID>WildcardImport:ExtensionCatalogParser.kt$import kotlinx.serialization.json.*</ID>
+    <ID>WildcardImport:ExtensionManager.kt$import core.extensions.js.*</ID>
+    <ID>WildcardImport:LNReaderSourceAdapter.kt$import core.source.*</ID>
+    <ID>WildcardImport:LNReaderSourceAdapter.kt$import kotlinx.serialization.json.*</ID>
+    <ID>WildcardImport:MangayomiSourceAdapter.kt$import core.source.*</ID>
+    <ID>WildcardImport:MangayomiSourceAdapter.kt$import kotlinx.serialization.json.*</ID>
+    <ID>WildcardImport:PaperbackSourceAdapter.kt$import core.source.*</ID>
+    <ID>WildcardImport:PaperbackSourceAdapter.kt$import kotlinx.serialization.json.*</ID>
+  </CurrentIssues>
+</SmellBaseline>

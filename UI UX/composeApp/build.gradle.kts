@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.sqldelight)
+    alias(libs.plugins.detekt)
 }
 
 kotlin {
@@ -210,4 +211,18 @@ composeCompiler {
         reportsDestination.set(reportsDir)
         metricsDestination.set(reportsDir)
     }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    allRules = false
+    config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
+    baseline = file("$rootDir/config/detekt/baseline.xml")
+    source.setFrom(
+        "src/commonMain/kotlin",
+        "src/androidMain/kotlin",
+        "src/iosMain/kotlin",
+        "src/commonTest/kotlin",
+        "src/androidUnitTest/kotlin"
+    )
 }
