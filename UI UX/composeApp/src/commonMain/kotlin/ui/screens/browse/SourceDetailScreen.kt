@@ -334,7 +334,7 @@ fun SourceDetailScreenContent(
                             contentDescription = "Back",
                             size = 40.dp,
                             iconSize = 20.dp,
-                            glassState = glassState,
+                            glassState = null,
                             onClick = onBack
                         )
 
@@ -356,7 +356,7 @@ fun SourceDetailScreenContent(
                                 contentDescription = "Filter source",
                                 size = 40.dp,
                                 iconSize = 20.dp,
-                                glassState = glassState,
+                                glassState = null,
                                 onClick = { isFilterSheetOpen = true }
                             )
                             if (hasActiveFilters) {

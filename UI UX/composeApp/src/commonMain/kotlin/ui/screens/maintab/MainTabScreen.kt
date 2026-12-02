@@ -256,6 +256,7 @@ class MainTabScreen(
                             },
                             onTabSelected = { currentTabName = it.name },
                             showBottomBar = false,
+                            sharedGlassState = glassState,
                             snackbarHostState = updatesSnackbarHostState
                         )
                     }
@@ -320,7 +321,8 @@ class MainTabScreen(
                                 }
                             },
                             onTabSelected = { currentTabName = it.name },
-                            showBottomBar = false
+                            showBottomBar = false,
+                            sharedGlassState = glassState
                         )
                     }
                 }

@@ -171,10 +171,11 @@ fun MoreScreenContent(
     onNavigateGlassLab: () -> Unit = {},
     onTabSelected: (PanelTab) -> Unit,
     showBottomBar: Boolean = true,
+    sharedGlassState: ui.glass.PanelGlassState? = null,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberLazyListState()
-    val glassState = rememberPanelGlassState()
+    val glassState = sharedGlassState ?: rememberPanelGlassState()
     val tokens = LocalGlassTokens.current
     ui.glass.BindGlassScrollState(glassState, scrollState)
 
@@ -187,7 +188,7 @@ fun MoreScreenContent(
             state = scrollState,
             modifier = Modifier
                 .fillMaxSize()
-                .glassSource(glassState),
+                .let { if (sharedGlassState == null) it.glassSource(glassState) else it },
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(top = 16.dp, bottom = 124.dp)
         ) {

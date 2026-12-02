@@ -299,7 +299,7 @@ fun BrowseScreenContent(
                 .fillMaxSize()
                 .align(Alignment.TopCenter)
                 .navigationBarsPadding()
-                .glassSource(glassState),
+                .let { if (sharedGlassState == null) it.glassSource(glassState) else it },
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
