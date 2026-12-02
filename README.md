@@ -14,6 +14,9 @@ Crafted with Compose Multiplatform for fluid 60+ FPS performance exclusively on 
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20%7C%20Koin-E91E63.svg)](docs/ARCHITECTURE.md)
 [![Test Suite](https://img.shields.io/badge/Tests-195%20Passed-00C853.svg)](docs/ARCHITECTURE.md#6-automated-verification-matrix)
 
+</div>
+
+---
 
 ## The Reading Experience
 
@@ -71,19 +74,19 @@ Find your next read in seconds:
 
 ### Onboarding & Library
 
-<table>
+<table align="center">
   <tr>
-    <td align="center" width="33%">
+    <td align="center" valign="top" width="33%">
       <img src="UI UX/composeApp/screenshots/01_welcome.png" alt="Welcome Screen" width="100%" /><br />
       <b>Welcome & Immersion</b><br />
       Starry sky canvas and luxury entry
     </td>
-    <td align="center" width="33%">
+    <td align="center" valign="top" width="33%">
       <img src="UI UX/composeApp/screenshots/02_library.png" alt="Library Screen" width="100%" /><br />
       <b>Dynamic Library</b><br />
       Quick-resume hero card, Favorites, and minimal grid
     </td>
-    <td align="center" width="33%">
+    <td align="center" valign="top" width="33%">
       <img src="UI UX/composeApp/screenshots/03_title_details.png" alt="Title Details Screen" width="100%" /><br />
       <b>Title Details Hub</b><br />
       Cinematic header, synopsis, and chapter list
@@ -93,19 +96,19 @@ Find your next read in seconds:
 
 ### Multi-Format Reader
 
-<table>
+<table align="center">
   <tr>
-    <td align="center" width="33%">
+    <td align="center" valign="top" width="33%">
       <img src="UI UX/composeApp/screenshots/04_webtoon_reader.png" alt="Webtoon & Manga Reader" width="100%" /><br />
       <b>Webtoon & Manga Reader</b><br />
       Multi-mode strip, RTL paging, and floating HUD
     </td>
-    <td align="center" width="33%">
+    <td align="center" valign="top" width="33%">
       <img src="UI UX/composeApp/screenshots/05_reader_settings.png" alt="Reader Settings" width="100%" /><br />
       <b>Reader Settings Sheet</b><br />
       Mode selectors, dimmer, and margin sliders
     </td>
-    <td align="center" width="33%">
+    <td align="center" valign="top" width="33%">
       <img src="UI UX/composeApp/screenshots/06_webnovel_reader.png" alt="Editorial Webnovel Reader" width="100%" /><br />
       <b>Editorial Webnovel Reader</b><br />
       Illuminated drop-caps and reading palettes
@@ -115,24 +118,24 @@ Find your next read in seconds:
 
 ### Discovery, Updates & Storage
 
-<table>
+<table align="center">
   <tr>
-    <td align="center" width="25%">
+    <td align="center" valign="top" width="25%">
       <img src="UI UX/composeApp/screenshots/07_browse.png" alt="Browse Hub" width="100%" /><br />
       <b>Browse Hub</b><br />
       Minimal discovery layout, search, and filters
     </td>
-    <td align="center" width="25%">
+    <td align="center" valign="top" width="25%">
       <img src="UI UX/composeApp/screenshots/08_extensions.png" alt="Extensions" width="100%" /><br />
       <b>Extensions</b><br />
       Verified repository management
     </td>
-    <td align="center" width="25%">
+    <td align="center" valign="top" width="25%">
       <img src="UI UX/composeApp/screenshots/09_updates.png" alt="Daily Updates" width="100%" /><br />
       <b>Daily Updates</b><br />
       Chronological chapter timeline
     </td>
-    <td align="center" width="25%">
+    <td align="center" valign="top" width="25%">
       <img src="UI UX/composeApp/screenshots/10_downloads.png" alt="Downloads" width="100%" /><br />
       <b>Storage & Queue</b><br />
       Horizontal capsule bar and queue
@@ -142,24 +145,24 @@ Find your next read in seconds:
 
 ### Profile & System Controls
 
-<table>
+<table align="center">
   <tr>
-    <td align="center" width="25%">
+    <td align="center" valign="top" width="25%">
       <img src="UI UX/composeApp/screenshots/11_profile.png" alt="Profile" width="100%" /><br />
       <b>Reader Profile</b><br />
       Pixel-art avatars, stats, and linked trackers
     </td>
-    <td align="center" width="25%">
+    <td align="center" valign="top" width="25%">
       <img src="UI UX/composeApp/screenshots/12_more_hub.png" alt="More Hub" width="100%" /><br />
       <b>More Hub</b><br />
       Pixel-art profile card and preferences index
     </td>
-    <td align="center" width="25%">
+    <td align="center" valign="top" width="25%">
       <img src="UI UX/composeApp/screenshots/13_appearance_settings.png" alt="Appearance Settings" width="100%" /><br />
       <b>Appearance</b><br />
       Themes, accent colors, and motion settings
     </td>
-    <td align="center" width="25%">
+    <td align="center" valign="top" width="25%">
       <img src="UI UX/composeApp/screenshots/14_reader_settings.png" alt="Reader Settings" width="100%" /><br />
       <b>Reader Defaults</b><br />
       Default reading modes and live preview
