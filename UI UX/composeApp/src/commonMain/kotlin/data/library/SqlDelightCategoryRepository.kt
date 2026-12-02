@@ -18,7 +18,8 @@ class SqlDelightCategoryRepository(
         LibraryCategory(DefaultCategories.READING, "Reading", 1, isDefault = true),
         LibraryCategory(DefaultCategories.PLAN_TO_READ, "Plan to Read", 2, isDefault = true),
         LibraryCategory(DefaultCategories.COMPLETED, "Completed", 3, isDefault = true),
-        LibraryCategory(DefaultCategories.ON_HOLD, "On Hold", 4, isDefault = true)
+        LibraryCategory(DefaultCategories.ON_HOLD, "On Hold", 4, isDefault = true),
+        LibraryCategory("cat-favorites", "Favorites", 5, isDefault = true)
     )
 
     private val _categories = MutableStateFlow<List<LibraryCategory>>(emptyList())

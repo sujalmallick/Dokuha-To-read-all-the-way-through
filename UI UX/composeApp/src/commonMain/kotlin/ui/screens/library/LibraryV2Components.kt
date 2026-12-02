@@ -77,6 +77,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import data.profile.UserProfile
+import ui.components.ProfileAvatarContent
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import core.source.SourceChapter
 import core.source.SourceManga
@@ -155,7 +158,8 @@ internal fun LibraryV2HeaderRow(
     onOpenProfile: () -> Unit,
     onCategorySelected: (String) -> Unit,
     onEditCategoriesClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    userProfile: UserProfile? = null
 ) {
     val tokens = LocalGlassTokens.current
     val profileA11y = stringResource(Res.string.library_profile_a11y)
@@ -180,12 +184,20 @@ internal fun LibraryV2HeaderRow(
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
+                if (userProfile != null) {
+                    ProfileAvatarContent(
+                        profile = userProfile,
+                        initialsFontSize = 15.sp,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 

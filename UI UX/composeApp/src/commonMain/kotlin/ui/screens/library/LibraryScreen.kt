@@ -183,6 +183,7 @@ class LibraryScreen : Screen {
             categoryRepository = categoryRepo,
             settingsRepository = koinInject(),
             downloadManager = koinInject(),
+            profileRepository = koinInject(),
             onOpenManga = { manga ->
                 if (navigator.lastItem is LibraryScreen) {
                     navigator.push(
@@ -222,12 +223,14 @@ class LibraryScreen : Screen {
     }
 }
 
+@Suppress("ThrowsCount")
 @Composable
 fun LibraryScreenContent(
     repository: PanelRepository,
     categoryRepository: CategoryRepository? = null,
     settingsRepository: SettingsRepository? = null,
     downloadManager: core.download.DownloadManager? = null,
+    profileRepository: data.profile.ProfileRepository? = null,
     showBottomBar: Boolean = true,
     onOpenManga: (SourceManga) -> Unit,
     onResumeChapter: (SourceManga, SourceChapter) -> Unit,
@@ -245,6 +248,8 @@ fun LibraryScreenContent(
 ) {
     val tokens = LocalGlassTokens.current
     val showUnreadCount = settingsRepository?.showUnreadCount?.collectAsState()?.value ?: true
+    val userProfile by (profileRepository?.profile?.collectAsState()
+        ?: remember { mutableStateOf<data.profile.UserProfile?>(null) })
     val catRepo = remember(categoryRepository) {
         categoryRepository ?: DefaultCategoryRepository()
     }
@@ -582,6 +587,7 @@ fun LibraryScreenContent(
                             categories = categories.sortedBy { it.order }.map { it.name },
                             selectedCategory = categoryName,
                             onOpenProfile = onOpenProfile,
+                            userProfile = userProfile,
                             onCategorySelected = { name ->
                                 val found = categories.find { it.name == name }
                                 if (found != null) {
