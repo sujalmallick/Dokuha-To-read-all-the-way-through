@@ -9,6 +9,12 @@ import core.source.SourceChapter
 import core.source.SourceManga
 import core.source.SourcePage
 import data.mock.FakePanelRepository
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -92,10 +98,24 @@ class FakeNovelSource : NovelSource {
 
 class DownloadManagerTest {
 
+    private fun mockImageHttpClient(): HttpClient = HttpClient(
+        MockEngine {
+            respond(
+                content = byteArrayOf(
+                    0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(),
+                    0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
+                    0xFF.toByte(), 0xD9.toByte()
+                ),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "image/jpeg")
+            )
+        }
+    )
+
     @Test
     fun testEnqueueAndCompleteComicDownload() = runBlocking {
         val storage = MemoryDownloadStorage()
-        val manager = DownloadManager(downloadStorage = storage)
+        val manager = DownloadManager(downloadStorage = storage, httpClient = mockImageHttpClient())
         val manga = SourceManga(url = "manga/test", title = "Test Manga")
         val chapter = SourceChapter(url = "chapter/1", name = "Chapter 1", chapterNumber = 1f)
         val source = FakeComicSource()
@@ -175,7 +195,7 @@ class DownloadManagerTest {
     @Test
     fun testBatchEnqueueAndStatusTransitions() = runBlocking {
         val storage = MemoryDownloadStorage()
-        val manager = DownloadManager(downloadStorage = storage)
+        val manager = DownloadManager(downloadStorage = storage, httpClient = mockImageHttpClient())
         val manga = SourceManga(url = "manga/batch", title = "Batch Manga")
         val ch1 = SourceChapter(url = "ch1", name = "Chapter 1", chapterNumber = 1f)
         val ch2 = SourceChapter(url = "ch2", name = "Chapter 2", chapterNumber = 2f)
@@ -231,7 +251,7 @@ class DownloadManagerTest {
         repo.registerSource(sourceA)
         repo.registerSource(sourceB)
 
-        val manager = DownloadManager(downloadStorage = storage)
+        val manager = DownloadManager(downloadStorage = storage, httpClient = mockImageHttpClient())
         manager.setSourceProvider { manga, chapter ->
             val sid = manga.sourceId.takeIf { it != 0L }?.toString()
             repo.resolveSource(sid, manga.url, chapter.url)
@@ -322,7 +342,7 @@ class DownloadManagerTest {
     @Test
     fun testDualInterfaceComicSourceUsesComicPipeline() = runBlocking {
         val storage = MemoryDownloadStorage()
-        val manager = DownloadManager(downloadStorage = storage)
+        val manager = DownloadManager(downloadStorage = storage, httpClient = mockImageHttpClient())
         val dualSource = object : ComicSource, NovelSource {
             override val id: Long = 4004L
             override val name: String = "Dual Adapter"

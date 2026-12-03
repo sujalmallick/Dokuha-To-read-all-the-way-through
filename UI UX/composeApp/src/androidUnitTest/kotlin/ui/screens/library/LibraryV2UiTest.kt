@@ -267,7 +267,9 @@ class LibraryV2UiTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Assign category to ${manga.title}").performClick()
+        composeTestRule.onAllNodesWithContentDescription("More options for ${manga.title}").onFirst().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Move to category").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Select a target category").assertIsDisplayed()
         val readingNodes = composeTestRule.onAllNodes(hasText("Reading") and hasClickAction())

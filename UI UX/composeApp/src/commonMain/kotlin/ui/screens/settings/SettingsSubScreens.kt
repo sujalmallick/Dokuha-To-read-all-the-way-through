@@ -1744,11 +1744,15 @@ class StorageSettingsScreen : Screen {
         val freeGb = (storageStats.totalGb - storageStats.usedGb).coerceAtLeast(0f)
         val freeGbText = "${freeGb.toInt()} GB free of ${storageStats.totalGb.toInt()} GB"
 
-        val panelRepository: data.mock.PanelRepository = koinInject()
-        val extensionManager: core.extensions.ExtensionManager = koinInject()
-        val installedExtensions by extensionManager.installedExtensions.collectAsState()
-        val extensionStorageLabel = remember(installedExtensions) {
-            formatExtensionStorageBytes(extensionManager.getInstalledExtensionsStorageBytes())
+        val koin = org.koin.compose.getKoin()
+        val panelRepository: data.mock.PanelRepository? = remember(koin) { koin.getOrNull() }
+        val extensionManager: core.extensions.ExtensionManager? = remember(koin) { koin.getOrNull() }
+        val installedExtensions by (
+            extensionManager?.installedExtensions
+                ?: remember { kotlinx.coroutines.flow.flowOf(emptyList()) }
+            ).collectAsState(initial = emptyList())
+        val extensionStorageLabel = remember(installedExtensions, extensionManager) {
+            formatExtensionStorageBytes(extensionManager?.getInstalledExtensionsStorageBytes() ?: 0L)
         }
         val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         val scrollState = rememberLazyListState()
@@ -1975,7 +1979,7 @@ class StorageSettingsScreen : Screen {
                             tag = "StorageSettings",
                             onError = {}
                         ) {
-                            panelRepository.clearAllHistory()
+                            panelRepository?.clearAllHistory()
                         }
                     },
                     onDismiss = { isClearHistoryDialogVisible = false }
