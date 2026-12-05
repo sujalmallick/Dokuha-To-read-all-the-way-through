@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,14 +25,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import core.platform.hapticLongClickable
+import ui.components.glass.GlassStyle
+import ui.components.glass.GlassSurface
+import ui.glass.PanelGlassState
+import ui.glass.glassPress
+import ui.theme.CapsuleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -639,18 +649,21 @@ fun TitleDetailsScreenContent(
                             icon = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
                             text = if (isInLibrary) "In Library" else "Add to Library",
                             onClick = onToggleLibrary,
+                            glassState = bgGlassState,
                             modifier = Modifier.weight(1f)
                         )
                         ActionGlassButton(
                             icon = Icons.Default.FileDownload,
                             text = "Download",
                             onClick = { showBatchDownloadSheet = true },
+                            glassState = bgGlassState,
                             modifier = Modifier.weight(1f)
                         )
                         ActionGlassButton(
                             icon = Icons.Default.Bookmarks,
                             text = "Track",
                             onClick = { showTrackSheet = true },
+                            glassState = bgGlassState,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -664,45 +677,59 @@ fun TitleDetailsScreenContent(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
+                            GlassSurface(
+                                shape = RoundedCornerShape(12.dp),
+                                style = GlassStyle.REGULAR,
+                                glassState = bgGlassState,
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(primaryColor.copy(alpha = 0.14f))
-                                    .border(1.dp, primaryColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                                     .clickable(role = Role.Button) { onReadChapter(firstChapter) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "First Chapter",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .background(primaryColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "First Chapter",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = primaryColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
-                            Box(
+                            GlassSurface(
+                                shape = RoundedCornerShape(12.dp),
+                                style = GlassStyle.REGULAR,
+                                glassState = bgGlassState,
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(primaryColor.copy(alpha = 0.14f))
-                                    .border(1.dp, primaryColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                                     .clickable(role = Role.Button) { onReadChapter(latestChapter) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "Last Chapter",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .background(primaryColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Last Chapter",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = primaryColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -764,6 +791,20 @@ fun TitleDetailsScreenContent(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     // Chapters Section Header
+                    val undownloaded = remember(chapters, downloadQueue, completedDownloads, downloadMutationTick) {
+                        chapters.filter { ch ->
+                            val isDownloaded = downloadManager.isChapterDownloaded(displayManga.url, ch.url)
+                            val status = downloadManager.getChapterStatus(displayManga.url, ch.url)
+                            !isDownloaded && status == null
+                        }
+                    }
+                    val downloadedChapters = remember(chapters, completedDownloads, downloadMutationTick) {
+                        chapters.filter { ch ->
+                            downloadManager.isChapterDownloaded(displayManga.url, ch.url)
+                        }
+                    }
+                    var showChapterDownloadMenu by remember { mutableStateOf(false) }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -779,68 +820,83 @@ fun TitleDetailsScreenContent(
                             overflow = TextOverflow.Ellipsis
                         )
 
-                        PanelCircleIconButton(
-                            icon = Icons.Default.FileDownload,
-                            size = 48.dp,
-                            iconSize = 20.dp,
-                            backgroundColor = tokens.clearTint,
-                            borderColor = tokens.borderMid,
-                            contentDescription = "Batch download chapters",
-                            onClick = { showBatchDownloadSheet = true }
-                        )
-                    }
-
-                    if (chapters.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val undownloaded = remember(chapters, downloadQueue, completedDownloads, downloadMutationTick) {
-                            chapters.filter { ch ->
-                                val isDownloaded = downloadManager.isChapterDownloaded(displayManga.url, ch.url)
-                                val status = downloadManager.getChapterStatus(displayManga.url, ch.url)
-                                !isDownloaded && status == null
-                            }
-                        }
-
-                        val downloadedChapters = remember(chapters, completedDownloads, downloadMutationTick) {
-                            chapters.filter { ch ->
-                                downloadManager.isChapterDownloaded(displayManga.url, ch.url)
-                            }
-                        }
-
-                        if (undownloaded.isNotEmpty() || downloadedChapters.isNotEmpty()) {
-                            Row(
+                        Box(contentAlignment = Alignment.Center) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .hapticLongClickable(
+                                        role = Role.Button,
+                                        onClickLabel = "Batch download chapters",
+                                        onLongClickLabel = "Quick download options",
+                                        onClick = { showBatchDownloadSheet = true },
+                                        onLongClick = {
+                                            if (undownloaded.isNotEmpty() || downloadedChapters.isNotEmpty()) {
+                                                showChapterDownloadMenu = true
+                                            }
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
                             ) {
-                                if (downloadedChapters.isNotEmpty()) {
-                                    QuickDownloadChip(
-                                        label = "Delete (${downloadedChapters.size})",
-                                        icon = Icons.Default.Delete,
-                                        iconTint = MaterialTheme.colorScheme.error,
-                                        onClick = { showDeleteAllDownloadsDialog = true }
-                                    )
+                                GlassSurface(
+                                    shape = CircleShape,
+                                    style = GlassStyle.REGULAR,
+                                    glassState = bgGlassState,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.FileDownload,
+                                            contentDescription = "Batch download chapters",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
+                            }
+
+                            androidx.compose.material3.DropdownMenu(
+                                expanded = showChapterDownloadMenu,
+                                onDismissRequest = { showChapterDownloadMenu = false }
+                            ) {
                                 if (undownloaded.isNotEmpty()) {
-                                    QuickDownloadChip(
-                                        label = "+5 Next",
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text("+5 Next") },
                                         onClick = {
+                                            showChapterDownloadMenu = false
                                             downloadManager.enqueue(displayManga, undownloaded.take(5))
                                         }
                                     )
                                     if (undownloaded.size > 5) {
-                                        QuickDownloadChip(
-                                            label = "+10 Next",
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("+10 Next") },
                                             onClick = {
+                                                showChapterDownloadMenu = false
                                                 downloadManager.enqueue(displayManga, undownloaded.take(10))
                                             }
                                         )
                                     }
-                                    QuickDownloadChip(
-                                        label = "All Unread (${undownloaded.size})",
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text("All Unread (${undownloaded.size})") },
                                         onClick = {
+                                            showChapterDownloadMenu = false
                                             downloadManager.enqueue(displayManga, undownloaded)
+                                        }
+                                    )
+                                }
+                                if (downloadedChapters.isNotEmpty()) {
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                "Delete (${downloadedChapters.size})",
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        onClick = {
+                                            showChapterDownloadMenu = false
+                                            showDeleteAllDownloadsDialog = true
                                         }
                                     )
                                 }
@@ -848,7 +904,7 @@ fun TitleDetailsScreenContent(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
 
@@ -859,56 +915,63 @@ fun TitleDetailsScreenContent(
                         modifier = Modifier
                             .widthIn(max = 820.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                            .padding(horizontal = 20.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         ChapterFilterMode.entries.forEach { mode ->
                             val selected = chapterFilter == mode
                             val primaryColor = MaterialTheme.colorScheme.primary
-                            val chipShape = tokens.shapeSm
-                            Box(
+                            GlassSurface(
+                                shape = CapsuleShape,
+                                style = GlassStyle.REGULAR,
+                                glassState = bgGlassState,
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .clip(chipShape)
-                                    .background(
-                                        if (selected) primaryColor.copy(alpha = 0.22f)
-                                        else tokens.clearTint
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) primaryColor else tokens.borderMid,
-                                        chipShape
-                                    )
+                                    .heightIn(min = 32.dp)
                                     .clickable(role = Role.Tab) { chapterFilterName = mode.name }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = mode.label,
-                                    color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .background(
+                                            if (selected) primaryColor.copy(alpha = 0.22f)
+                                            else Color.Transparent
+                                        )
+                                        .then(
+                                            if (selected) Modifier.border(1.dp, primaryColor, CapsuleShape)
+                                            else Modifier
+                                        )
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                }
                             }
                         }
 
-                        Box(
+                        GlassSurface(
+                            shape = CapsuleShape,
+                            style = GlassStyle.REGULAR,
+                            glassState = bgGlassState,
                             modifier = Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .clip(tokens.shapeSm)
-                                .background(tokens.clearTint)
-                                .border(1.dp, tokens.borderMid, tokens.shapeSm)
+                                .heightIn(min = 32.dp)
                                 .clickable(role = Role.Button) { sortAscending = !sortAscending }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = if (sortAscending) "Oldest" else "Newest",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Box(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (sortAscending) "Oldest" else "Newest",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
@@ -1088,8 +1151,14 @@ fun TitleDetailsScreenContent(
             }
         }
 
-        // LAYER 2: Floating Top Navigation Bar (Back & Bookmark Overlays)
-        // Hard Rule: Sibling overlay to LazyColumn, uses GlassVariant.Clear with 35% scrim over hero art
+        // LAYER 2: Top status-bar scrim + Floating Top Navigation Bar (Back & Bookmark Overlays)
+        // Prevents scrolled content from colliding with status bar time/battery
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(backgroundColor.copy(alpha = 0.92f))
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1441,29 +1510,30 @@ fun ActionGlassButton(
     icon: ImageVector,
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    glassState: PanelGlassState? = null
 ) {
-    val tokens = LocalGlassTokens.current
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(16.dp)
 
-    Box(
+    GlassSurface(
+        shape = shape,
+        style = GlassStyle.REGULAR,
+        glassState = glassState,
         modifier = modifier
             .defaultMinSize(minHeight = 64.dp)
-            .nonGlassPress(interactionSource)
-            .clip(shape)
-            .background(tokens.clearTint)
-            .border(1.dp, tokens.borderMid, shape)
+            .glassPress(interactionSource)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(vertical = 12.dp, horizontal = 8.dp),
-        contentAlignment = Alignment.Center
     ) {
         Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -1565,46 +1635,6 @@ fun TitleHeroArtwork(
                     modifier = Modifier.size(64.dp)
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun QuickDownloadChip(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Default.FileDownload,
-    iconTint: Color = MaterialTheme.colorScheme.primary
-) {
-    val tokens = LocalGlassTokens.current
-    val chipShape = tokens.shapeSm
-    Box(
-        modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .clip(chipShape)
-            .background(tokens.regularTint)
-            .border(tokens.borderWidth, tokens.borderMid, chipShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(13.dp)
-            )
-            Text(
-                text = label,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
-            )
         }
     }
 }

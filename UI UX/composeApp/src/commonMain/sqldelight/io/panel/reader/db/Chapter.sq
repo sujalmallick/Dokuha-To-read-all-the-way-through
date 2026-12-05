@@ -58,16 +58,32 @@ ORDER BY
     source_order DESC
 LIMIT 1;
 
-insertOrUpdateChapter:
-INSERT OR REPLACE INTO chapters (
+insertOrUpdateChapter {
+INSERT OR IGNORE INTO chapters (
     id, manga_id, url, name, scanlator, read, bookmark,
     last_page_read, chapter_number, source_order, date_fetch,
     date_upload, last_modified_at, is_update
 ) VALUES (
-    :id, :mangaId, :url, :name, :scanlator, :read, :bookmark,
+    COALESCE(:id, (SELECT COALESCE(MAX(id), 0) + 1 FROM chapters)), :mangaId, :url, :name, :scanlator, :read, :bookmark,
     :lastPageRead, :chapterNumber, :sourceOrder, :dateFetch,
     :dateUpload, :lastModifiedAt, :isUpdate
 );
+
+UPDATE chapters
+SET
+    name = :name,
+    scanlator = :scanlator,
+    read = :read,
+    bookmark = :bookmark,
+    last_page_read = :lastPageRead,
+    chapter_number = :chapterNumber,
+    source_order = :sourceOrder,
+    date_fetch = :dateFetch,
+    date_upload = :dateUpload,
+    last_modified_at = :lastModifiedAt,
+    is_update = :isUpdate
+WHERE manga_id = :mangaId AND url = :url;
+}
 
 updateChapterProgress:
 UPDATE chapters

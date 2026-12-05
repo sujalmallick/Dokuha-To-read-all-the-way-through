@@ -252,12 +252,14 @@ data class NovelReaderScreen(
         val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         var savedParagraphForChapter by remember(currentChapterUrl) { mutableIntStateOf(0) }
         var savedParagraphLoaded by remember(currentChapterUrl) { mutableStateOf(false) }
+        val currentChapter = chapters.getOrNull(currentChapterIndex)
         LaunchedEffect(currentChapterUrl) {
             savedParagraphForChapter = repository.getSavedChapterPage(currentChapterUrl)
             savedParagraphLoaded = true
+        }
+        LaunchedEffect(currentChapterUrl, currentChapter?.url) {
             repository.recordHistory(currentChapterUrl)
         }
-        val currentChapter = chapters.getOrNull(currentChapterIndex)
         val repoBookmarked by remember(repository, currentChapterUrl) {
             repository.isChapterBookmarked(currentChapterUrl)
         }.collectAsState(initial = false)

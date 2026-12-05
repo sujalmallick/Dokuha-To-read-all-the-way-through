@@ -163,4 +163,37 @@ class ReadingProgressAndResumeSqlDelightTest {
             dbFile.delete()
         }
     }
+
+    @Test
+    fun refreshingMangaAndChapters_doesNotCascadeDeleteHistoryOrContinueReading() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbFile = File(context.cacheDir, "cascade_guard_${System.nanoTime()}.db")
+        val driver = AndroidSqliteDriver(PanelDatabase.Schema, context, dbFile.name)
+
+        try {
+            val db = PanelDatabase(driver)
+            val repo = SqlDelightPanelRepository(db, settingsRepository = FakeSettingsRepository())
+            val manga = SourceManga(url = "manga/cascade", title = "Cascade Guard", sourceId = 1L)
+            repo.toggleFavorite(manga, isFavorite = true)
+
+            val mangaId = db.mangaQueries.getMangaByUrl(manga.url).executeAsOne().id
+            insertChapter(db, mangaId, "manga/cascade/ch-1", "Ch 1", 1.0, 1L)
+            repo.updateChapterProgress("manga/cascade/ch-1", page = 6, isRead = false)
+
+            assertNotNull(repo.getContinueReading().first())
+            assertEquals(1, repo.getRecentlyReadManga(10L).first().size)
+
+            // Simulate TitleDetails / Library refresh updating manga & chapter rows
+            repo.toggleFavorite(manga.copy(title = "Cascade Guard Updated"), isFavorite = true)
+            insertChapter(db, mangaId, "manga/cascade/ch-1", "Ch 1", 1.0, 1L, read = 0L, lastPageRead = 6L)
+
+            val continueAfterRefresh = repo.getContinueReading().first()
+            assertNotNull(continueAfterRefresh, "Refreshing manga/chapter must not cascade-delete history")
+            assertEquals("manga/cascade/ch-1", continueAfterRefresh.second.url)
+            assertEquals(1, repo.getRecentlyReadManga(10L).first().size)
+        } finally {
+            driver.close()
+            dbFile.delete()
+        }
+    }
 }
