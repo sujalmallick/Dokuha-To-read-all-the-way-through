@@ -72,7 +72,7 @@ class GlassDesignSystemTest {
     fun galleryScreenshots_darkOledLightAnd320dpScaledFonts() {
         val cases = listOf(
             GalleryCase(ThemeMode.DARK, true, 411, 1.0f, BackdropType.BUSY, "screenshots/glass_ds_dark_busy.png"),
-            GalleryCase(ThemeMode.OLED_BLACK, true, 411, 1.0f, BackdropType.DARK, "screenshots/glass_ds_oled_dark.png"),
+            GalleryCase(ThemeMode.LIGHT, false, 411, 1.0f, BackdropType.BRIGHT, "screenshots/glass_ds_light.png"),
             GalleryCase(ThemeMode.SYSTEM, false, 411, 1.0f, BackdropType.BRIGHT, "screenshots/glass_ds_light_bright.png"),
             GalleryCase(ThemeMode.DARK, true, 320, 1.3f, BackdropType.BRIGHT, "screenshots/glass_ds_320dp_1_3x.png"),
             GalleryCase(ThemeMode.DARK, true, 320, 2.0f, BackdropType.BUSY, "screenshots/glass_ds_320dp_2_0x.png")

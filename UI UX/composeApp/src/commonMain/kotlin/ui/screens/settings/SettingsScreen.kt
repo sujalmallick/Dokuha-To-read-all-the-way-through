@@ -67,7 +67,7 @@ class SettingsScreen : Screen {
         }
 
         SettingsScreenContent(
-            themeModeName = themeMode.name.lowercase().replaceFirstChar { it.uppercase() },
+            themeModeName = themeMode.displayLabel,
             readingModeName = defaultReadingMode.label,
             cacheSize = cacheSize,
             onBack = { navigator.pop() },

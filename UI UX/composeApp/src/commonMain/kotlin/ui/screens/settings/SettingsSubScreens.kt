@@ -213,22 +213,16 @@ fun AppearanceSettingsScreenContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
         ) {
-            // Theme Selection: Segmented (System / Dark / OLED Black)
+            // Theme Selection: Segmented (System / Dark / White)
             item {
                 Column(modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth()) {
                     SectionHeader(text = "Theme Mode")
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         GlassSegmentedControl(
-                            items = listOf(ThemeMode.SYSTEM, ThemeMode.DARK, ThemeMode.OLED_BLACK),
+                            items = ThemeMode.entries,
                             selectedIndex = themeMode.ordinal,
                             onItemSelected = { onSelectThemeMode(ThemeMode.entries[it]) },
-                            labelProvider = {
-                                when (it) {
-                                    ThemeMode.SYSTEM -> "System"
-                                    ThemeMode.DARK -> "Dark Navy"
-                                    ThemeMode.OLED_BLACK -> "OLED Black"
-                                }
-                            }
+                            labelProvider = { it.displayLabel }
                         )
                     }
                     Spacer(modifier = Modifier.height(24.dp))
