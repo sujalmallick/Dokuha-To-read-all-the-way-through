@@ -95,8 +95,14 @@ import data.settings.NovelReaderTheme
 import data.settings.REPOSITORY_SECURITY_WARNING
 import data.settings.SettingsRepository
 import data.settings.UpdateInterval
+import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
+import panelreader.composeapp.generated.resources.Res
+import panelreader.composeapp.generated.resources.appearance_haptics_subtitle
+import panelreader.composeapp.generated.resources.appearance_haptics_title
+import panelreader.composeapp.generated.resources.reader_auto_mark_read_subtitle
+import panelreader.composeapp.generated.resources.reader_auto_mark_read_title
 import ui.components.GlassCollapsingTopBar
 import ui.components.GlassConfirmDialog
 import ui.components.GlassSegmentedControl
@@ -144,6 +150,7 @@ class AppearanceSettingsScreen : Screen {
         val reduceGlass by repo.reduceGlass.collectAsState()
         val glassQuality by repo.glassQuality.collectAsState()
         val reduceMotion by repo.reduceMotion.collectAsState()
+        val hapticsEnabled by repo.hapticsEnabled.collectAsState()
         val appLogoStyle by repo.appLogoStyle.collectAsState()
 
         AppearanceSettingsScreenContent(
@@ -152,6 +159,7 @@ class AppearanceSettingsScreen : Screen {
             reduceGlass = reduceGlass,
             glassQuality = glassQuality,
             reduceMotion = reduceMotion,
+            hapticsEnabled = hapticsEnabled,
             appLogoStyle = appLogoStyle,
             onBack = { navigator.pop() },
             onNavigateAppLogo = {
@@ -163,7 +171,8 @@ class AppearanceSettingsScreen : Screen {
             onSelectAccentIndex = { repo.setAccentColorIndex(it) },
             onToggleReduceGlass = { repo.setReduceGlass(it) },
             onSelectGlassQuality = { repo.setGlassQuality(it) },
-            onToggleReduceMotion = { repo.setReduceMotion(it) }
+            onToggleReduceMotion = { repo.setReduceMotion(it) },
+            onToggleHapticsEnabled = { repo.setHapticsEnabled(it) }
         )
     }
 }
@@ -183,6 +192,8 @@ fun AppearanceSettingsScreenContent(
     onSelectGlassQuality: (GlassQualitySetting) -> Unit = {},
     appLogoStyle: AppLogoStyle = AppLogoStyle.GLASSMORPHIC,
     onNavigateAppLogo: () -> Unit = {},
+    hapticsEnabled: Boolean = true,
+    onToggleHapticsEnabled: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberLazyListState()
@@ -325,6 +336,13 @@ fun AppearanceSettingsScreenContent(
                                 subtitle = "Disables spring physics and sliding transitions",
                                 checked = reduceMotion,
                                 onCheckedChange = onToggleReduceMotion
+                            )
+                            SettingsSeparator()
+                            SettingsRow.Toggle(
+                                title = stringResource(Res.string.appearance_haptics_title),
+                                subtitle = stringResource(Res.string.appearance_haptics_subtitle),
+                                checked = hapticsEnabled,
+                                onCheckedChange = onToggleHapticsEnabled
                             )
                         }
                     }
@@ -695,6 +713,7 @@ class GlobalReaderSettingsScreen : Screen {
         val brightness by repo.brightness.collectAsState()
         val cropBorders by repo.cropBorders.collectAsState()
         val keepScreenOn by repo.keepScreenOn.collectAsState()
+        val autoMarkReadOnFinish by repo.autoMarkReadOnFinish.collectAsState()
 
         val novelFont by repo.novelFont.collectAsState()
         val novelFontSize by repo.novelFontSize.collectAsState()
@@ -707,6 +726,7 @@ class GlobalReaderSettingsScreen : Screen {
             brightness = brightness,
             cropBorders = cropBorders,
             keepScreenOn = keepScreenOn,
+            autoMarkReadOnFinish = autoMarkReadOnFinish,
             novelFont = novelFont,
             novelFontSize = novelFontSize,
             novelLineHeight = novelLineHeight,
@@ -717,6 +737,7 @@ class GlobalReaderSettingsScreen : Screen {
             onChangeBrightness = { repo.setBrightness(it) },
             onToggleCropBorders = { repo.setCropBorders(it) },
             onToggleKeepScreenOn = { repo.setKeepScreenOn(it) },
+            onToggleAutoMarkReadOnFinish = { repo.setAutoMarkReadOnFinish(it) },
             onSelectNovelTheme = { repo.setNovelTheme(it) },
             onChangeNovelFontSize = { repo.setNovelFontSize(it) },
             onChangeNovelLineHeight = { repo.setNovelLineHeight(it) }
@@ -744,7 +765,9 @@ fun GlobalReaderSettingsScreenContent(
     onSelectNovelTheme: (NovelReaderTheme) -> Unit,
     onChangeNovelFontSize: (Float) -> Unit,
     onChangeNovelLineHeight: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    autoMarkReadOnFinish: Boolean = true,
+    onToggleAutoMarkReadOnFinish: (Boolean) -> Unit = {}
 ) {
     val scrollState = rememberLazyListState()
 
@@ -810,6 +833,13 @@ fun GlobalReaderSettingsScreenContent(
                                 title = "Keep screen on",
                                 checked = keepScreenOn,
                                 onCheckedChange = onToggleKeepScreenOn
+                            )
+                            SettingsSeparator()
+                            SettingsRow.Toggle(
+                                title = stringResource(Res.string.reader_auto_mark_read_title),
+                                subtitle = stringResource(Res.string.reader_auto_mark_read_subtitle),
+                                checked = autoMarkReadOnFinish,
+                                onCheckedChange = onToggleAutoMarkReadOnFinish
                             )
                         }
                     }

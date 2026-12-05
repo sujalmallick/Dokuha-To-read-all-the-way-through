@@ -3,8 +3,8 @@ package ui.screens.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import core.platform.hapticLongClickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -766,7 +766,7 @@ internal fun LibraryV2ListRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp)
-            .combinedClickable(
+            .hapticLongClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -924,7 +924,7 @@ internal fun LibraryV2GridCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(
+            .hapticLongClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )

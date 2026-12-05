@@ -94,6 +94,7 @@ interface SettingsRepository {
     val reduceMotion: StateFlow<Boolean>
     val appLogoStyle: StateFlow<AppLogoStyle>
     val splashMotionStyle: StateFlow<SplashMotionStyle>
+    val hapticsEnabled: StateFlow<Boolean>
 
     fun setThemeMode(mode: ThemeMode)
     fun setAccentColorIndex(index: Int)
@@ -102,6 +103,7 @@ interface SettingsRepository {
     fun setReduceMotion(enabled: Boolean)
     fun setAppLogoStyle(style: AppLogoStyle)
     fun setSplashMotionStyle(style: SplashMotionStyle)
+    fun setHapticsEnabled(enabled: Boolean)
 
     // Reader
     val defaultReadingMode: StateFlow<DefaultReadingMode>
@@ -115,6 +117,7 @@ interface SettingsRepository {
     val readerPreloadPages: StateFlow<Int>
     val readerTapZonesEnabled: StateFlow<Boolean>
     val readerCutoutPadding: StateFlow<Boolean>
+    val autoMarkReadOnFinish: StateFlow<Boolean>
 
     fun setDefaultReadingMode(mode: DefaultReadingMode)
     fun setSidePadding(padding: Float)
@@ -127,6 +130,7 @@ interface SettingsRepository {
     fun setReaderPreloadPages(count: Int)
     fun setReaderTapZonesEnabled(enabled: Boolean)
     fun setReaderCutoutPadding(enabled: Boolean)
+    fun setAutoMarkReadOnFinish(enabled: Boolean)
 
     // Novel Reader
     val novelFont: StateFlow<NovelFont>
@@ -221,6 +225,9 @@ class FakeSettingsRepository : SettingsRepository {
     private val _splashMotionStyle = MutableStateFlow(SplashMotionStyle.LUNAR_SILVER_GLOW)
     override val splashMotionStyle: StateFlow<SplashMotionStyle> = _splashMotionStyle.asStateFlow()
 
+    private val _hapticsEnabled = MutableStateFlow(true)
+    override val hapticsEnabled: StateFlow<Boolean> = _hapticsEnabled.asStateFlow()
+
     override fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
     }
@@ -247,6 +254,10 @@ class FakeSettingsRepository : SettingsRepository {
 
     override fun setSplashMotionStyle(style: SplashMotionStyle) {
         _splashMotionStyle.value = style
+    }
+
+    override fun setHapticsEnabled(enabled: Boolean) {
+        _hapticsEnabled.value = enabled
     }
 
     // Reader
@@ -282,6 +293,9 @@ class FakeSettingsRepository : SettingsRepository {
 
     private val _readerCutoutPadding = MutableStateFlow(false)
     override val readerCutoutPadding: StateFlow<Boolean> = _readerCutoutPadding.asStateFlow()
+
+    private val _autoMarkReadOnFinish = MutableStateFlow(true)
+    override val autoMarkReadOnFinish: StateFlow<Boolean> = _autoMarkReadOnFinish.asStateFlow()
 
     override fun setDefaultReadingMode(mode: DefaultReadingMode) {
         _defaultReadingMode.value = mode
@@ -325,6 +339,10 @@ class FakeSettingsRepository : SettingsRepository {
 
     override fun setReaderCutoutPadding(enabled: Boolean) {
         _readerCutoutPadding.value = enabled
+    }
+
+    override fun setAutoMarkReadOnFinish(enabled: Boolean) {
+        _autoMarkReadOnFinish.value = enabled
     }
 
     // Novel Reader

@@ -51,4 +51,8 @@
     <string name="library_more_actions_a11y">More options</string>
     <string name="library_toggle_view_list_a11y">Switch to list view</string>
     <string name="library_toggle_view_grid_a11y">Switch to grid view</string>
+    <string name="reader_auto_mark_read_title">Mark as read when finished</string>
+    <string name="reader_auto_mark_read_subtitle">Automatically mark chapters read when you reach the end</string>
+    <string name="appearance_haptics_title">Haptics</string>
+    <string name="appearance_haptics_subtitle">Tactile feedback on long-press actions</string>
 </resources>

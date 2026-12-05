@@ -190,7 +190,20 @@ class SqlDelightPanelRepository(
         return database.historyQueries.getContinueReading()
             .asFlow()
             .mapToOneOrNull(Dispatchers.Default)
-            .map { it?.toPair() }
+            .map { row ->
+                row?.let {
+                    val (manga, currentChapter) = it.toPair()
+                    if (it.chapter_read == 0L) {
+                        Pair(manga, currentChapter)
+                    } else {
+                        val nextChapter = database.chapterQueries
+                            .getNextUnreadChapterForManga(it.manga_id, it.chapter_number)
+                            .executeAsOneOrNull()
+                            ?.toSourceChapter()
+                        nextChapter?.let { resolved -> Pair(manga, resolved) }
+                    }
+                }
+            }
     }
 
     private fun matchSourceById(registered: Map<Long, ContentSource>, sourceId: String): ContentSource? {
@@ -643,7 +656,7 @@ class SqlDelightPanelRepository(
             .asFlow()
             .mapToList(Dispatchers.Default)
             .map { list ->
-                list.map { row ->
+                list.mapNotNull { row ->
                     val manga = SourceManga(
                         url = row.manga_url,
                         title = row.manga_title,
@@ -656,18 +669,39 @@ class SqlDelightPanelRepository(
                         isNovel = row.manga_is_novel == 1L,
                         sourceId = row.manga_source_id
                     )
-                    val chapter = SourceChapter(
-                        url = row.chapter_url,
-                        name = row.chapter_name,
-                        dateUpload = row.chapter_date_upload,
-                        chapterNumber = row.chapter_number.toFloat()
-                    )
+                    val resolvedChapter: SourceChapter
+                    val resolvedPage: Int
+                    if (row.chapter_read == 0L) {
+                        resolvedChapter = SourceChapter(
+                            url = row.chapter_url,
+                            name = row.chapter_name,
+                            dateUpload = row.chapter_date_upload,
+                            chapterNumber = row.chapter_number.toFloat()
+                        )
+                        resolvedPage = row.chapter_last_page_read.toInt().coerceAtLeast(0)
+                    } else {
+                        val nextRow = database.chapterQueries
+                            .getNextUnreadChapterForManga(row.manga_id, row.chapter_number)
+                            .executeAsOneOrNull()
+                        if (nextRow != null) {
+                            resolvedChapter = nextRow.toSourceChapter()
+                            resolvedPage = nextRow.last_page_read.toInt().coerceAtLeast(0)
+                        } else {
+                            resolvedChapter = SourceChapter(
+                                url = row.chapter_url,
+                                name = row.chapter_name,
+                                dateUpload = row.chapter_date_upload,
+                                chapterNumber = row.chapter_number.toFloat()
+                            )
+                            resolvedPage = row.chapter_last_page_read.toInt().coerceAtLeast(0)
+                        }
+                    }
                     HistoryItem(
                         id = 0L,
                         manga = manga,
-                        chapter = chapter,
+                        chapter = resolvedChapter,
                         readAt = row.last_read_at ?: 0L,
-                        lastPageRead = row.chapter_last_page_read.toInt()
+                        lastPageRead = resolvedPage
                     )
                 }
             }
@@ -845,22 +879,39 @@ class SqlDelightPanelRepository(
         }
     }
 
+    override suspend fun getSavedChapterPage(chapterUrl: String): Int {
+        return withContext(Dispatchers.Default) {
+            database.chapterQueries.getChapterByUrl(chapterUrl).executeAsOneOrNull()
+                ?.last_page_read?.toInt()?.coerceAtLeast(0) ?: 0
+        }
+    }
+
     override suspend fun updateChapterProgress(chapterUrl: String, page: Int, isRead: Boolean) {
         if (settingsRepository?.incognitoMode?.value == true) return
         withContext(Dispatchers.Default) {
+            val existing = database.chapterQueries.getChapterByUrl(chapterUrl).executeAsOneOrNull()
+            val wasAlreadyRead = existing?.read == 1L
+            val finalRead = wasAlreadyRead || isRead
+            val now = currentTimeMillis()
             database.chapterQueries.updateChapterProgress(
-                read = if (isRead) 1L else 0L,
-                lastPageRead = page.toLong(),
-                lastModifiedAt = currentTimeMillis(),
+                read = if (finalRead) 1L else 0L,
+                lastPageRead = page.toLong().coerceAtLeast(0L),
+                lastModifiedAt = now,
                 url = chapterUrl
             )
-            val chapter = database.chapterQueries.getChapterByUrl(chapterUrl).executeAsOneOrNull()
-            if (chapter != null) {
+            if (existing != null && !wasAlreadyRead) {
                 database.historyQueries.upsertHistory(
-                    chapterId = chapter.id,
-                    readAt = currentTimeMillis(),
+                    chapterId = existing.id,
+                    readAt = now,
                     timeRead = 60L
                 )
+            }
+            if (!wasAlreadyRead && finalRead && settingsRepository?.deleteAfterReading?.value == true) {
+                if (downloadManager != null) {
+                    downloadManager.deleteDownloadedChapter(chapterUrl)
+                } else {
+                    downloadStorage?.deleteChapter(chapterUrl)
+                }
             }
         }
     }
@@ -890,7 +941,6 @@ class SqlDelightPanelRepository(
 
     override suspend fun markChaptersRead(chapterUrls: List<String>, isRead: Boolean) {
         if (chapterUrls.isEmpty()) return
-        if (settingsRepository?.incognitoMode?.value == true) return
         withContext(Dispatchers.Default) {
             val now = currentTimeMillis()
             val readFlag = if (isRead) 1L else 0L

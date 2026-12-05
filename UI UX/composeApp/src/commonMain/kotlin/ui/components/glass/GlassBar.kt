@@ -109,7 +109,7 @@ fun GlassBottomDock(
                 .fillMaxWidth()
                 .heightIn(min = 64.dp),
             shape = CapsuleShape,
-            style = GlassStyle.CLEAR,
+            style = GlassStyle.SHEET,
             context = GlassSurfaceContext.STANDARD,
             glassState = glassState,
             isHoveredOrFocused = true,

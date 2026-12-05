@@ -33,6 +33,7 @@ LIMIT :limit;
 
 getContinueReading:
 SELECT
+    m.id AS manga_id,
     m.url AS manga_url,
     m.title AS manga_title,
     m.thumbnail_url AS manga_thumbnail,
@@ -47,10 +48,19 @@ SELECT
     c.name AS chapter_name,
     c.chapter_number AS chapter_number,
     c.date_upload AS chapter_date_upload,
-    c.last_page_read AS chapter_last_page_read
+    c.last_page_read AS chapter_last_page_read,
+    c.read AS chapter_read
 FROM history h
 JOIN chapters c ON h.chapter_id = c.id
 JOIN mangas m ON c.manga_id = m.id
+WHERE m.favorite = 1
+  AND (
+      c.read = 0
+      OR EXISTS (
+          SELECT 1 FROM chapters c2
+          WHERE c2.manga_id = m.id AND c2.read = 0
+      )
+  )
 ORDER BY h.read_at DESC
 LIMIT 1;
 
@@ -77,6 +87,7 @@ DELETE FROM history;
 
 getRecentlyReadManga:
 SELECT
+    m.id AS manga_id,
     m.url AS manga_url,
     m.title AS manga_title,
     m.thumbnail_url AS manga_thumbnail,
@@ -92,10 +103,12 @@ SELECT
     c.chapter_number AS chapter_number,
     c.date_upload AS chapter_date_upload,
     c.last_page_read AS chapter_last_page_read,
+    c.read AS chapter_read,
     MAX(h.read_at) AS last_read_at
 FROM history h
 JOIN chapters c ON h.chapter_id = c.id
 JOIN mangas m ON c.manga_id = m.id
+WHERE m.favorite = 1
 GROUP BY m.id
 ORDER BY last_read_at DESC
 LIMIT :limit;

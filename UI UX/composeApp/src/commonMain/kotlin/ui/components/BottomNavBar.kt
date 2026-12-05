@@ -90,7 +90,16 @@ fun PanelBottomNavBar(
     val reduceMotion = LocalReduceMotion.current
     val isCompactVertical = LocalDensity.current.fontScale >= 1.5f
     val accent = MaterialTheme.colorScheme.primary
-    val selectedContentColor = if (tokens.isDark) accent else lerp(accent, tokens.textOnGlass, 0.55f)
+    val selectedContentColor = if (tokens.isDark) {
+        lerp(accent, tokens.textOnGlass, 0.35f)
+    } else {
+        lerp(accent, tokens.textOnGlass, 0.58f)
+    }
+    val unselectedContentColor = if (tokens.isDark) {
+        lerp(tokens.subtextOnGlass, tokens.sheetTint.copy(alpha = 1f), 0.22f)
+    } else {
+        tokens.subtextOnGlass
+    }
 
     GlassBottomDock(
         modifier = modifier,
@@ -121,8 +130,12 @@ fun PanelBottomNavBar(
                         .width(tabWidth)
                         .fillMaxHeight()
                         .clip(CapsuleShape)
-                        .background(accent.copy(alpha = 0.18f))
-                        .border(tokens.borderWidth, accent.copy(alpha = 0.45f), CapsuleShape)
+                        .background(accent.copy(alpha = if (tokens.isDark) 0.24f else 0.16f))
+                        .border(
+                            tokens.borderWidth,
+                            accent.copy(alpha = if (tokens.isDark) 0.55f else 0.45f),
+                            CapsuleShape
+                        )
                 )
 
                 // Tab items row
@@ -136,7 +149,7 @@ fun PanelBottomNavBar(
                 ) {
                     PanelTab.entries.forEach { tab ->
                         val isSelected = tab == selectedTab
-                        val contentColor = if (isSelected) selectedContentColor else tokens.subtextOnGlass
+                        val contentColor = if (isSelected) selectedContentColor else unselectedContentColor
                         val interactionSource = remember { MutableInteractionSource() }
 
                         Column(
@@ -163,14 +176,14 @@ fun PanelBottomNavBar(
                                 imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
                                 contentDescription = null,
                                 tint = contentColor,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(if (isSelected) 22.dp else 20.dp)
                             )
                             Spacer(modifier = Modifier.height(if (isCompactVertical) 1.dp else 3.dp))
                             Text(
                                 text = tab.title,
                                 color = contentColor,
                                 fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 letterSpacing = (-0.2).sp,
                                 textAlign = TextAlign.Center,
                                 maxLines = 1,

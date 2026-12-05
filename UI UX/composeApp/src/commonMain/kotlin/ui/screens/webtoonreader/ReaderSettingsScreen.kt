@@ -65,6 +65,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
 import panelreader.composeapp.generated.resources.Res
+import panelreader.composeapp.generated.resources.reader_auto_mark_read_subtitle
+import panelreader.composeapp.generated.resources.reader_auto_mark_read_title
 import panelreader.composeapp.generated.resources.reader_global_settings_section
 import panelreader.composeapp.generated.resources.reader_settings_title
 import ui.components.AdaptiveReaderOptionSelector
@@ -156,6 +158,7 @@ fun ReaderSettingsSheetCard(
     )
 
     val isIncognito by repo.incognitoMode.collectAsState()
+    val autoMarkReadOnFinish by repo.autoMarkReadOnFinish.collectAsState()
     val selectedMode = resolved.readingMode
     val readerColorFilter = resolved.colorFilter
     val sidePadding = resolved.sidePadding
@@ -573,6 +576,35 @@ fun ReaderSettingsSheetCard(
                 PanelSwitch(
                     checked = autoDownloadNextChapter,
                     onCheckedChange = { repo.setAutoDownloadNextChapter(it) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Mark as read when finished (Global)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = stringResource(Res.string.reader_auto_mark_read_title),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(Res.string.reader_auto_mark_read_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                }
+                PanelSwitch(
+                    checked = autoMarkReadOnFinish,
+                    onCheckedChange = { repo.setAutoMarkReadOnFinish(it) }
                 )
             }
 

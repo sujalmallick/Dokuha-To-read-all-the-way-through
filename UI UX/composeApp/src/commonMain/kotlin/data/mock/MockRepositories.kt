@@ -105,6 +105,7 @@ interface PanelRepository {
     fun getRegisteredSources(): List<core.source.ContentSource> = emptyList()
 
     suspend fun toggleFavorite(manga: SourceManga, isFavorite: Boolean) {}
+    suspend fun getSavedChapterPage(chapterUrl: String): Int = 0
     suspend fun updateChapterProgress(chapterUrl: String, page: Int, isRead: Boolean) {}
     suspend fun recordHistory(chapterUrl: String) {}
     fun getReadChapterUrls(mangaUrl: String): Flow<Set<String>> = flowOf(emptySet())

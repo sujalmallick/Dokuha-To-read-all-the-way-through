@@ -31,6 +31,7 @@ class PersistentSettingsRepository(
         private const val KEY_REDUCE_MOTION = "setting_reduce_motion"
         private const val KEY_APP_LOGO_STYLE = "setting_app_logo_style"
         private const val KEY_SPLASH_MOTION_STYLE = "setting_splash_motion_style"
+        private const val KEY_HAPTICS_ENABLED = "setting_haptics_enabled"
 
         private const val KEY_DEFAULT_READING_MODE = "setting_default_reading_mode"
         private const val KEY_SIDE_PADDING = "setting_side_padding"
@@ -43,6 +44,7 @@ class PersistentSettingsRepository(
         private const val KEY_READER_PRELOAD_PAGES = "setting_reader_preload_pages"
         private const val KEY_READER_TAP_ZONES_ENABLED = "setting_reader_tap_zones_enabled"
         private const val KEY_READER_CUTOUT_PADDING = "setting_reader_cutout_padding"
+        private const val KEY_AUTO_MARK_READ_ON_FINISH = "setting_auto_mark_read_on_finish"
 
         private const val KEY_NOVEL_FONT = "setting_novel_font"
         private const val KEY_NOVEL_FONT_SIZE = "setting_novel_font_size"
@@ -135,6 +137,11 @@ class PersistentSettingsRepository(
     )
     override val splashMotionStyle: StateFlow<SplashMotionStyle> = _splashMotionStyle.asStateFlow()
 
+    private val _hapticsEnabled = MutableStateFlow(
+        storage.getBoolean(KEY_HAPTICS_ENABLED, true)
+    )
+    override val hapticsEnabled: StateFlow<Boolean> = _hapticsEnabled.asStateFlow()
+
     override fun setThemeMode(mode: ThemeMode) {
         _themeMode.value = mode
         storage.putString(KEY_THEME_MODE, mode.name)
@@ -169,6 +176,11 @@ class PersistentSettingsRepository(
     override fun setSplashMotionStyle(style: SplashMotionStyle) {
         _splashMotionStyle.value = style
         storage.putString(KEY_SPLASH_MOTION_STYLE, style.name)
+    }
+
+    override fun setHapticsEnabled(enabled: Boolean) {
+        _hapticsEnabled.value = enabled
+        storage.putBoolean(KEY_HAPTICS_ENABLED, enabled)
     }
 
     // Reader
@@ -231,6 +243,11 @@ class PersistentSettingsRepository(
     )
     override val readerCutoutPadding: StateFlow<Boolean> = _readerCutoutPadding.asStateFlow()
 
+    private val _autoMarkReadOnFinish = MutableStateFlow(
+        storage.getBoolean(KEY_AUTO_MARK_READ_ON_FINISH, true)
+    )
+    override val autoMarkReadOnFinish: StateFlow<Boolean> = _autoMarkReadOnFinish.asStateFlow()
+
     override fun setDefaultReadingMode(mode: DefaultReadingMode) {
         _defaultReadingMode.value = mode
         storage.putString(KEY_DEFAULT_READING_MODE, mode.name)
@@ -287,6 +304,11 @@ class PersistentSettingsRepository(
     override fun setReaderCutoutPadding(enabled: Boolean) {
         _readerCutoutPadding.value = enabled
         storage.putBoolean(KEY_READER_CUTOUT_PADDING, enabled)
+    }
+
+    override fun setAutoMarkReadOnFinish(enabled: Boolean) {
+        _autoMarkReadOnFinish.value = enabled
+        storage.putBoolean(KEY_AUTO_MARK_READ_ON_FINISH, enabled)
     }
 
     // Novel Reader

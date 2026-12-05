@@ -48,6 +48,16 @@ FROM chapters
 WHERE manga_id = :mangaId AND url = :url
 LIMIT 1;
 
+getNextUnreadChapterForManga:
+SELECT *
+FROM chapters
+WHERE manga_id = :mangaId AND read = 0
+ORDER BY
+    CASE WHEN chapter_number > :afterChapterNumber THEN 0 ELSE 1 END ASC,
+    chapter_number ASC,
+    source_order DESC
+LIMIT 1;
+
 insertOrUpdateChapter:
 INSERT OR REPLACE INTO chapters (
     id, manga_id, url, name, scanlator, read, bookmark,

@@ -93,8 +93,13 @@ import data.settings.SettingsRepository
 import data.settings.canonicalTitleKey
 import data.settings.observeResolvedNovelSettings
 import data.settings.resolveReaderSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
 import ui.components.PanelCircleIconButton
@@ -117,11 +122,22 @@ import ui.theme.PanelTheme
 import ui.theme.TextPrimary
 import ui.theme.TextSecondary
 
+private val novelPersistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + AppCoroutineExceptionHandler)
+
 data class NovelThemeColors(
     val dotColor: Color,
     val backgroundColor: Color,
     val textColor: Color
 )
+
+internal fun isNovelChapterFinished(
+    paragraphCount: Int,
+    lastVisibleItemIndex: Int,
+    canScrollForward: Boolean
+): Boolean {
+    if (paragraphCount <= 0) return false
+    return lastVisibleItemIndex >= paragraphCount || !canScrollForward
+}
 
 fun NovelReaderTheme.toColors(): NovelThemeColors {
     return when (this) {
@@ -234,7 +250,11 @@ data class NovelReaderScreen(
         } else false
 
         val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
+        var savedParagraphForChapter by remember(currentChapterUrl) { mutableIntStateOf(0) }
+        var savedParagraphLoaded by remember(currentChapterUrl) { mutableStateOf(false) }
         LaunchedEffect(currentChapterUrl) {
+            savedParagraphForChapter = repository.getSavedChapterPage(currentChapterUrl)
+            savedParagraphLoaded = true
             repository.recordHistory(currentChapterUrl)
         }
         val currentChapter = chapters.getOrNull(currentChapterIndex)
@@ -275,6 +295,18 @@ data class NovelReaderScreen(
             },
             onNextChapter = {
                 if (chapters.isNotEmpty() && currentChapterIndex > 0) {
+                    val finishingUrl = currentChapterUrl
+                    val finishingParagraph = novelContent?.plainText
+                        ?.split("\n\n", "\n")
+                        ?.count { it.isNotBlank() }
+                        ?.coerceAtLeast(1)
+                        ?: 1
+                    val markFinished = settingsRepository.autoMarkReadOnFinish.value
+                    novelPersistenceScope.launch {
+                        withContext(NonCancellable) {
+                            repository.updateChapterProgress(finishingUrl, finishingParagraph, markFinished)
+                        }
+                    }
                     val nextChapter = chapters[currentChapterIndex - 1]
                     currentChapterUrl = nextChapter.url
                     currentChapterNumber = if (nextChapter.chapterNumber > 0) "Chapter ${nextChapter.chapterNumber}" else nextChapter.name
@@ -284,9 +316,14 @@ data class NovelReaderScreen(
             hasPreviousChapter = hasPrevious,
             hasNextChapter = hasNext,
             isLoading = isLoading && !loadingTimedOut,
+            initialParagraphIndex = savedParagraphForChapter,
+            initialPositionReady = savedParagraphLoaded,
             onProgressChange = { paragraphIndex, isCompleted ->
-                coroutineScope.launchSafe(tag = "NovelReaderScreen", onError = {}) {
-                    repository.updateChapterProgress(currentChapterUrl, paragraphIndex, isCompleted)
+                val targetChapterUrl = currentChapterUrl
+                novelPersistenceScope.launch {
+                    withContext(NonCancellable) {
+                        repository.updateChapterProgress(targetChapterUrl, paragraphIndex, isCompleted)
+                    }
                 }
             },
             onRetry = {
@@ -318,6 +355,8 @@ fun NovelReaderScreenContent(
     onToggleBookmark: () -> Unit = {},
     onProgressChange: (Int, Boolean) -> Unit = { _, _ -> },
     onRetry: (() -> Unit)? = null,
+    initialParagraphIndex: Int = 0,
+    initialPositionReady: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val glassState = rememberPanelGlassState()
@@ -353,6 +392,7 @@ fun NovelReaderScreenContent(
     val novelFont = resolvedNovel.novelFont
     val fontSize = resolvedNovel.novelFontSize
     val lineHeightMultiplier = resolvedNovel.novelLineHeight
+    val autoMarkReadOnFinish by repo.autoMarkReadOnFinish.collectAsState()
 
     val themeColors = remember(selectedTheme) { selectedTheme.toColors() }
     val fontFamily = remember(novelFont) { novelFont.toFontFamily() }
@@ -390,14 +430,13 @@ fun NovelReaderScreenContent(
             ?: emptyList()
     }
 
-    LaunchedEffect(chapterKey, parsedParagraphs.size) {
-        if (!restoredChapterScroll && parsedParagraphs.isNotEmpty()) {
+    LaunchedEffect(chapterKey, parsedParagraphs.size, initialPositionReady, initialParagraphIndex) {
+        if (!restoredChapterScroll && initialPositionReady && parsedParagraphs.isNotEmpty()) {
             restoredChapterScroll = true
-            if (savedScrollIndex > 0) {
-                listState.scrollToItem(
-                    savedScrollIndex.coerceAtMost(parsedParagraphs.size),
-                    savedScrollOffset
-                )
+            val targetIdx = maxOf(savedScrollIndex, initialParagraphIndex).coerceIn(0, parsedParagraphs.size)
+            if (targetIdx > 0) {
+                savedScrollIndex = targetIdx
+                listState.scrollToItem(targetIdx, savedScrollOffset.coerceAtLeast(0))
             }
         }
     }
@@ -405,26 +444,46 @@ fun NovelReaderScreenContent(
     var latestProgressIndex by remember(chapterKey) { mutableIntStateOf(0) }
     var latestProgressCompleted by remember(chapterKey) { mutableStateOf(false) }
 
-    LaunchedEffect(listState, chapterKey, parsedParagraphs.isNotEmpty()) {
-        if (parsedParagraphs.isNotEmpty()) {
+    LaunchedEffect(listState, chapterKey, restoredChapterScroll, parsedParagraphs.size) {
+        if (restoredChapterScroll && parsedParagraphs.isNotEmpty()) {
             snapshotFlow {
                 val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                Triple(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset, lastVisible)
-            }.collect { (index, offset, lastVisible) ->
+                Triple(
+                    listState.firstVisibleItemIndex,
+                    listState.firstVisibleItemScrollOffset,
+                    isNovelChapterFinished(parsedParagraphs.size, lastVisible, listState.canScrollForward)
+                )
+            }.collect { (index, offset, finished) ->
                 savedScrollIndex = index
                 savedScrollOffset = offset
                 latestProgressIndex = index
-                latestProgressCompleted = lastVisible >= parsedParagraphs.lastIndex
+                latestProgressCompleted = latestProgressCompleted || finished
             }
         }
     }
 
-    LaunchedEffect(chapterKey, latestProgressIndex, latestProgressCompleted, parsedParagraphs.isNotEmpty()) {
-        if (parsedParagraphs.isNotEmpty()) {
-            if (!latestProgressCompleted) {
+    LaunchedEffect(
+        chapterKey,
+        restoredChapterScroll,
+        latestProgressIndex,
+        latestProgressCompleted,
+        parsedParagraphs.isNotEmpty(),
+        autoMarkReadOnFinish
+    ) {
+        if (restoredChapterScroll && parsedParagraphs.isNotEmpty()) {
+            val finishedNow = autoMarkReadOnFinish && latestProgressCompleted
+            if (!finishedNow) {
                 delay(400L)
             }
-            onProgressChange(latestProgressIndex, latestProgressCompleted)
+            onProgressChange(latestProgressIndex, finishedNow)
+        }
+    }
+
+    DisposableEffect(chapterKey) {
+        onDispose {
+            if (restoredChapterScroll && parsedParagraphs.isNotEmpty()) {
+                onProgressChange(latestProgressIndex, autoMarkReadOnFinish && latestProgressCompleted)
+            }
         }
     }
 
