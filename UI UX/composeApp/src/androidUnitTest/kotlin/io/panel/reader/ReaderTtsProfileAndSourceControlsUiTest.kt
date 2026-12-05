@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -313,10 +315,10 @@ class ReaderTtsProfileAndSourceControlsUiTest {
         assertEquals(false, dm.isChapterDownloaded(manga.url, "ch/1"))
         assertEquals(true, dm.isChapterDownloaded(manga.url, "ch/2"))
 
-        // Remaining downloaded chapter can be deleted via the bulk "Delete (1)" chip
-        composeTestRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Delete (1)"))
+        // Remaining downloaded chapter can be deleted via long-press menu on the Chapters download button
+        composeTestRule.onAllNodes(hasScrollAction())[0].performScrollToNode(hasText("Chapters (2)"))
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Delete (1)").performScrollTo()
+        composeTestRule.onNodeWithContentDescription("Batch download chapters").performTouchInput { longClick() }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Delete (1)").performClick()
         composeTestRule.waitForIdle()
