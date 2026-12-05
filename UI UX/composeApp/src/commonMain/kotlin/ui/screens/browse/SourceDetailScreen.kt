@@ -149,9 +149,11 @@ fun SourceDetailScreenContent(
 ) {
     val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
+    val bgGlassState = rememberPanelGlassState()
     val coroutineScope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     ui.glass.BindGlassScrollState(glassState, gridState)
+    ui.glass.BindGlassScrollState(bgGlassState, gridState)
 
     val browseFiltersSaver = remember {
         Saver<BrowseFilters, List<Any?>>(
@@ -282,8 +284,8 @@ fun SourceDetailScreenContent(
             .fillMaxSize()
             .background(PanelBackground)
     ) {
-        // Ambient liquid refraction glow orbs
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Ambient liquid refraction glow orbs (sibling background glass source)
+        Canvas(modifier = Modifier.fillMaxSize().glassSource(bgGlassState)) {
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
@@ -334,7 +336,7 @@ fun SourceDetailScreenContent(
                             contentDescription = "Back",
                             size = 40.dp,
                             iconSize = 20.dp,
-                            glassState = null,
+                            glassState = bgGlassState,
                             onClick = onBack
                         )
 
@@ -356,7 +358,7 @@ fun SourceDetailScreenContent(
                                 contentDescription = "Filter source",
                                 size = 40.dp,
                                 iconSize = 20.dp,
-                                glassState = null,
+                                glassState = bgGlassState,
                                 onClick = { isFilterSheetOpen = true }
                             )
                             if (hasActiveFilters) {
@@ -456,6 +458,7 @@ fun SourceDetailScreenContent(
                     PanelSearchBar(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
+                        glassState = bgGlassState,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -511,32 +514,45 @@ fun SourceDetailScreenContent(
                 }
             } else if (mangaItems.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(
+                    ui.components.glass.GlassSurface(
+                        shape = RoundedCornerShape(20.dp),
+                        style = ui.components.glass.GlassStyle.CLEAR,
+                        context = ui.glass.GlassSurfaceContext.STANDARD,
+                        glassState = bgGlassState,
+                        isHoveredOrFocused = true,
+                        forcedQuality = ui.glass.GlassQuality.FULL,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(vertical = 24.dp)
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = if (loadError != null) "Failed to load titles" else "No titles found",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextPrimary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = loadError ?: "Try adjusting your search query or filters",
-                                fontSize = 13.sp,
-                                color = TextSecondary
-                            )
-                            if (loadError != null) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                GlassButton(
-                                    text = "Retry",
-                                    variant = GlassButtonVariant.GLASS,
-                                    onClick = { refreshTrigger++ }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = if (loadError != null) "Failed to load titles" else "No titles found",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimary
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = loadError ?: "Try adjusting your search query or filters",
+                                    fontSize = 13.sp,
+                                    color = TextSecondary
+                                )
+                                if (loadError != null) {
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    GlassButton(
+                                        text = "Retry",
+                                        variant = GlassButtonVariant.GLASS,
+                                        glassState = bgGlassState,
+                                        onClick = { refreshTrigger++ }
+                                    )
+                                }
                             }
                         }
                     }
