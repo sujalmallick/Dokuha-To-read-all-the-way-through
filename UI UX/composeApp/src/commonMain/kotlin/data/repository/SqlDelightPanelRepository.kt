@@ -943,6 +943,90 @@ class SqlDelightPanelRepository(
         }
     }
 
+    override suspend fun getChapterStatesForBackup(mangaUrl: String): List<data.backup.BackupChapterState> {
+        return withContext(Dispatchers.Default) {
+            database.chapterQueries.getChaptersByMangaUrl(mangaUrl)
+                .executeAsList()
+                .filter { it.read == 1L || it.bookmark == 1L || it.last_page_read > 0L }
+                .map { ch ->
+                    data.backup.BackupChapterState(
+                        mangaUrl = mangaUrl,
+                        chapterUrl = ch.url,
+                        name = ch.name,
+                        chapterNumber = ch.chapter_number.toFloat(),
+                        read = ch.read == 1L,
+                        bookmark = ch.bookmark == 1L,
+                        lastPageRead = ch.last_page_read.toInt()
+                    )
+                }
+        }
+    }
+
+    override suspend fun restoreChapterProgress(
+        mangaUrl: String,
+        chapterUrl: String,
+        chapterName: String,
+        chapterNumber: Float,
+        lastPageRead: Int,
+        isRead: Boolean?,
+        isBookmarked: Boolean?,
+        readAt: Long?
+    ) {
+        withContext(Dispatchers.Default) {
+            val existingManga = database.mangaQueries.getMangaByUrl(mangaUrl).executeAsOneOrNull()
+            val mangaId = existingManga?.id ?: insertOrUpdateMangaInternal(
+                SourceManga(url = mangaUrl, title = mangaUrl.substringAfterLast('/'), sourceId = 0L),
+                sourceId = 0L,
+                forceFavorite = null
+            )
+            val existingChapter = database.chapterQueries.getChapterByMangaIdAndUrl(mangaId, chapterUrl).executeAsOneOrNull()
+                ?: database.chapterQueries.getChapterByUrl(chapterUrl).executeAsOneOrNull()
+
+            val mergedRead = when (isRead) {
+                true -> 1L
+                false -> if (existingChapter?.read == 1L) 1L else 0L
+                null -> existingChapter?.read ?: 0L
+            }
+            val mergedBookmark = when (isBookmarked) {
+                true -> 1L
+                false -> if (existingChapter?.bookmark == 1L) 1L else 0L
+                null -> existingChapter?.bookmark ?: 0L
+            }
+            val mergedPage = maxOf(existingChapter?.last_page_read ?: 0L, lastPageRead.toLong().coerceAtLeast(0L))
+            val resolvedName = chapterName.takeIf { it.isNotBlank() } ?: existingChapter?.name ?: chapterUrl
+            val resolvedNumber = if (chapterNumber >= 0f) chapterNumber.toDouble() else (existingChapter?.chapter_number ?: -1.0)
+            val now = currentTimeMillis()
+
+            database.chapterQueries.insertOrUpdateChapter(
+                id = existingChapter?.id,
+                mangaId = existingChapter?.manga_id ?: mangaId,
+                url = chapterUrl,
+                name = resolvedName,
+                scanlator = existingChapter?.scanlator,
+                read = mergedRead,
+                bookmark = mergedBookmark,
+                lastPageRead = mergedPage,
+                chapterNumber = resolvedNumber,
+                sourceOrder = existingChapter?.source_order ?: 0L,
+                dateFetch = existingChapter?.date_fetch ?: now,
+                dateUpload = existingChapter?.date_upload ?: 0L,
+                lastModifiedAt = now,
+                isUpdate = existingChapter?.is_update ?: 0L
+            )
+
+            if (readAt != null && readAt > 0L) {
+                val targetChapter = database.chapterQueries.getChapterByUrl(chapterUrl).executeAsOneOrNull()
+                if (targetChapter != null) {
+                    database.historyQueries.upsertHistory(
+                        chapterId = targetChapter.id,
+                        readAt = readAt,
+                        timeRead = 60L
+                    )
+                }
+            }
+        }
+    }
+
     private fun Mangas.toSourceManga(): SourceManga = SourceManga(
         url = url,
         title = title,

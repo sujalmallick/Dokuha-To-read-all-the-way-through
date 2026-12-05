@@ -70,7 +70,7 @@ class BackupEngineTest {
             nowMs = 999_000L,
             readerPrefsRepository = prefsRepo
         )
-        assertTrue(json.contains("\"schema_version\":3"))
+        assertTrue(json.contains("\"schema_version\":4"))
         assertTrue(json.contains(mangaKey))
         assertTrue(json.contains(novelKey))
 

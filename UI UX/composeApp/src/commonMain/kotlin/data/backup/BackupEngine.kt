@@ -69,11 +69,23 @@ data class BackupReaderPrefs(
 )
 
 @Serializable
+data class BackupChapterState(
+    @SerialName("manga_url") val mangaUrl: String,
+    @SerialName("chapter_url") val chapterUrl: String,
+    val name: String = "",
+    @SerialName("chapter_number") val chapterNumber: Float = -1f,
+    val read: Boolean = false,
+    val bookmark: Boolean = false,
+    @SerialName("last_page_read") val lastPageRead: Int = 0
+)
+
+@Serializable
 data class BackupFile(
-    @SerialName("schema_version") val schemaVersion: Int = 3,
+    @SerialName("schema_version") val schemaVersion: Int = 4,
     @SerialName("created_at") val createdAt: Long = 0L,
     val library: List<BackupManga> = emptyList(),
     val history: List<BackupHistoryEntry> = emptyList(),
+    val chapters: List<BackupChapterState> = emptyList(),
     val categories: List<BackupCategory> = emptyList(),
     @SerialName("category_mappings") val categoryMappings: Map<String, List<String>> = emptyMap(),
     @SerialName("reader_prefs") val readerPrefs: List<BackupReaderPrefs> = emptyList()
@@ -139,6 +151,10 @@ object BackupEngine {
             ?.mapValues { (_, set) -> set.toList() }
             ?: emptyMap()
 
+        val backupChapters = library.flatMap { m ->
+            repository.getChapterStatesForBackup(m.url)
+        }
+
         // Always reads persisted DB rows via getAllPrefs(), never incognito session overlays
         val backupReaderPrefs = readerPrefsRepository?.getAllPrefs()
             ?.map { p ->
@@ -160,10 +176,11 @@ object BackupEngine {
 
         return backupJson.encodeToString(
             BackupFile(
-                schemaVersion = 3,
+                schemaVersion = 4,
                 createdAt = nowMs,
                 library = backupManga,
                 history = backupHistory,
+                chapters = backupChapters,
                 categories = backupCategories,
                 categoryMappings = backupMappings,
                 readerPrefs = backupReaderPrefs
@@ -240,8 +257,30 @@ object BackupEngine {
                 }
             }
 
+            for (ch in dokuhaBackup.chapters) {
+                repository.restoreChapterProgress(
+                    mangaUrl = ch.mangaUrl,
+                    chapterUrl = ch.chapterUrl,
+                    chapterName = ch.name,
+                    chapterNumber = ch.chapterNumber,
+                    lastPageRead = ch.lastPageRead,
+                    isRead = ch.read,
+                    isBookmarked = ch.bookmark,
+                    readAt = null
+                )
+            }
+
             for (hist in dokuhaBackup.history) {
-                repository.updateChapterProgress(hist.chapterUrl, hist.lastPageRead, isRead = false)
+                repository.restoreChapterProgress(
+                    mangaUrl = hist.mangaUrl,
+                    chapterUrl = hist.chapterUrl,
+                    chapterName = hist.chapterName,
+                    chapterNumber = -1f,
+                    lastPageRead = hist.lastPageRead,
+                    isRead = null,
+                    isBookmarked = null,
+                    readAt = hist.readAt
+                )
             }
 
             if (readerPrefsRepository != null) {
