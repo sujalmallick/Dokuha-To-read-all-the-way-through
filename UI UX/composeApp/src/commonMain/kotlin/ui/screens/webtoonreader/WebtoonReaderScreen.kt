@@ -130,9 +130,14 @@ import data.settings.SettingsRepository
 import data.settings.canonicalTitleKey
 import data.settings.observeResolvedMangaSettings
 import data.settings.resolveReaderSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
 import ui.components.PanelCircleIconButton
@@ -157,6 +162,8 @@ import ui.theme.PanelTheme
 import ui.theme.TextMuted
 import ui.theme.TextPrimary
 import ui.theme.TextSecondary
+
+private val webtoonPersistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + AppCoroutineExceptionHandler)
 
 data class WebtoonReaderScreen(
     val mangaUrl: String = "manga/the-last-horizon",
@@ -262,7 +269,12 @@ data class WebtoonReaderScreen(
         val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         val snackbarHostState = remember { SnackbarHostState() }
 
+        var savedPageForChapter by remember(currentChapterUrl) { mutableIntStateOf(0) }
+        var savedPageLoaded by remember(currentChapterUrl) { mutableStateOf(false) }
+
         LaunchedEffect(currentChapterUrl) {
+            savedPageForChapter = repository.getSavedChapterPage(currentChapterUrl)
+            savedPageLoaded = true
             try {
                 repository.recordHistory(currentChapterUrl)
             } catch (ce: CancellationException) {
@@ -311,22 +323,28 @@ data class WebtoonReaderScreen(
                 onRetryPages = { pagesRefreshTrigger++ },
                 isOfflineCached = isDownloaded,
                 onProgressChange = { page, isCompleted ->
-                    coroutineScope.launchSafe(
-                        tag = "WebtoonReaderScreen",
-                        onError = {
+                    val targetChapterUrl = currentChapterUrl
+                    val pagesSnapshot = pages
+                    val chaptersSnapshot = chapters
+                    val chapterIdxSnapshot = currentChapterIndex
+                    webtoonPersistenceScope.launch {
+                        try {
+                            withContext(NonCancellable) {
+                                repository.updateChapterProgress(targetChapterUrl, page, isCompleted)
+                            }
+                        } catch (t: Throwable) {
+                            AppLogger.e("WebtoonReaderScreen", "updateChapterProgress failed (${t::class.simpleName ?: "Error"})")
                             coroutineScope.launchSafe("WebtoonReaderScreen", onError = {}) {
                                 snackbarHostState.showSnackbar("Could not save reading progress.")
                             }
                         }
-                    ) {
-                        repository.updateChapterProgress(currentChapterUrl, page, isCompleted)
 
                         if (settingsRepository.autoDownloadNextChapter.value) {
-                            val totalPages = pages.size.coerceAtLeast(1)
+                            val totalPages = pagesSnapshot.size.coerceAtLeast(1)
                             val progressFraction = page.toFloat() / totalPages
                             if (progressFraction >= 0.8f || isCompleted) {
-                                if (chapters.isNotEmpty() && currentChapterIndex > 0) {
-                                    val nextChapter = chapters[currentChapterIndex - 1]
+                                if (chaptersSnapshot.isNotEmpty() && chapterIdxSnapshot > 0) {
+                                    val nextChapter = chaptersSnapshot[chapterIdxSnapshot - 1]
                                     val isNextDownloaded = downloadManager.isChapterDownloaded(mangaUrl, nextChapter.url)
                                     val nextStatus = downloadManager.getChapterStatus(mangaUrl, nextChapter.url)
                                     if (!isNextDownloaded && nextStatus == null) {
@@ -356,6 +374,14 @@ data class WebtoonReaderScreen(
                 },
                 onNextChapter = {
                     if (chapters.isNotEmpty() && currentChapterIndex > 0) {
+                        val finishingUrl = currentChapterUrl
+                        val finishingPage = pages.size.coerceAtLeast(1)
+                        val markFinished = settingsRepository.autoMarkReadOnFinish.value
+                        webtoonPersistenceScope.launch {
+                            withContext(NonCancellable) {
+                                repository.updateChapterProgress(finishingUrl, finishingPage, markFinished)
+                            }
+                        }
                         val nextChapter = chapters[currentChapterIndex - 1]
                         startAtEndOnLoad = false
                         currentChapterUrl = nextChapter.url
@@ -363,6 +389,8 @@ data class WebtoonReaderScreen(
                     }
                 },
                 startAtEndOnLoad = startAtEndOnLoad,
+                initialPage = savedPageForChapter,
+                initialPageReady = savedPageLoaded,
                 hasPreviousChapter = hasPrevious,
                 hasNextChapter = hasNext,
                 previousChapterTitle = previousTitle,
@@ -411,6 +439,8 @@ fun WebtoonReaderScreenContent(
     previousChapterTitle: String = "",
     nextChapterTitle: String = "",
     startAtEndOnLoad: Boolean = false,
+    initialPage: Int = 0,
+    initialPageReady: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val glassState = rememberPanelGlassState()
@@ -433,6 +463,7 @@ fun WebtoonReaderScreenContent(
     val dualPageOffset = resolvedSettings.dualPageOffset
     val volumeKeyNavEnabled = resolvedSettings.volumeKeyNavigation
     val readerColorFilter = resolvedSettings.colorFilter
+    val autoMarkReadOnFinish by repo.autoMarkReadOnFinish.collectAsState()
     val readerPreloadPages = resolvedSettings.readerPreloadPages
     val tapZonesEnabled by repo.readerTapZonesEnabled.collectAsState()
     val cutoutPadding by repo.readerCutoutPadding.collectAsState()
@@ -536,22 +567,22 @@ fun WebtoonReaderScreenContent(
         var savedScrollOffset by rememberSaveable(chapterUrl) { mutableIntStateOf(0) }
         var hasRestoredSavedPosition by remember(chapterUrl) { mutableStateOf(false) }
 
-        LaunchedEffect(chapterUrl, displayPages.size) {
+        LaunchedEffect(chapterUrl, displayPages.size, initialPageReady, initialPage) {
+            if (!initialPageReady || displayPages.isEmpty()) return@LaunchedEffect
+            val resumedIndex = if (initialPage > 0) (initialPage - 1).coerceIn(0, displayPages.lastIndex) else 0
             if (shouldResetReaderScroll(previousChapterUrl, chapterUrl)) {
-                if (displayPages.isNotEmpty()) {
-                    previousChapterUrl = chapterUrl
-                    val targetIdx = if (startAtEndOnLoad) displayPages.lastIndex else 0
-                    savedPageIndex = targetIdx
-                    savedScrollOffset = 0
-                    hasRestoredSavedPosition = true
-                    // Index 0 in WEBTOON LazyColumn is WebtoonPreviousChapterHeader; pages start at 1.
-                    listState.scrollToItem(targetIdx + 1)
-                    pagerState.scrollToPage(
-                        if (isDualSpreadActive && startAtEndOnLoad) (spreads.size - 1).coerceAtLeast(0) else targetIdx
-                    )
-                }
-            } else if (!hasRestoredSavedPosition && displayPages.isNotEmpty()) {
-                val targetIndex = savedPageIndex.coerceIn(0, displayPages.lastIndex)
+                previousChapterUrl = chapterUrl
+                val targetIdx = if (startAtEndOnLoad) displayPages.lastIndex else resumedIndex
+                savedPageIndex = targetIdx
+                savedScrollOffset = 0
+                hasRestoredSavedPosition = true
+                // Index 0 in WEBTOON LazyColumn is WebtoonPreviousChapterHeader; pages start at 1.
+                listState.scrollToItem(targetIdx + 1)
+                pagerState.scrollToPage(
+                    if (isDualSpreadActive && startAtEndOnLoad) (spreads.size - 1).coerceAtLeast(0) else targetIdx
+                )
+            } else if (!hasRestoredSavedPosition) {
+                val targetIndex = maxOf(savedPageIndex, resumedIndex).coerceIn(0, displayPages.lastIndex)
                 if (targetIndex > 0 || savedScrollOffset > 0) {
                     listState.scrollToItem(targetIndex + 1, savedScrollOffset.coerceAtLeast(0))
                     pagerState.scrollToPage(targetIndex)
@@ -731,21 +762,39 @@ fun WebtoonReaderScreenContent(
 
         val isAtEndOfChapter by remember(readingMode, displayPages.size, isDualSpreadActive, spreads.size) {
             derivedStateOf {
-                if (readingMode == DefaultReadingMode.WEBTOON) {
-                    listState.firstVisibleItemIndex > displayPages.size
-                } else if (isDualSpreadActive) {
-                    pagerState.currentPage >= spreads.size
-                } else {
-                    pagerState.currentPage >= displayPages.size
-                }
+                isReaderChapterFinished(
+                    readingMode = readingMode,
+                    pageCount = displayPages.size,
+                    firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                    lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0,
+                    canScrollForward = listState.canScrollForward,
+                    pagerCurrentPage = pagerState.currentPage,
+                    isDualSpreadActive = isDualSpreadActive,
+                    spreadCount = spreads.size
+                )
             }
         }
 
-        LaunchedEffect(currentPageIndex, isAtEndOfChapter) {
-            if (!isAtEndOfChapter) {
+        var latestKnownPage by remember(chapterUrl) { mutableIntStateOf(0) }
+        var latestKnownFinished by remember(chapterUrl) { mutableStateOf(false) }
+
+        LaunchedEffect(hasRestoredSavedPosition, displayPages.size, currentPageIndex, isAtEndOfChapter, autoMarkReadOnFinish) {
+            if (!hasRestoredSavedPosition || displayPages.isEmpty()) return@LaunchedEffect
+            val finishedNow = autoMarkReadOnFinish && isAtEndOfChapter
+            latestKnownPage = currentPageIndex
+            latestKnownFinished = latestKnownFinished || finishedNow
+            if (!finishedNow) {
                 kotlinx.coroutines.delay(400L)
             }
-            onProgressChange(currentPageIndex, isAtEndOfChapter)
+            onProgressChange(currentPageIndex, finishedNow)
+        }
+
+        DisposableEffect(chapterUrl) {
+            onDispose {
+                if (hasRestoredSavedPosition && displayPages.isNotEmpty() && latestKnownPage > 0) {
+                    onProgressChange(latestKnownPage, autoMarkReadOnFinish && latestKnownFinished)
+                }
+            }
         }
 
         // Smart Background Preloader: Proactively buffers ahead next pages into cache without re-enqueuing seen pages
@@ -1293,8 +1342,8 @@ fun WebtoonReaderScreenContent(
                     PanelCircleIconButton(
                         icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
-                        size = 48.dp,
-                        iconSize = 20.dp,
+                        size = 32.dp,
+                        iconSize = 18.dp,
                         tint = if (isBookmarked) MaterialTheme.colorScheme.primary else barContent,
                         glassState = null,
                         backgroundColor = Color.Transparent,
@@ -2029,6 +2078,27 @@ internal fun computeReaderPageIndex(
         firstVisibleItemIndex.coerceIn(1, pageCount)
     } else {
         (pagerCurrentPage + 1).coerceIn(1, pageCount)
+    }
+}
+
+internal fun isReaderChapterFinished(
+    readingMode: DefaultReadingMode,
+    pageCount: Int,
+    firstVisibleItemIndex: Int,
+    lastVisibleItemIndex: Int,
+    canScrollForward: Boolean,
+    pagerCurrentPage: Int,
+    isDualSpreadActive: Boolean,
+    spreadCount: Int
+): Boolean {
+    if (pageCount <= 0) return false
+    return if (readingMode == DefaultReadingMode.WEBTOON) {
+        firstVisibleItemIndex > pageCount ||
+            (!canScrollForward && lastVisibleItemIndex >= pageCount)
+    } else if (isDualSpreadActive) {
+        spreadCount > 0 && pagerCurrentPage >= spreadCount - 1
+    } else {
+        pagerCurrentPage >= pageCount - 1
     }
 }
 

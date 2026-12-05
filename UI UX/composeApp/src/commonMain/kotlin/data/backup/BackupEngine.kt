@@ -116,7 +116,7 @@ object BackupEngine {
             repository.getLibrary(category = "").firstOrNull() ?: emptyList()
 
         val historyItems: List<HistoryItem> =
-            repository.getRecentlyReadManga(limit = 5000L).firstOrNull() ?: emptyList()
+            repository.getHistory().firstOrNull()?.flatMap { it.items } ?: emptyList()
 
         val backupManga = library.map { m ->
             BackupManga(

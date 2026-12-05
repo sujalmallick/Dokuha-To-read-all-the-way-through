@@ -5,6 +5,7 @@ import data.settings.DefaultReadingMode
 import data.settings.FakeSettingsRepository
 import data.settings.NovelFont
 import data.settings.NovelReaderTheme
+import ui.screens.novelreader.isNovelChapterFinished
 import ui.screens.novelreader.toColors
 import ui.screens.novelreader.toFontFamily
 import ui.screens.webtoonreader.ReaderTapZone
@@ -13,6 +14,7 @@ import ui.screens.webtoonreader.TapAction
 import ui.screens.webtoonreader.computeReaderDecodeSize
 import ui.screens.webtoonreader.computeWebtoonScrollbarMetrics
 import ui.screens.webtoonreader.formatImageLoadError
+import ui.screens.webtoonreader.isReaderChapterFinished
 import ui.screens.webtoonreader.mapReaderSliderFraction
 import ui.screens.webtoonreader.resolveReaderBottomNav
 import ui.screens.webtoonreader.shouldAutoAdvanceOnBottomScroll
@@ -374,6 +376,126 @@ class ReaderEngineTest {
 
         val emptyMsg = formatImageLoadError(url = null, throwableMessage = null)
         assertEquals("Image could not be retrieved", emptyMsg)
+    }
+
+    @Test
+    fun testIsReaderChapterFinished_boundariesAndModes() {
+        // Loading (0 pages) never marks chapter finished in any mode
+        assertFalse(
+            isReaderChapterFinished(
+                readingMode = DefaultReadingMode.WEBTOON,
+                pageCount = 0,
+                firstVisibleItemIndex = 0,
+                lastVisibleItemIndex = 0,
+                canScrollForward = false,
+                pagerCurrentPage = 0,
+                isDualSpreadActive = false,
+                spreadCount = 0
+            )
+        )
+        assertFalse(
+            isReaderChapterFinished(
+                readingMode = DefaultReadingMode.RIGHT_TO_LEFT,
+                pageCount = 0,
+                firstVisibleItemIndex = 0,
+                lastVisibleItemIndex = 0,
+                canScrollForward = false,
+                pagerCurrentPage = 0,
+                isDualSpreadActive = true,
+                spreadCount = 0
+            )
+        )
+
+        // One-page chapter
+        assertTrue(
+            isReaderChapterFinished(
+                readingMode = DefaultReadingMode.LEFT_TO_RIGHT,
+                pageCount = 1,
+                firstVisibleItemIndex = 0,
+                lastVisibleItemIndex = 0,
+                canScrollForward = false,
+                pagerCurrentPage = 0,
+                isDualSpreadActive = false,
+                spreadCount = 0
+            )
+        )
+        assertTrue(
+            isReaderChapterFinished(
+                readingMode = DefaultReadingMode.WEBTOON,
+                pageCount = 1,
+                firstVisibleItemIndex = 1,
+                lastVisibleItemIndex = 1,
+                canScrollForward = false,
+                pagerCurrentPage = 0,
+                isDualSpreadActive = false,
+                spreadCount = 0
+            )
+        )
+
+        // Multi-page dual-spread finishes on last spread (spreadCount - 1)
+        assertFalse(
+            isReaderChapterFinished(
+                readingMode = DefaultReadingMode.RIGHT_TO_LEFT,
+                pageCount = 5,
+                firstVisibleItemIndex = 0,
+                lastVisibleItemIndex = 0,
+                canScrollForward = true,
+                pagerCurrentPage = 1,
+                isDualSpreadActive = true,
+                spreadCount = 3
+            )
+        )
+        assertTrue(
+            isReaderChapterFinished(
+                readingMode = DefaultReadingMode.RIGHT_TO_LEFT,
+                pageCount = 5,
+                firstVisibleItemIndex = 0,
+                lastVisibleItemIndex = 0,
+                canScrollForward = false,
+                pagerCurrentPage = 2,
+                isDualSpreadActive = true,
+                spreadCount = 3
+            )
+        )
+
+        // Webtoon multi-page: still scrolling -> false; bottom of last page -> true
+        assertFalse(
+            isReaderChapterFinished(
+                readingMode = DefaultReadingMode.WEBTOON,
+                pageCount = 10,
+                firstVisibleItemIndex = 9,
+                lastVisibleItemIndex = 10,
+                canScrollForward = true,
+                pagerCurrentPage = 0,
+                isDualSpreadActive = false,
+                spreadCount = 0
+            )
+        )
+        assertTrue(
+            isReaderChapterFinished(
+                readingMode = DefaultReadingMode.WEBTOON,
+                pageCount = 10,
+                firstVisibleItemIndex = 10,
+                lastVisibleItemIndex = 10,
+                canScrollForward = false,
+                pagerCurrentPage = 0,
+                isDualSpreadActive = false,
+                spreadCount = 0
+            )
+        )
+    }
+
+    @Test
+    fun testIsNovelChapterFinished_andAutoMarkReadSetting() {
+        assertFalse(isNovelChapterFinished(paragraphCount = 0, lastVisibleItemIndex = 0, canScrollForward = false))
+        assertFalse(isNovelChapterFinished(paragraphCount = 20, lastVisibleItemIndex = 10, canScrollForward = true))
+        assertTrue(isNovelChapterFinished(paragraphCount = 20, lastVisibleItemIndex = 20, canScrollForward = true))
+        assertTrue(isNovelChapterFinished(paragraphCount = 1, lastVisibleItemIndex = 1, canScrollForward = false))
+
+        val repo = FakeSettingsRepository()
+        assertTrue(repo.autoMarkReadOnFinish.value)
+        repo.setAutoMarkReadOnFinish(false)
+        assertFalse(repo.autoMarkReadOnFinish.value)
     }
 
     private fun assertNotNull(value: Any?) {
