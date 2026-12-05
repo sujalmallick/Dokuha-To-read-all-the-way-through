@@ -830,6 +830,7 @@ fun GlassCollapsingTopBar(
     scrollOffset: Float, // 0f (expanded) .. 1f (collapsed)
     modifier: Modifier = Modifier,
     collapseThreshold: Float = 60f,
+    glassState: ui.glass.PanelGlassState? = null,
     trailingActions: @Composable () -> Unit = {}
 ) {
     val collapseProgress = computeCollapseProgress(scrollOffset, collapseThreshold)
@@ -866,6 +867,7 @@ fun GlassCollapsingTopBar(
                 contentDescription = "Back",
                 size = 38.dp,
                 iconSize = 18.dp,
+                glassState = glassState,
                 onClick = onBack
             )
 

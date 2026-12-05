@@ -782,7 +782,7 @@ fun NovelReaderScreenContent(
                     size = 48.dp,
                     iconSize = 20.dp,
                     tint = if (hasPreviousChapter) barContent else barContent.copy(alpha = 0.35f),
-                    glassState = null,
+                    glassState = glassState,
                     backgroundColor = Color.White.copy(alpha = 0.08f),
                     borderColor = Color.White.copy(alpha = 0.14f),
                     onClick = { if (hasPreviousChapter) onPreviousChapter() }
@@ -952,7 +952,7 @@ fun NovelReaderScreenContent(
                     size = 48.dp,
                     iconSize = 20.dp,
                     tint = if (hasNextChapter) barContent else barContent.copy(alpha = 0.35f),
-                    glassState = null,
+                    glassState = glassState,
                     backgroundColor = Color.White.copy(alpha = 0.08f),
                     borderColor = Color.White.copy(alpha = 0.14f),
                     onClick = { if (hasNextChapter) onNextChapter() }

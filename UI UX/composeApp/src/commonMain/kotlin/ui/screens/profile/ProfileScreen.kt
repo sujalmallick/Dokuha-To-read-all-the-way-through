@@ -62,6 +62,7 @@ import ui.components.glass.GlassStyle
 import ui.components.glass.GlassSurface
 import ui.glass.GlassQuality
 import ui.glass.GlassSurfaceContext
+import ui.glass.glassSource
 import ui.theme.LocalGlassTokens
 import ui.theme.PanelTheme
 
@@ -141,6 +142,8 @@ fun ProfileScreenContent(
     val scrollState = rememberLazyListState()
     var isEditSheetVisible by rememberSaveable { mutableStateOf(false) }
     val tokens = LocalGlassTokens.current
+    val bgGlassState = ui.glass.rememberPanelGlassState()
+    ui.glass.BindGlassScrollState(bgGlassState, scrollState)
 
     PlatformBackHandler(enabled = isEditSheetVisible) {
         isEditSheetVisible = false
@@ -151,6 +154,13 @@ fun ProfileScreenContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        // Sibling background layer as glass source (never an ancestor of glassSurface)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .glassSource(bgGlassState)
+        )
         LazyColumn(
             state = scrollState,
             modifier = Modifier
@@ -215,9 +225,10 @@ fun ProfileScreenContent(
                     Spacer(modifier = Modifier.height(16.dp))
                     GlassSurface(
                         shape = RoundedCornerShape(18.dp),
-                        style = GlassStyle.REGULAR,
+                        style = GlassStyle.CLEAR,
                         context = GlassSurfaceContext.STANDARD,
-                        forcedQuality = GlassQuality.BALANCED,
+                        glassState = bgGlassState,
+                        isHoveredOrFocused = true,
                         modifier = Modifier
                             .widthIn(max = 680.dp)
                             .fillMaxWidth()
@@ -233,9 +244,10 @@ fun ProfileScreenContent(
                         Spacer(modifier = Modifier.height(14.dp))
                         GlassSurface(
                             shape = RoundedCornerShape(18.dp),
-                            style = GlassStyle.REGULAR,
+                            style = GlassStyle.CLEAR,
                             context = GlassSurfaceContext.STANDARD,
-                            forcedQuality = GlassQuality.BALANCED,
+                            glassState = bgGlassState,
+                            isHoveredOrFocused = true,
                             modifier = Modifier
                                 .widthIn(max = 680.dp)
                                 .fillMaxWidth()
@@ -254,9 +266,10 @@ fun ProfileScreenContent(
                     Spacer(modifier = Modifier.height(14.dp))
                     GlassSurface(
                         shape = RoundedCornerShape(18.dp),
-                        style = GlassStyle.REGULAR,
+                        style = GlassStyle.CLEAR,
                         context = GlassSurfaceContext.STANDARD,
-                        forcedQuality = GlassQuality.BALANCED,
+                        glassState = bgGlassState,
+                        isHoveredOrFocused = true,
                         modifier = Modifier
                             .widthIn(max = 680.dp)
                             .fillMaxWidth()
@@ -305,9 +318,10 @@ fun ProfileScreenContent(
                         Spacer(modifier = Modifier.height(14.dp))
                         GlassSurface(
                             shape = RoundedCornerShape(18.dp),
-                            style = GlassStyle.REGULAR,
+                            style = GlassStyle.CLEAR,
                             context = GlassSurfaceContext.STANDARD,
-                            forcedQuality = GlassQuality.BALANCED,
+                            glassState = bgGlassState,
+                            isHoveredOrFocused = true,
                             modifier = Modifier
                                 .widthIn(max = 680.dp)
                                 .fillMaxWidth()
@@ -353,7 +367,8 @@ fun ProfileScreenContent(
         GlassCollapsingTopBar(
             title = profile.name,
             onBack = onBack,
-            scrollOffset = scrollOffset
+            scrollOffset = scrollOffset,
+            glassState = bgGlassState
         )
 
         // Glass Edit Profile Sheet

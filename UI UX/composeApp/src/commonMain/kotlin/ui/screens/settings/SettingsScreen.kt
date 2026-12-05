@@ -42,6 +42,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
 import ui.components.GlassCollapsingTopBar
 import ui.components.GlassSearchField
+import ui.glass.glassSource
 import ui.components.SectionHeader
 import ui.components.SettingsGroup
 import ui.components.SettingsRow
@@ -100,6 +101,8 @@ fun SettingsScreenContent(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberLazyListState()
+    val bgGlassState = ui.glass.rememberPanelGlassState()
+    ui.glass.BindGlassScrollState(bgGlassState, scrollState)
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
     Box(
@@ -107,6 +110,13 @@ fun SettingsScreenContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        // Sibling background layer as glass source (never an ancestor of glassSurface)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .glassSource(bgGlassState)
+        )
         LazyColumn(
             state = scrollState,
             modifier = Modifier
@@ -124,9 +134,10 @@ fun SettingsScreenContent(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 8.dp)
                 ) {
-                    GlassSearchField(
+                    ui.components.glass.GlassSearchField(
                         query = searchQuery,
-                        onQueryChange = { searchQuery = it }
+                        onQueryChange = { searchQuery = it },
+                        glassState = bgGlassState
                     )
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -167,7 +178,7 @@ fun SettingsScreenContent(
                     ) {
                         SectionHeader(text = "Experience")
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
+                        SettingsGroup(glassState = bgGlassState) {
                             var needsSep = false
                             if (showAppearance) {
                                 SettingsRow.Navigation(
@@ -216,7 +227,7 @@ fun SettingsScreenContent(
                     ) {
                         SectionHeader(text = "Content & Storage")
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
+                        SettingsGroup(glassState = bgGlassState) {
                             var needsSep = false
                             if (showDownloads) {
                                 SettingsRow.Navigation(
@@ -274,7 +285,7 @@ fun SettingsScreenContent(
                     ) {
                         SectionHeader(text = "Application")
                         Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            SettingsGroup {
+                            SettingsGroup(glassState = bgGlassState) {
                                 SettingsRow.Navigation(
                                     title = "About",
                                     subtitle = "v1.0.0 (Dokuha) • Open source licenses",
@@ -295,7 +306,8 @@ fun SettingsScreenContent(
         GlassCollapsingTopBar(
             title = "Settings",
             onBack = onBack,
-            scrollOffset = scrollOffset
+            scrollOffset = scrollOffset,
+            glassState = bgGlassState
         )
     }
 }
