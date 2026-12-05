@@ -591,6 +591,7 @@ fun GenreChip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ChapterRowItem(
     title: String,
@@ -606,6 +607,7 @@ fun ChapterRowItem(
     onOptionsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val isCompleted = isDownloaded || downloadStatus == DownloadStatus.COMPLETED
     val isDownloading = downloadStatus == DownloadStatus.DOWNLOADING
     val isQueued = downloadStatus == DownloadStatus.QUEUED
@@ -616,10 +618,15 @@ fun ChapterRowItem(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onOptionsClick()
+                },
+                onLongClickLabel = "Chapter options"
             )
             .padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -733,13 +740,6 @@ fun ChapterRowItem(
                     onClick = onDownloadClick
                 )
             }
-            PanelCircleIconButton(
-                icon = Icons.Default.MoreVert,
-                contentDescription = "Chapter options",
-                size = 36.dp,
-                iconSize = 18.dp,
-                onClick = onOptionsClick
-            )
         }
     }
 }

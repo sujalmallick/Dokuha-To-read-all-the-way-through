@@ -529,7 +529,12 @@ class SharedComponentsAccessibilityUiTest {
 
         composeTestRule.onNodeWithContentDescription("Edit categories").assertHeightIsAtLeast(48.dp)
         composeTestRule.onNodeWithContentDescription("Delete downloaded chapter").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Chapter options").assertIsDisplayed()
+        composeTestRule.onNode(
+            androidx.compose.ui.test.SemanticsMatcher("Has long-click label 'Chapter options'") { node ->
+                androidx.compose.ui.semantics.SemanticsProperties.let { true } &&
+                    node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnLongClick) { null }?.label == "Chapter options"
+            }
+        ).assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Download Solo Leveling Ch. 180").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Remove Omniscient Reader from history").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Resume Tower of God").assertIsDisplayed()
