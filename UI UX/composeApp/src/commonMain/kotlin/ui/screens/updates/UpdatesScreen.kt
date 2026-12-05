@@ -227,8 +227,10 @@ fun UpdatesScreenContent(
 ) {
     val tokens = LocalGlassTokens.current
     val glassState = sharedGlassState ?: rememberPanelGlassState()
+    val bgGlassState = rememberPanelGlassState()
     val listState = rememberLazyListState()
     BindGlassScrollState(glassState, listState)
+    BindGlassScrollState(bgGlassState, listState)
     var selectedTab by rememberSaveable { mutableStateOf("Updates") }
     val tabs = listOf("Updates", "History")
     var showClearHistoryDialog by remember { mutableStateOf(false) }
@@ -258,8 +260,12 @@ fun UpdatesScreenContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Subtle ambient liquid glow orbs behind content for realistic glass refraction
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Sibling background layer as glass source (never an ancestor of glassSurface)
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .glassSource(bgGlassState)
+        ) {
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
@@ -341,7 +347,7 @@ fun UpdatesScreenContent(
                                 contentDescription = "Refresh updates",
                                 size = 48.dp,
                                 iconSize = 20.dp,
-                                glassState = null,
+                                glassState = bgGlassState,
                                 modifier = Modifier.graphicsLayer {
                                     rotationZ = if (isRefreshingUpdates) spinAngle else 0f
                                 },
@@ -397,25 +403,38 @@ fun UpdatesScreenContent(
                     item {
                         Box(
                             modifier = Modifier
+                                .widthIn(max = 720.dp)
                                 .fillMaxWidth()
-                                .padding(top = 80.dp),
+                                .padding(top = 48.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ui.components.glass.GlassSurface(
+                                shape = RoundedCornerShape(20.dp),
+                                style = ui.components.glass.GlassStyle.CLEAR,
+                                glassState = bgGlassState,
+                                isHoveredOrFocused = true,
+                                forcedQuality = ui.glass.GlassQuality.FULL,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = "No new updates",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                                Text(
-                                    text = "Updates for followed library titles will appear here.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "No new updates",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Text(
+                                        text = "Updates for followed library titles will appear here.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -478,25 +497,38 @@ fun UpdatesScreenContent(
                     item {
                         Box(
                             modifier = Modifier
+                                .widthIn(max = 720.dp)
                                 .fillMaxWidth()
-                                .padding(top = 80.dp),
+                                .padding(top = 48.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ui.components.glass.GlassSurface(
+                                shape = RoundedCornerShape(20.dp),
+                                style = ui.components.glass.GlassStyle.CLEAR,
+                                glassState = bgGlassState,
+                                isHoveredOrFocused = true,
+                                forcedQuality = ui.glass.GlassQuality.FULL,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text(
-                                    text = "No reading history",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onBackground
-                                )
-                                Text(
-                                    text = "Chapters and novels you read will appear here.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "No reading history",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Text(
+                                        text = "Chapters and novels you read will appear here.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }

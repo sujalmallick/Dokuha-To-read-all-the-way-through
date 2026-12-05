@@ -178,8 +178,10 @@ fun BrowseScreenContent(
 ) {
     val tokens = LocalGlassTokens.current
     val glassState = sharedGlassState ?: rememberPanelGlassState()
+    val bgGlassState = rememberPanelGlassState()
     val listState = rememberLazyListState()
     BindGlassScrollState(glassState, listState)
+    BindGlassScrollState(bgGlassState, listState)
     val repo = repository ?: remember { FakePanelRepository() }
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(focusSearchTrigger) {
@@ -280,6 +282,13 @@ fun BrowseScreenContent(
             .fillMaxSize()
             .background(PanelBackground)
     ) {
+        // Sibling background layer as glass source (never an ancestor of glassSurface)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(PanelBackground)
+                .glassSource(bgGlassState)
+        )
 
         // LAYER 1: Scrollable Content Layer (marked with glassSource)
         LazyColumn(
@@ -324,6 +333,7 @@ fun BrowseScreenContent(
                         PanelSearchBar(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
+                            glassState = bgGlassState,
                             modifier = Modifier
                                 .weight(1f)
                                 .focusRequester(searchFocusRequester)
@@ -335,6 +345,7 @@ fun BrowseScreenContent(
                                 contentDescription = "Filter browse",
                                 size = 48.dp,
                                 iconSize = 22.dp,
+                                glassState = if (hasActiveFilters) null else bgGlassState,
                                 backgroundColor = if (hasActiveFilters) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else tokens.regularTint,
                                 borderColor = if (hasActiveFilters) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else GlassBorder,
                                 onClick = { isFilterSheetOpen = true }
@@ -653,31 +664,39 @@ fun BrowseScreenContent(
                 // Source Cards List (Liquid Glass Source Cards)
                 if (sources.isEmpty()) {
                     item {
-                        Box(
+                        ui.components.glass.GlassSurface(
+                            shape = RoundedCornerShape(18.dp),
+                            style = ui.components.glass.GlassStyle.CLEAR,
+                            glassState = bgGlassState,
+                            isHoveredOrFocused = true,
+                            forcedQuality = ui.glass.GlassQuality.FULL,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(tokens.regularTint)
-                                .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .clickable(role = Role.Button, onClick = onSeeAllSources)
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "No Sources Installed",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                                Text(
-                                    text = "Tap to browse and install extensions",
-                                    fontSize = 13.sp,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "No Sources Installed",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextPrimary
+                                    )
+                                    Text(
+                                        text = "Tap to browse and install extensions",
+                                        fontSize = 13.sp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -696,6 +715,7 @@ fun BrowseScreenContent(
                             type = source.type,
                             languages = source.languages,
                             avatarColor = avatarColor,
+                            glassState = bgGlassState,
                             onClick = { onOpenSource(source) }
                         )
                         Spacer(modifier = Modifier.height(10.dp))

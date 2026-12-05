@@ -926,28 +926,39 @@ fun SourceCard(
     languages: List<String>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    avatarColor: Color = Color.Unspecified
+    avatarColor: Color = Color.Unspecified,
+    glassState: PanelGlassState? = null
 ) {
     val tokens = LocalGlassTokens.current
     val resolvedAvatarColor = resolveCardAvatarColor(avatarColor, tokens.isDark)
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
 
-    Box(
-        modifier = modifier
+    val containerModifier = if (glassState != null) {
+        modifier
+            .fillMaxWidth()
+            .glassPress(interactionSource)
+    } else {
+        modifier
             .fillMaxWidth()
             .glassPress(interactionSource)
             .clip(shape)
             .background(cardContainerBackground(tokens.isDark))
             .border(width = 1.dp, brush = cardContainerBorder(tokens.isDark), shape = shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-    ) {
+    }
+
+    val cardBody: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -1029,6 +1040,23 @@ fun SourceCard(
                 tint = TextSecondary,
                 modifier = Modifier.size(18.dp)
             )
+        }
+        }
+    }
+
+    if (glassState != null) {
+        ui.components.glass.GlassSurface(
+            modifier = containerModifier,
+            shape = shape,
+            style = ui.components.glass.GlassStyle.CLEAR,
+            glassState = glassState,
+            isHoveredOrFocused = true
+        ) {
+            cardBody()
+        }
+    } else {
+        Box(modifier = containerModifier) {
+            cardBody()
         }
     }
 }

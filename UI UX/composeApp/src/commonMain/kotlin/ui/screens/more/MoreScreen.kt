@@ -176,14 +176,23 @@ fun MoreScreenContent(
 ) {
     val scrollState = rememberLazyListState()
     val glassState = sharedGlassState ?: rememberPanelGlassState()
+    val bgGlassState = rememberPanelGlassState()
     val tokens = LocalGlassTokens.current
     ui.glass.BindGlassScrollState(glassState, scrollState)
+    ui.glass.BindGlassScrollState(bgGlassState, scrollState)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        // Sibling background layer as glass source (never an ancestor of glassSurface)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .glassSource(bgGlassState)
+        )
         LazyColumn(
             state = scrollState,
             modifier = Modifier
@@ -218,7 +227,7 @@ fun MoreScreenContent(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 6.dp)
                 ) {
-                    SettingsGroup {
+                    SettingsGroup(glassState = bgGlassState) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -286,7 +295,7 @@ fun MoreScreenContent(
                 ) {
                     SectionHeader(text = "Preferences")
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
+                        SettingsGroup(glassState = bgGlassState) {
                             SettingsRow.Toggle(
                                 title = "Incognito Mode",
                                 subtitle = "Pauses reading history and chapter progress",
@@ -365,7 +374,7 @@ fun MoreScreenContent(
                 ) {
                     SectionHeader(text = "Data & Connectivity")
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
+                        SettingsGroup(glassState = bgGlassState) {
                             SettingsRow.Navigation(
                                 title = "Downloads",
                                 subtitle = "Queue concurrency & storage rules",
@@ -409,7 +418,7 @@ fun MoreScreenContent(
                 ) {
                     SectionHeader(text = "About")
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup {
+                        SettingsGroup(glassState = bgGlassState) {
                             SettingsRow.Navigation(
                                 title = "About Dokuha",
                                 value = "v1.0.0",
