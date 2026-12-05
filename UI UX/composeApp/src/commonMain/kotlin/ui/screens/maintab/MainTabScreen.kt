@@ -151,11 +151,10 @@ class MainTabScreen(
         }
 
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+            modifier = Modifier.fillMaxSize()
         ) {
-            // Smooth seamless tab content switching with preserved per-tab scroll state
+            // Smooth seamless tab content switching with preserved per-tab scroll state.
+            // Ambient background sits inside glassSource so the dock samples a consistent base even on empty areas.
             Crossfade(
                 targetState = currentTab,
                 animationSpec = tween(140),
@@ -163,6 +162,7 @@ class MainTabScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .glassSource(glassState)
+                    .background(MaterialTheme.colorScheme.background)
             ) { tab ->
                 tabStateHolder.SaveableStateProvider(tab.name) {
                 when (tab) {
