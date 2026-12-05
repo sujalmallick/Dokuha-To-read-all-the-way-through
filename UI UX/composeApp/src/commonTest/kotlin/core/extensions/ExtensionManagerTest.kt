@@ -236,34 +236,37 @@ class ExtensionManagerTest {
     fun testInstallAndActivateMultiEcosystemSources() = runBlocking {
         val storage = InMemoryKeyValueStorage()
         val repo = FakePanelRepository()
+        val mangaScript = """
+            class DefaultExtension {
+                async getPopular(page) { return { list: [], hasNextPage: false }; }
+            }
+        """.trimIndent()
+        val novelScript = """
+            module.exports = {
+                async popularNovels(page, options) { return []; }
+            };
+        """.trimIndent()
+        val pbScript = """
+            const source = {
+                default: class {
+                    async getDiscoverSectionItems(section, metadata) { return []; }
+                }
+            };
+            globalThis.source = source;
+        """.trimIndent()
         val mockEngine = MockEngine { request ->
             val path = request.url.encodedPath
             when {
                 path.endsWith("manga.js") -> respond(
-                    content = """
-                        class DefaultExtension {
-                            async getPopular(page) { return { list: [], hasNextPage: false }; }
-                        }
-                    """.trimIndent(),
+                    content = mangaScript,
                     headers = headersOf(HttpHeaders.ContentType, "text/javascript")
                 )
                 path.endsWith("novel.js") -> respond(
-                    content = """
-                        module.exports = {
-                            async popularNovels(page, options) { return []; }
-                        };
-                    """.trimIndent(),
+                    content = novelScript,
                     headers = headersOf(HttpHeaders.ContentType, "text/javascript")
                 )
                 path.endsWith("pb.js") -> respond(
-                    content = """
-                        const source = {
-                            default: class {
-                                async getDiscoverSectionItems(section, metadata) { return []; }
-                            }
-                        };
-                        globalThis.source = source;
-                    """.trimIndent(),
+                    content = pbScript,
                     headers = headersOf(HttpHeaders.ContentType, "text/javascript")
                 )
                 else -> respond("", HttpStatusCode.NotFound)
@@ -282,6 +285,7 @@ class ExtensionManagerTest {
             baseUrl = "https://manga.example.com",
             type = ExtensionType.COMIC,
             pkg = "https://repo.example.com/manga.js",
+            sha256 = Sha256.hashHex(mangaScript),
             ecosystem = ExtensionEcosystem.MANGAYOMI
         )
         val mSuccess = manager.installExtension(mItem, "https://repo.example.com")
@@ -297,6 +301,7 @@ class ExtensionManagerTest {
             baseUrl = "https://novel.example.com",
             type = ExtensionType.NOVEL,
             pkg = "https://repo.example.com/novel.js",
+            sha256 = Sha256.hashHex(novelScript),
             ecosystem = ExtensionEcosystem.LNREADER
         )
         val lnSuccess = manager.installExtension(lnItem, "https://repo.example.com")
@@ -312,6 +317,7 @@ class ExtensionManagerTest {
             baseUrl = "https://pb.example.com",
             type = ExtensionType.COMIC,
             pkg = "https://repo.example.com/pb.js",
+            sha256 = Sha256.hashHex(pbScript),
             ecosystem = ExtensionEcosystem.PAPERBACK
         )
         val pbSuccess = manager.installExtension(pbItem, "https://repo.example.com")

@@ -52,7 +52,8 @@ class ExtensionCatalogParser(
                         type = ExtensionType.COMIC,
                         isNsfw = src.contentRating.equals("ADULT", ignoreCase = true),
                         ecosystem = ExtensionEcosystem.PAPERBACK,
-                        repoBaseUrl = repoBaseUrl
+                        repoBaseUrl = repoBaseUrl,
+                        sha256 = src.sha256
                     )
                 }
             } catch (_: Exception) {
@@ -80,7 +81,8 @@ class ExtensionCatalogParser(
                             type = ExtensionType.NOVEL,
                             isNsfw = false,
                             ecosystem = ExtensionEcosystem.LNREADER,
-                            repoBaseUrl = repoBaseUrl
+                            repoBaseUrl = repoBaseUrl,
+                            sha256 = item.sha256
                         )
                     }
                 } catch (_: Exception) {
@@ -106,7 +108,8 @@ class ExtensionCatalogParser(
                                 type = if (isNovel) ExtensionType.NOVEL else ExtensionType.COMIC,
                                 isNsfw = item.isNsfw,
                                 ecosystem = ExtensionEcosystem.MANGAYOMI,
-                                repoBaseUrl = repoBaseUrl
+                                repoBaseUrl = repoBaseUrl,
+                                sha256 = item.sha256
                             )
                         }
                 } catch (_: Exception) {

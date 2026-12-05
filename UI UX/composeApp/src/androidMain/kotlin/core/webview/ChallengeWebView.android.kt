@@ -11,9 +11,14 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import core.extensions.js.CloudflareChallengeHeuristics
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -25,15 +30,33 @@ actual fun ChallengeWebView(
     onCookiesChanged: ((Map<String, String>) -> Unit)?,
     modifier: Modifier
 ) {
-    var hasResolved = remember { false }
+    val targetHost = remember(url) { CloudflareChallengeHeuristics.extractValidatedHttpHost(url) }
+    if (targetHost == null) {
+        LaunchedEffect(url) {
+            onError("Invalid or disallowed challenge URL")
+        }
+        return
+    }
+
+    var hasResolved by remember(url) { mutableStateOf(false) }
 
     AndroidView(
         modifier = modifier,
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.destroy()
+        },
         factory = { context ->
             WebView(context).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.databaseEnabled = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                @Suppress("DEPRECATION")
+                settings.allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                settings.allowUniversalAccessFromFileURLs = false
                 settings.javaScriptCanOpenWindowsAutomatically = true
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
@@ -94,6 +117,14 @@ actual fun ChallengeWebView(
                 }
 
                 webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: WebResourceRequest?
+                    ): Boolean {
+                        val candidate = request?.url?.toString() ?: return true
+                        return CloudflareChallengeHeuristics.extractValidatedHttpHost(candidate) == null
+                    }
+
                     override fun onPageStarted(view: WebView?, targetUrl: String?, favicon: Bitmap?) {
                         super.onPageStarted(view, targetUrl, favicon)
                         checkClearance(targetUrl ?: url, isPageFinished = false)

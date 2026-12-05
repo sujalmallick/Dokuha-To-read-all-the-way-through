@@ -28,7 +28,8 @@ data class MangayomiCatalogItem(
     val iconUrl: String = "",
     val typeSource: String = "single",
     val isNsfw: Boolean = false,
-    val hasCloudflare: Boolean = false
+    val hasCloudflare: Boolean = false,
+    val sha256: String = ""
 )
 
 /**
@@ -43,7 +44,8 @@ data class LNReaderCatalogItem(
     val version: String,
     val url: String,
     val iconUrl: String? = null,
-    val filters: JsonElement? = null
+    val filters: JsonElement? = null,
+    val sha256: String = ""
 )
 
 /**
@@ -74,5 +76,6 @@ data class PaperbackSourceItem(
     val contentRating: String = "EVERYONE",
     val language: String = "en",
     val intents: Int? = null,
-    val capabilities: List<Int>? = null
+    val capabilities: List<Int>? = null,
+    val sha256: String = ""
 )
