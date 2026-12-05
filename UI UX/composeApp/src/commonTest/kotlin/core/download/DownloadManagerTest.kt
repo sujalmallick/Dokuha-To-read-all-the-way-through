@@ -203,7 +203,11 @@ class DownloadManagerTest {
         manager.enqueue(manga, listOf(ch1, ch2), FakeComicSource())
 
         var retries = 0
-        while (!manager.isChapterDownloaded(ch1.url) && retries < 25) {
+        while (
+            (!manager.isChapterDownloaded(manga.url, ch1.url) ||
+                manager.getChapterStatus(manga.url, ch1.url) != DownloadStatus.COMPLETED) &&
+            retries < 50
+        ) {
             kotlinx.coroutines.delay(100)
             retries++
         }
