@@ -10,6 +10,7 @@
 		AA0100012CEE000100000001 /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0200012CEE000100000001 /* iOSApp.swift */; };
 		AA0100022CEE000100000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0200022CEE000100000001 /* ContentView.swift */; };
 		AA0100032CEE000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AA0200032CEE000100000001 /* Assets.xcassets */; };
+		AA0100042CEE000100000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0200062CEE000100000001 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -19,6 +20,7 @@
 		AA0200032CEE000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA0200042CEE000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0200052CEE000100000001 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		AA0200062CEE000100000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -48,6 +50,7 @@
 				AA0200022CEE000100000001 /* ContentView.swift */,
 				AA0200032CEE000100000001 /* Assets.xcassets */,
 				AA0200042CEE000100000001 /* Info.plist */,
+				AA0200062CEE000100000001 /* PrivacyInfo.xcprivacy */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -128,6 +131,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0100032CEE000100000001 /* Assets.xcassets in Resources */,
+				AA0100042CEE000100000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -269,7 +273,7 @@
 					"-framework",
 					JavaScriptCore,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.dokuha.reader;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dokuha.reader;
 				PRODUCT_NAME = Dokuha;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -306,7 +310,7 @@
 					"-framework",
 					JavaScriptCore,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.dokuha.reader;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dokuha.reader;
 				PRODUCT_NAME = Dokuha;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

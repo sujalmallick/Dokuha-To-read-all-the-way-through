@@ -79,4 +79,32 @@ class TrackerRepositoryTest {
         // Token must be wiped from secure storage
         assertNull(secureStorage.getSecret("tracker_token_anilist"))
     }
+
+    @Test
+    fun testAsyncTokenLoadPopulatesSavedAccountAndRespectsDisconnect() = kotlinx.coroutines.runBlocking {
+        val secureStorage = InMemorySecureStorage()
+        secureStorage.putSecret("tracker_token_anilist", "saved_token_abc")
+        secureStorage.putSecret("tracker_token_my_anime_list", "saved_mal_token")
+
+        val dispatcher = kotlinx.coroutines.test.StandardTestDispatcher()
+        val repo = ProductionTrackerRepository(
+            secureStorage = secureStorage,
+            isDebug = false,
+            ioDispatcher = dispatcher
+        )
+
+        // Constructor does not block or pre-populate synchronously
+        assertFalse(repo.trackers.value.first { it.service == TrackerService.ANILIST }.isConnected)
+
+        // Mutate MAL before background load completes
+        repo.disconnect(TrackerService.MY_ANIME_LIST)
+
+        // Advance background dispatcher
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val anilist = repo.trackers.value.first { it.service == TrackerService.ANILIST }
+        val mal = repo.trackers.value.first { it.service == TrackerService.MY_ANIME_LIST }
+        assertTrue(anilist.isConnected)
+        assertFalse(mal.isConnected)
+    }
 }
