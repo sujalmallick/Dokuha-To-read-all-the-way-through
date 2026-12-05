@@ -9,8 +9,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import core.platform.hapticLongClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -972,21 +972,12 @@ private fun ExtensionCardItem(
                 color = tokens.borderMid,
                 shape = shape
             )
-            .then(
-                if (onLongClick != null) {
-                    Modifier.combinedClickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onCardClick,
-                        onLongClick = onLongClick
-                    )
-                } else {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onCardClick
-                    )
-                }
+            .hapticLongClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                useLocalIndicationWhenNull = false,
+                onClick = onCardClick,
+                onLongClick = onLongClick
             )
             .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {

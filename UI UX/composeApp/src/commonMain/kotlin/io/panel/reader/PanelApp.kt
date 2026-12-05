@@ -96,6 +96,7 @@ private fun PanelAppRoot() {
     val reduceGlass by settingsRepository.reduceGlass.collectAsState()
     val glassQuality by settingsRepository.glassQuality.collectAsState()
     val reduceMotion by settingsRepository.reduceMotion.collectAsState()
+    val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState()
     val isOnboarded by settingsRepository.isOnboardingCompleted.collectAsState()
 
     var showSplash by rememberSaveable { mutableStateOf(true) }
@@ -127,7 +128,8 @@ private fun PanelAppRoot() {
         accentColor = accentColor,
         reduceGlass = reduceGlass,
         glassQualitySetting = glassQuality,
-        reduceMotion = reduceMotion
+        reduceMotion = reduceMotion,
+        hapticsEnabled = hapticsEnabled
     ) {
         CompositionLocalProvider(LocalReduceGlass provides reduceGlass) {
             Surface(

@@ -32,6 +32,7 @@ val PanelAccentColors = listOf(
 )
 
 val LocalReduceMotion = staticCompositionLocalOf { false }
+val LocalHapticsEnabled = staticCompositionLocalOf { true }
 
 private val DarkColorScheme = darkColorScheme(
     primary = ElectricBlue,
@@ -92,6 +93,7 @@ fun PanelTheme(
     glassQualitySetting: GlassQualitySetting = GlassQualitySetting.AUTO,
     platformGlassEnvironment: PlatformGlassEnvironment = rememberPlatformGlassEnvironment(),
     reduceMotion: Boolean = false,
+    hapticsEnabled: Boolean = true,
     darkTheme: Boolean? = null,
     content: @Composable () -> Unit
 ) {
@@ -131,6 +133,7 @@ fun PanelTheme(
         LocalGlassQualitySetting provides glassQualitySetting,
         LocalPlatformGlassEnvironment provides platformGlassEnvironment,
         LocalReduceMotion provides reduceMotion,
+        LocalHapticsEnabled provides hapticsEnabled,
         LocalIndication provides ripple(color = finalScheme.primary.copy(alpha = 0.16f))
     ) {
         MaterialTheme(

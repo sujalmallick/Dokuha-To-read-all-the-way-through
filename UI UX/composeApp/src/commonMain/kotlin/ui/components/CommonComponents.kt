@@ -5,8 +5,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import core.platform.hapticLongClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -403,20 +403,12 @@ fun MangaCoverCard(
     onLongClick: (() -> Unit)? = null
 ) {
     val rippleColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-    val clickModifier = if (onLongClick != null) {
-        Modifier.combinedClickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = rippleColor),
-            onClick = onClick,
-            onLongClick = onLongClick
-        )
-    } else {
-        Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = ripple(color = rippleColor),
-            onClick = onClick
-        )
-    }
+    val clickModifier = Modifier.hapticLongClickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = ripple(color = rippleColor),
+        onClick = onClick,
+        onLongClick = onLongClick
+    )
 
     Column(
         modifier = modifier
@@ -607,7 +599,6 @@ fun ChapterRowItem(
     onOptionsClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val isCompleted = isDownloaded || downloadStatus == DownloadStatus.COMPLETED
     val isDownloading = downloadStatus == DownloadStatus.DOWNLOADING
     val isQueued = downloadStatus == DownloadStatus.QUEUED
@@ -618,14 +609,11 @@ fun ChapterRowItem(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(
+            .hapticLongClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
                 onClick = onClick,
-                onLongClick = {
-                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                    onOptionsClick()
-                },
+                onLongClick = onOptionsClick,
                 onLongClickLabel = "Chapter options"
             )
             .padding(vertical = 10.dp, horizontal = 4.dp),
@@ -655,7 +643,7 @@ fun ChapterRowItem(
             )
         }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val primaryColor = MaterialTheme.colorScheme.primary
@@ -663,8 +651,8 @@ fun ChapterRowItem(
                 PanelCircleIconButton(
                     icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                     contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
-                    size = 36.dp,
-                    iconSize = 18.dp,
+                    size = 32.dp,
+                    iconSize = 16.dp,
                     tint = if (isBookmarked) primaryColor else TextSecondary,
                     backgroundColor = if (isBookmarked) primaryColor.copy(alpha = 0.15f) else PanelSurfaceSubtle,
                     borderColor = if (isBookmarked) primaryColor.copy(alpha = 0.40f) else GlassBorderStrong,
@@ -679,14 +667,14 @@ fun ChapterRowItem(
                     if (downloadProgress != null && downloadProgress > 0f) {
                         CircularProgressIndicator(
                             progress = { downloadProgress },
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(36.dp),
                             strokeWidth = 2.5.dp,
                             color = primaryColor,
                             trackColor = primaryColor.copy(alpha = 0.2f)
                         )
                     } else {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(40.dp),
+                            modifier = Modifier.size(36.dp),
                             strokeWidth = 2.5.dp,
                             color = primaryColor,
                             trackColor = primaryColor.copy(alpha = 0.2f)
@@ -694,7 +682,7 @@ fun ChapterRowItem(
                     }
                 } else if (isQueued) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(36.dp),
                         strokeWidth = 2.dp,
                         color = TextSecondary.copy(alpha = 0.6f),
                         trackColor = PanelSurfaceSubtle
@@ -718,8 +706,8 @@ fun ChapterRowItem(
                         isQueued -> "Queued for download"
                         else -> "Download chapter"
                     },
-                    size = 36.dp,
-                    iconSize = 18.dp,
+                    size = 32.dp,
+                    iconSize = 16.dp,
                     tint = when {
                         isCompleted -> primaryColor
                         isError -> errorColor
@@ -1090,9 +1078,10 @@ fun ExtensionItemCard(
                 if (onLongClick != null)
                     Modifier
                         .clip(shape)
-                        .combinedClickable(
+                        .hapticLongClickable(
                             interactionSource = interactionSource,
                             indication = null,
+                            useLocalIndicationWhenNull = false,
                             onClick = {},
                             onLongClick = onLongClick
                         )
