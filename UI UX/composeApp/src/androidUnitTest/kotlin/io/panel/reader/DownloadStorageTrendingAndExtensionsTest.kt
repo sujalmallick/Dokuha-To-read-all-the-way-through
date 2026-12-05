@@ -28,6 +28,12 @@ import core.storage.InMemoryKeyValueStorage
 import core.storage.StorageProvider
 import data.download.CoreBackedDownloadManager
 import data.download.DownloadStatus as DataDownloadStatus
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import data.repository.SqlDelightPanelRepository
 import io.panel.reader.db.PanelDatabase
 import kotlinx.coroutines.CancellationException
@@ -476,9 +482,23 @@ class DownloadStorageTrendingAndExtensionsTest {
         }
 
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val mockHttpClient = HttpClient(
+            MockEngine {
+                respond(
+                    content = byteArrayOf(
+                        0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(),
+                        0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
+                        0xFF.toByte(), 0xD9.toByte()
+                    ),
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, "image/jpeg")
+                )
+            }
+        )
         try {
             val coreDm = CoreDownloadManager(
                 downloadStorage = downloadStorage,
+                httpClient = mockHttpClient,
                 coroutineScope = scope,
                 sourceProvider = { _, _ -> source },
                 autoRefreshStorage = false

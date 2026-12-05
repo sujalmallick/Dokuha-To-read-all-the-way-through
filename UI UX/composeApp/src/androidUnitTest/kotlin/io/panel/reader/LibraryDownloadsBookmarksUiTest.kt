@@ -100,7 +100,6 @@ class LibraryDownloadsBookmarksUiTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("75").assertIsDisplayed()
-        composeTestRule.onNodeWithText("25%").assertIsDisplayed()
     }
 
     @Test

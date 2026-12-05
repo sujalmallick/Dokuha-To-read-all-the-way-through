@@ -113,7 +113,7 @@ class Issues20_21_81Test {
             )
 
             val repo1 = SqlDelightCategoryRepository(db1)
-            val custom = repo1.addCategory("Favorites").getOrThrow()
+            val custom = repo1.addCategory("Must Read").getOrThrow()
             repo1.setMangaCategories("manga/m1", setOf(DefaultCategories.READING, custom.id))
             assertTrue(repo1.mangaCategoryMappings.value["manga/m1"]?.contains(custom.id) == true)
             driver1.close()

@@ -122,6 +122,7 @@ class TitleDetailsAndBatchDownloadUiTest {
                             chapters = chapters,
                             readChapterUrls = setOf("ch-1"),
                             isInLibrary = true,
+                            isFavorite = true,
                             downloadManager = dm,
                             onBack = {},
                             onReadChapter = {}
