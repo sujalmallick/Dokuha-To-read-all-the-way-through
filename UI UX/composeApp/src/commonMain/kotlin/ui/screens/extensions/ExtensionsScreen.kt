@@ -373,8 +373,10 @@ fun ExtensionsScreenContent(
 
     val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
+    val bgGlassState = rememberPanelGlassState()
     val listState = rememberLazyListState()
     BindGlassScrollState(glassState, listState)
+    BindGlassScrollState(bgGlassState, listState)
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedLang by rememberSaveable { mutableStateOf("ALL") }
@@ -435,8 +437,8 @@ fun ExtensionsScreenContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Ambient Liquid glow gradients
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Ambient Liquid glow gradients (sibling background glass source)
+        Canvas(modifier = Modifier.fillMaxSize().glassSource(bgGlassState)) {
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
@@ -599,7 +601,7 @@ fun ExtensionsScreenContent(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
                         placeholder = "Search extensions or sources...",
-                        glassState = glassState,
+                        glassState = bgGlassState,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -711,15 +713,21 @@ fun ExtensionsScreenContent(
                                 .padding(top = 28.dp, bottom = 48.dp, start = 16.dp, end = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(tokens.regularTint)
-                                    .border(1.dp, tokens.borderMid, RoundedCornerShape(20.dp))
-                                    .padding(horizontal = 24.dp, vertical = 32.dp)
+                            ui.components.glass.GlassSurface(
+                                shape = RoundedCornerShape(20.dp),
+                                style = ui.components.glass.GlassStyle.CLEAR,
+                                context = ui.glass.GlassSurfaceContext.STANDARD,
+                                glassState = bgGlassState,
+                                isHoveredOrFocused = true,
+                                forcedQuality = ui.glass.GlassQuality.FULL,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 32.dp)
+                                ) {
                                 Box(
                                     modifier = Modifier
                                         .size(56.dp)
@@ -789,6 +797,7 @@ fun ExtensionsScreenContent(
                                     }
                                 }
                             }
+                        }
                         }
                     } else {
                         Box(

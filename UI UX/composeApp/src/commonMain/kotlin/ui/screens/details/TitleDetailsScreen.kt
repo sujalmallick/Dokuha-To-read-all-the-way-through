@@ -377,8 +377,10 @@ fun TitleDetailsScreenContent(
 ) {
     val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
+    val bgGlassState = rememberPanelGlassState()
     val lazyListState = rememberLazyListState()
     BindGlassScrollState(glassState, lazyListState)
+    BindGlassScrollState(bgGlassState, lazyListState)
 
     var isDescriptionExpanded by rememberSaveable { mutableStateOf(false) }
     var showBatchDownloadSheet by rememberSaveable { mutableStateOf(false) }
@@ -449,6 +451,14 @@ fun TitleDetailsScreenContent(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
+        // Sibling background layer as glass source (never an ancestor of glassSurface)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(backgroundColor)
+                .glassSource(bgGlassState)
+        )
+
         // LAYER 1: Scrolling Content Layer (Glass Sampling Source)
         LazyColumn(
             state = lazyListState,
@@ -938,35 +948,41 @@ fun TitleDetailsScreenContent(
                         contentAlignment = Alignment.Center
                     ) {
                         val retryInteraction = remember { MutableInteractionSource() }
-                        Row(
+                        ui.components.glass.GlassSurface(
+                            shape = tokens.shapeSm,
+                            style = ui.components.glass.GlassStyle.CLEAR,
+                            context = ui.glass.GlassSurfaceContext.STANDARD,
+                            glassState = bgGlassState,
+                            isHoveredOrFocused = true,
+                            forcedQuality = ui.glass.GlassQuality.FULL,
                             modifier = Modifier
                                 .defaultMinSize(minHeight = 48.dp)
-                                .clip(tokens.shapeSm)
                                 .glassPress(retryInteraction)
-                                .background(tokens.clearTint)
-                                .border(1.dp, tokens.borderMid, tokens.shapeSm)
                                 .clickable(
                                     interactionSource = retryInteraction,
                                     indication = null,
                                     role = Role.Button,
                                     onClick = onRefresh
                                 )
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "No chapters found. Tap to reload",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "No chapters found. Tap to reload",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

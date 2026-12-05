@@ -159,8 +159,10 @@ fun DownloadsScreenContent(
 ) {
     val tokens = LocalGlassTokens.current
     val glassState = rememberPanelGlassState()
+    val bgGlassState = rememberPanelGlassState()
     val listState = rememberLazyListState()
     BindGlassScrollState(glassState, listState)
+    BindGlassScrollState(bgGlassState, listState)
 
     PlatformBackHandler(enabled = onBack != null) {
         onBack?.invoke()
@@ -191,8 +193,8 @@ fun DownloadsScreenContent(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Subtle ambient liquid glow orbs behind content for realistic glass refraction
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        // Subtle ambient liquid glow orbs behind content (sibling background glass source)
+        Canvas(modifier = Modifier.fillMaxSize().glassSource(bgGlassState)) {
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
@@ -246,7 +248,7 @@ fun DownloadsScreenContent(
                             contentDescription = "Back",
                             size = 48.dp,
                             iconSize = 20.dp,
-                            glassState = glassState,
+                            glassState = bgGlassState,
                             onClick = onBack
                         )
                         Spacer(modifier = Modifier.width(12.dp))
@@ -318,29 +320,37 @@ fun DownloadsScreenContent(
             // Download Queue Items
             if (effectiveQueue.isEmpty()) {
                 item(key = "downloads_queue_empty") {
-                    Box(
+                    ui.components.glass.GlassSurface(
+                        shape = RoundedCornerShape(20.dp),
+                        style = ui.components.glass.GlassStyle.CLEAR,
+                        context = ui.glass.GlassSurfaceContext.STANDARD,
+                        glassState = bgGlassState,
+                        isHoveredOrFocused = true,
+                        forcedQuality = ui.glass.GlassQuality.FULL,
                         modifier = Modifier
                             .widthIn(max = 720.dp)
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(tokens.clearTint)
-                            .border(0.5.dp, tokens.borderMid, RoundedCornerShape(16.dp))
-                            .padding(vertical = 28.dp, horizontal = 16.dp),
-                        contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "Queue is Empty",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Chapters selected for offline reading appear here",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 28.dp, horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "Queue is Empty",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Chapters selected for offline reading appear here",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
