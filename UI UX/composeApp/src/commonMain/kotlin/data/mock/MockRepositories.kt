@@ -112,6 +112,17 @@ interface PanelRepository {
     fun isChapterBookmarked(chapterUrl: String): Flow<Boolean> = flowOf(false)
     fun getBookmarkedChapterUrls(mangaUrl: String): Flow<Set<String>> = flowOf(emptySet())
     suspend fun setChapterBookmark(chapterUrl: String, isBookmarked: Boolean) {}
+    suspend fun getChapterStatesForBackup(mangaUrl: String): List<data.backup.BackupChapterState> = emptyList()
+    suspend fun restoreChapterProgress(
+        mangaUrl: String,
+        chapterUrl: String,
+        chapterName: String = "",
+        chapterNumber: Float = -1f,
+        lastPageRead: Int = 0,
+        isRead: Boolean? = null,
+        isBookmarked: Boolean? = null,
+        readAt: Long? = null
+    ) {}
     suspend fun refreshLibraryUpdates(): Int = 0
 
     fun enqueueDownload(manga: SourceManga, chapter: SourceChapter) {}
