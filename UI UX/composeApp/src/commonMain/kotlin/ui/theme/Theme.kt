@@ -17,10 +17,10 @@ import ui.glass.LocalReduceGlass
 import ui.glass.PlatformGlassEnvironment
 import ui.glass.rememberPlatformGlassEnvironment
 
-enum class ThemeMode {
-    SYSTEM,
-    DARK,
-    OLED_BLACK
+enum class ThemeMode(val displayLabel: String) {
+    SYSTEM("System"),
+    DARK("Dark"),
+    LIGHT("White")
 }
 
 val PanelAccentColors = listOf(
@@ -46,23 +46,6 @@ private val DarkColorScheme = darkColorScheme(
     surface = PanelSurfaceStatic,
     onSurface = TextPrimaryStatic,
     surfaceVariant = PanelSurfaceSubtleStatic,
-    onSurfaceVariant = TextSecondaryStatic,
-    outline = GlassBorderStatic,
-    outlineVariant = GlassBorderStrongStatic
-)
-
-private val OledColorScheme = darkColorScheme(
-    primary = ElectricBlue,
-    onPrimary = TextPrimaryStatic,
-    primaryContainer = Color(0xFF18181B),
-    onPrimaryContainer = TextPrimaryStatic,
-    secondary = ElectricBlueLight,
-    onSecondary = TextPrimaryStatic,
-    background = ReadingOledBg,
-    onBackground = ReadingOledText,
-    surface = ReadingOledBg,
-    onSurface = ReadingOledText,
-    surfaceVariant = Color(0xFF121212),
     onSurfaceVariant = TextSecondaryStatic,
     outline = GlassBorderStatic,
     outlineVariant = GlassBorderStrongStatic
@@ -98,7 +81,7 @@ fun PanelTheme(
     content: @Composable () -> Unit
 ) {
     val effectiveMode = if (darkTheme != null) {
-        if (darkTheme) ThemeMode.DARK else ThemeMode.SYSTEM
+        if (darkTheme) ThemeMode.DARK else ThemeMode.LIGHT
     } else {
         themeMode
     }
@@ -106,25 +89,17 @@ fun PanelTheme(
     val isSystemDark = isSystemInDarkTheme()
     val isDark = when (effectiveMode) {
         ThemeMode.SYSTEM -> isSystemDark
-        ThemeMode.DARK, ThemeMode.OLED_BLACK -> true
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
     }
-    val isOled = effectiveMode == ThemeMode.OLED_BLACK
 
-    val baseScheme = when {
-        isOled -> OledColorScheme
-        isDark -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    val baseScheme = if (isDark) DarkColorScheme else LightColorScheme
 
     val finalScheme = baseScheme.copy(
         primary = accentColor,
         secondary = accentColor
     )
-    val glassTokens = when {
-        isOled -> OledGlassTokens
-        isDark -> DarkGlassTokens
-        else -> LightGlassTokens
-    }
+    val glassTokens = if (isDark) DarkGlassTokens else LightGlassTokens
 
     CompositionLocalProvider(
         LocalPanelSpacing provides PanelSpacing(),

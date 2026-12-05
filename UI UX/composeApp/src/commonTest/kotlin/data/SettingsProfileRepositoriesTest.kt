@@ -26,8 +26,8 @@ class SettingsProfileRepositoriesTest {
         assertFalse(repo.reduceGlass.value)
         assertFalse(repo.reduceMotion.value)
 
-        repo.setThemeMode(ThemeMode.OLED_BLACK)
-        assertEquals(ThemeMode.OLED_BLACK, repo.themeMode.value)
+        repo.setThemeMode(ThemeMode.LIGHT)
+        assertEquals(ThemeMode.LIGHT, repo.themeMode.value)
 
         repo.setAccentColorIndex(3)
         assertEquals(3, repo.accentColorIndex.value)

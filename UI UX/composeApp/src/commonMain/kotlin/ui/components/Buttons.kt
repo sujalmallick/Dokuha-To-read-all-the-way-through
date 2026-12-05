@@ -74,83 +74,22 @@ fun PanelButton(
     trailingIcon: ImageVector? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
 ) {
-    val tokens = LocalGlassTokens.current
-    val interactionSource = remember { MutableInteractionSource() }
-
-    val primaryFill = if (tokens.isDark) Color.White else MaterialTheme.colorScheme.onBackground
-    val primaryInk = if (tokens.isDark) Color(0xFF090D15) else MaterialTheme.colorScheme.surface
-
-    val surfaceModifier = when (variant) {
-        ButtonVariant.PRIMARY -> Modifier
-            .nonGlassPress(interactionSource)
-            .clip(PanelButtonShape)
-            .background(primaryFill)
-        ButtonVariant.GLASS -> Modifier
-            .glassPress(interactionSource)
-            .glassSurface(
-                state = glassState,
-                variant = GlassVariant.Regular,
-                shape = PanelButtonShape
-            )
-        ButtonVariant.OUTLINE -> Modifier
-            .nonGlassPress(interactionSource)
-            .clip(PanelButtonShape)
-            .background(Color.Transparent)
-            .border(1.dp, GlassBorder, PanelButtonShape)
+    val mappedVariant = when (variant) {
+        ButtonVariant.PRIMARY -> ui.components.glass.GlassButtonVariant.PRIMARY
+        ButtonVariant.GLASS -> ui.components.glass.GlassButtonVariant.GLASS
+        ButtonVariant.OUTLINE -> ui.components.glass.GlassButtonVariant.OUTLINE
     }
-
-    val contentColor = when (variant) {
-        ButtonVariant.PRIMARY -> primaryInk
-        else -> TextPrimary
-    }
-
-    Box(
-        modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .then(surfaceModifier)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(contentPadding),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            Text(
-                text = text,
-                color = contentColor,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            if (trailingIcon != null) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = trailingIcon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
+    ui.components.glass.GlassButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        variant = mappedVariant,
+        icon = icon,
+        trailingIcon = trailingIcon,
+        shape = PanelButtonShape,
+        glassState = glassState,
+        contentPadding = contentPadding
+    )
 }
 
 /**

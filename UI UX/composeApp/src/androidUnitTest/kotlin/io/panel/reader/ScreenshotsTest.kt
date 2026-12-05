@@ -400,7 +400,7 @@ class ScreenshotsTest {
             PanelTheme {
                 MoreScreenContent(
                     profile = profile,
-                    themeModeName = "Dark Navy",
+                    themeModeName = "Dark",
                     cacheSize = "324 MB",
                     onOpenProfile = {},
                     onNavigateAppearance = {},

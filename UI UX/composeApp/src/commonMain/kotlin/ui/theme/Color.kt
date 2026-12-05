@@ -5,12 +5,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 
-// Core Theme Static Colors (used by ColorSchemes)
-val PanelBackgroundStatic = Color(0xFF080B11)
-val PanelSurfaceStatic = Color(0xFF101623)
-val PanelSurfaceGlassStatic = Color(0x99101623)
-val PanelSurfaceGlassHighStatic = Color(0xB3182235)
-val PanelSurfaceSubtleStatic = Color(0xFF161E2E)
+// Core Theme Static Colors (used by ColorSchemes — neutral dark charcoal, no navy tint)
+val PanelBackgroundStatic = Color(0xFF0D0D0F)
+val PanelSurfaceStatic = Color(0xFF16161A)
+val PanelSurfaceGlassStatic = Color(0x9916161A)
+val PanelSurfaceGlassHighStatic = Color(0xB3202026)
+val PanelSurfaceSubtleStatic = Color(0xFF1E1E24)
 
 val TextPrimaryStatic = Color(0xFFFFFFFF)
 val TextSecondaryStatic = Color(0xFF94A3B8)

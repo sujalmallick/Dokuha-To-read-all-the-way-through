@@ -140,7 +140,7 @@ class DockAndChapterRowScreenshotTest {
 
     @Test
     fun bottomDock_allBackdropsAndTabs_oled() {
-        captureDockMatrix(ThemeMode.OLED_BLACK, true, "screenshots/issue4_dock_oled.png")
+        captureDockMatrix(ThemeMode.LIGHT, false, "screenshots/issue4_dock_light.png")
     }
 
     @Test

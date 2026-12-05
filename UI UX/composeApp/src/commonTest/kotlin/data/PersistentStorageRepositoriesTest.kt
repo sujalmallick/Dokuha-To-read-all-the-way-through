@@ -37,7 +37,7 @@ class PersistentStorageRepositoriesTest {
         // Modify settings
         assertEquals(AppLogoStyle.GLASSMORPHIC, repo1.appLogoStyle.value)
         repo1.setAppLogoStyle(AppLogoStyle.CLASSIC)
-        repo1.setThemeMode(ThemeMode.OLED_BLACK)
+        repo1.setThemeMode(ThemeMode.LIGHT)
         repo1.setAccentColorIndex(2)
         repo1.setReduceGlass(true)
         repo1.setReduceMotion(true)
@@ -46,7 +46,7 @@ class PersistentStorageRepositoriesTest {
         repo1.setBrightness(0.95f)
 
         // Verify live state
-        assertEquals(ThemeMode.OLED_BLACK, repo1.themeMode.value)
+        assertEquals(ThemeMode.LIGHT, repo1.themeMode.value)
         assertEquals(2, repo1.accentColorIndex.value)
         assertTrue(repo1.reduceGlass.value)
         assertTrue(repo1.reduceMotion.value)
@@ -56,7 +56,7 @@ class PersistentStorageRepositoriesTest {
         val repo2 = PersistentSettingsRepository(storage)
 
         assertEquals(AppLogoStyle.CLASSIC, repo2.appLogoStyle.value)
-        assertEquals(ThemeMode.OLED_BLACK, repo2.themeMode.value)
+        assertEquals(ThemeMode.LIGHT, repo2.themeMode.value)
         assertEquals(2, repo2.accentColorIndex.value)
         assertTrue(repo2.reduceGlass.value)
         assertTrue(repo2.reduceMotion.value)
