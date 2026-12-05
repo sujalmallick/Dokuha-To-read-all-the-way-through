@@ -57,18 +57,39 @@ FROM mangas
 WHERE id = :id
 LIMIT 1;
 
-insertOrUpdateManga:
-INSERT OR REPLACE INTO mangas (
+insertOrUpdateManga {
+INSERT OR IGNORE INTO mangas (
     id, source_id, url, title, artist, author, description,
     genres, status, thumbnail_url, favorite, last_update,
     next_update, initialized, viewer_flags, chapter_flags,
     cover_last_modified, date_added, is_novel
 ) VALUES (
-    :id, :sourceId, :url, :title, :artist, :author, :description,
+    COALESCE(:id, (SELECT COALESCE(MAX(id), 0) + 1 FROM mangas)), :sourceId, :url, :title, :artist, :author, :description,
     :genres, :status, :thumbnailUrl, :favorite, :lastUpdate,
     :nextUpdate, :initialized, :viewerFlags, :chapterFlags,
     :coverLastModified, :dateAdded, :isNovel
 );
+
+UPDATE mangas
+SET
+    title = :title,
+    artist = :artist,
+    author = :author,
+    description = :description,
+    genres = :genres,
+    status = :status,
+    thumbnail_url = :thumbnailUrl,
+    favorite = :favorite,
+    last_update = :lastUpdate,
+    next_update = :nextUpdate,
+    initialized = :initialized,
+    viewer_flags = :viewerFlags,
+    chapter_flags = :chapterFlags,
+    cover_last_modified = :coverLastModified,
+    date_added = :dateAdded,
+    is_novel = :isNovel
+WHERE source_id = :sourceId AND url = :url;
+}
 
 setFavorite:
 UPDATE mangas

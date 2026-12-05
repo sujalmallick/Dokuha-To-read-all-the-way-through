@@ -388,6 +388,8 @@ class SqlDelightPanelRepository(
                     if (matching != null) {
                         val pages = try {
                             matching.getPageList(SourceChapter(url = chapterUrl, name = ""))
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             AppLogger.e("SqlDelightPanelRepository", "Exception in getPageList", e)
                             emptyList()
@@ -422,6 +424,8 @@ class SqlDelightPanelRepository(
                     if (matching != null) {
                         val content = try {
                             matching.getChapterContent(SourceChapter(url = chapterUrl, name = ""))
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                             null
                         }

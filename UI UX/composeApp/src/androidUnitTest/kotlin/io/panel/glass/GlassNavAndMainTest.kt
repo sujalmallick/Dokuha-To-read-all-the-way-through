@@ -15,10 +15,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -151,7 +154,11 @@ class GlassNavAndMainTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Delete (1)").assertExists()
+        composeTestRule.onNodeWithText("Delete (1)").assertDoesNotExist()
         composeTestRule.onRoot().captureRoboImage("screenshots/pr2_title_details_chips.png")
+
+        composeTestRule.onNodeWithContentDescription("Batch download chapters").performTouchInput { longClick() }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Delete (1)").assertExists()
     }
 }

@@ -272,9 +272,13 @@ data class WebtoonReaderScreen(
         var savedPageForChapter by remember(currentChapterUrl) { mutableIntStateOf(0) }
         var savedPageLoaded by remember(currentChapterUrl) { mutableStateOf(false) }
 
+        val currentChapter = chapters.getOrNull(currentChapterIndex)
         LaunchedEffect(currentChapterUrl) {
             savedPageForChapter = repository.getSavedChapterPage(currentChapterUrl)
             savedPageLoaded = true
+        }
+
+        LaunchedEffect(currentChapterUrl, currentChapter?.url) {
             try {
                 repository.recordHistory(currentChapterUrl)
             } catch (ce: CancellationException) {
@@ -289,7 +293,6 @@ data class WebtoonReaderScreen(
         val resolvedTitleKey = remember(mangaDetails?.title, mangaUrl) {
             canonicalTitleKey(mangaDetails?.title ?: mangaUrl, isNovel = false)
         }
-        val currentChapter = chapters.getOrNull(currentChapterIndex)
         var isCurrentBookmarked by remember(currentChapterUrl, currentChapter?.isBookmarked) {
             mutableStateOf(currentChapter?.isBookmarked == true)
         }
