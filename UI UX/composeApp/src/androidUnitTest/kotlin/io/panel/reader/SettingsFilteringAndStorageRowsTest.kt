@@ -116,7 +116,8 @@ class SettingsFilteringAndStorageRowsTest {
                 lang = "en",
                 baseUrl = "https://example.com",
                 type = ExtensionType.COMIC,
-                pkg = "https://example.com/test-ext.js"
+                pkg = "https://example.com/test-ext.js",
+                sha256 = core.extensions.Sha256.hashHex(scriptBody)
             ),
             repoBaseUrl = "https://example.com"
         )

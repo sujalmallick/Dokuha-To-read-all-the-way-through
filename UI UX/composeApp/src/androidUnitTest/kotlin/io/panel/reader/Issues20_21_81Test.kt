@@ -227,7 +227,8 @@ class Issues20_21_81Test {
                 "site": "https://example.com",
                 "lang": "en",
                 "version": "1.0.0",
-                "url": "https://example.com/ext.js"
+                "url": "https://example.com/ext.js",
+                "sha256": "${core.extensions.Sha256.hashHex(script)}"
               }
             ]
         """.trimIndent()

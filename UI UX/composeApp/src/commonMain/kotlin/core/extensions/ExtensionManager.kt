@@ -286,62 +286,105 @@ class ExtensionManager(
     /**
      * Downloads, validates, and installs an extension from a repository.
      */
-    suspend fun installExtension(catalogItem: ExtensionCatalogItem, repoBaseUrl: String): Boolean {
-        if (catalogItem.pkg.startsWith("demo://") || catalogItem.pkg.isBlank()) {
+    suspend fun installExtension(
+        catalogItem: ExtensionCatalogItem,
+        repoBaseUrl: String,
+        allowUnverified: Boolean = false
+    ): Boolean {
+        val client = httpClient
+        val pkgUrl = validateAndResolvePackageUrl(catalogItem, repoBaseUrl, allowUnverified)
+        if (client == null || pkgUrl == null) {
             return false
-        }
-
-        val client = httpClient ?: return false
-        val pkgUrl = if (catalogItem.pkg.startsWith("http://") || catalogItem.pkg.startsWith("https://")) {
-            catalogItem.pkg
-        } else {
-            "${repoBaseUrl.trimEnd('/')}/${catalogItem.pkg.trimStart('/')}"
         }
 
         return try {
             val response = client.get(pkgUrl)
-            if (response.status.value !in 200..299) {
+            val script = if (response.status.value in 200..299) {
+                response.bodyAsText()
+            } else {
                 core.logging.AppLogger.w("ExtensionManager", "Failed to download ${catalogItem.id}: HTTP ${response.status.value}")
-                return false
+                null
             }
-            val script = response.bodyAsText()
 
-            // Verify SHA-256 fingerprint if provided
-            if (catalogItem.sha256.isNotBlank()) {
-                val computedHash = Sha256.hashHex(script).lowercase()
-                if (!computedHash.equals(catalogItem.sha256.lowercase(), ignoreCase = true)) {
-                    core.logging.AppLogger.w("ExtensionManager", "Checksum mismatch for ${catalogItem.id}: expected ${catalogItem.sha256}, got $computedHash")
-                    return false
+            if (script == null || !verifyScriptChecksum(catalogItem, script, allowUnverified)) {
+                false
+            } else {
+                val manifest = JsExtensionManifest(
+                    id = catalogItem.id,
+                    name = catalogItem.name,
+                    version = catalogItem.version,
+                    lang = catalogItem.lang,
+                    baseUrl = catalogItem.baseUrl,
+                    type = catalogItem.type,
+                    iconUrl = catalogItem.iconUrl,
+                    isNsfw = catalogItem.isNsfw,
+                    script = script,
+                    ecosystem = catalogItem.ecosystem
+                )
+
+                saveManifest(manifest)
+                registerAndActivateSource(manifest)
+
+                _installedExtensions.update { current ->
+                    current.filter { it.id != manifest.id } + manifest
                 }
+
+                true
             }
-
-            val manifest = JsExtensionManifest(
-                id = catalogItem.id,
-                name = catalogItem.name,
-                version = catalogItem.version,
-                lang = catalogItem.lang,
-                baseUrl = catalogItem.baseUrl,
-                type = catalogItem.type,
-                iconUrl = catalogItem.iconUrl,
-                isNsfw = catalogItem.isNsfw,
-                script = script,
-                ecosystem = catalogItem.ecosystem
-            )
-
-            saveManifest(manifest)
-            registerAndActivateSource(manifest)
-
-            _installedExtensions.update { current ->
-                current.filter { it.id != manifest.id } + manifest
-            }
-
-            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             core.logging.AppLogger.e("ExtensionManager", "Failed to install extension ${catalogItem.id}: ${e.message}", e)
             false
         }
+    }
+
+    private fun validateAndResolvePackageUrl(
+        catalogItem: ExtensionCatalogItem,
+        repoBaseUrl: String,
+        allowUnverified: Boolean
+    ): String? {
+        val expectedSha256 = catalogItem.sha256.trim()
+        val isNonDemo = !catalogItem.pkg.startsWith("demo://") && catalogItem.pkg.isNotBlank()
+        if (!isNonDemo || (!allowUnverified && !SHA256_HEX_REGEX.matches(expectedSha256))) {
+            if (isNonDemo) {
+                core.logging.AppLogger.w(
+                    "ExtensionManager",
+                    "Missing or invalid SHA-256 checksum for ${catalogItem.id}; rejecting unverified remote install"
+                )
+            }
+            return null
+        }
+
+        val pkgUrl = if (catalogItem.pkg.startsWith("http://") || catalogItem.pkg.startsWith("https://")) {
+            catalogItem.pkg
+        } else {
+            "${repoBaseUrl.trimEnd('/')}/${catalogItem.pkg.trimStart('/')}"
+        }
+        val isHttpUrl = pkgUrl.startsWith("http://", ignoreCase = true) ||
+            pkgUrl.startsWith("https://", ignoreCase = true)
+        if (!isHttpUrl) {
+            core.logging.AppLogger.w("ExtensionManager", "Rejected non-HTTP extension URL for ${catalogItem.id}")
+        }
+        return pkgUrl.takeIf { isHttpUrl }
+    }
+
+    private fun verifyScriptChecksum(
+        catalogItem: ExtensionCatalogItem,
+        script: String,
+        allowUnverified: Boolean
+    ): Boolean {
+        val expectedSha256 = catalogItem.sha256.trim()
+        if (allowUnverified && expectedSha256.isEmpty()) return true
+        val computedHash = Sha256.hashHex(script).lowercase()
+        val matches = computedHash.equals(expectedSha256, ignoreCase = true)
+        if (!matches) {
+            core.logging.AppLogger.w(
+                "ExtensionManager",
+                "Checksum mismatch for ${catalogItem.id}: expected $expectedSha256, got $computedHash"
+            )
+        }
+        return matches
     }
 
     /**
@@ -663,6 +706,7 @@ class ExtensionManager(
     companion object {
         private const val KEY_INSTALLED_IDS = "dokuha_installed_ext_ids"
         private const val KEY_REPO_URLS = "dokuha_repo_urls"
+        private val SHA256_HEX_REGEX = Regex("^[0-9a-fA-F]{64}$")
     }
 }
 

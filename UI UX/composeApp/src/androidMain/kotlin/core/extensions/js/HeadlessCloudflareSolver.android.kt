@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,6 +18,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 actual class HeadlessCloudflareSolver(private val context: Context) : HeadlessSolver {
 
     actual override suspend fun solve(url: String, userAgent: String, timeoutMs: Long): HeadlessSolverResult {
+        if (CloudflareChallengeHeuristics.extractValidatedHttpHost(url) == null) {
+            return HeadlessSolverResult(
+                success = false,
+                isInteractiveChallengeRequired = false,
+                errorMessage = "Invalid or disallowed challenge URL"
+            )
+        }
+
         return withContext(Dispatchers.Main) {
             val deferred = CompletableDeferred<HeadlessSolverResult>()
             var webView: WebView? = null
@@ -26,6 +35,12 @@ actual class HeadlessCloudflareSolver(private val context: Context) : HeadlessSo
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.databaseEnabled = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    @Suppress("DEPRECATION")
+                    settings.allowFileAccessFromFileURLs = false
+                    @Suppress("DEPRECATION")
+                    settings.allowUniversalAccessFromFileURLs = false
                     settings.javaScriptCanOpenWindowsAutomatically = true
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
 
@@ -79,6 +94,14 @@ actual class HeadlessCloudflareSolver(private val context: Context) : HeadlessSo
                     }
 
                     webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): Boolean {
+                            val candidate = request?.url?.toString() ?: return true
+                            return CloudflareChallengeHeuristics.extractValidatedHttpHost(candidate) == null
+                        }
+
                         override fun onPageStarted(view: WebView?, targetUrl: String?, favicon: Bitmap?) {
                             super.onPageStarted(view, targetUrl, favicon)
                             view?.evaluateJavascript(
