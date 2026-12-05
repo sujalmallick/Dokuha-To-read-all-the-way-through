@@ -123,16 +123,32 @@ val SettingsGroupFill: Color
 @Composable
 fun SettingsGroup(
     modifier: Modifier = Modifier,
+    glassState: ui.glass.PanelGlassState? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(SettingsGroupShape)
-            .background(SettingsGroupFill)
-            .border(1.dp, GlassBorder, SettingsGroupShape)
-    ) {
-        content()
+    if (glassState != null) {
+        ui.components.glass.GlassSurface(
+            modifier = modifier.fillMaxWidth(),
+            shape = SettingsGroupShape,
+            style = ui.components.glass.GlassStyle.CLEAR,
+            context = ui.glass.GlassSurfaceContext.STANDARD,
+            glassState = glassState,
+            isHoveredOrFocused = true
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                content()
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(SettingsGroupShape)
+                .background(SettingsGroupFill)
+                .border(1.dp, GlassBorder, SettingsGroupShape)
+        ) {
+            content()
+        }
     }
 }
 
