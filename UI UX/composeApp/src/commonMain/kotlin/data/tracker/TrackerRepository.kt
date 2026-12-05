@@ -22,6 +22,7 @@ import io.ktor.http.parameters
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -97,35 +98,45 @@ class ProductionTrackerRepository(
     private val secureStorage: SecureStorage? = null,
     private val isDebug: Boolean = BuildEnvironment.isDebug,
     private val httpClient: HttpClient? = null,
-    private val keyValueStorage: KeyValueStorage? = null
+    private val keyValueStorage: KeyValueStorage? = null,
+    ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default
 ) : TrackerRepository {
 
     private val json = Json { ignoreUnknownKeys = true }
     override val isDebugStubEnabled: Boolean = isDebug
+    private val scope = kotlinx.coroutines.CoroutineScope(ioDispatcher + kotlinx.coroutines.SupervisorJob())
+    private val mutatedServices = mutableSetOf<TrackerService>()
 
-    private val initialTrackers: List<TrackerAccount> = listOf(
-        TrackerAccount(
-            service = TrackerService.ANILIST,
-            isConnected = !secureStorage?.getSecret(tokenKey(TrackerService.ANILIST)).isNullOrBlank(),
-            username = keyValueStorage?.getString(usernameKey(TrackerService.ANILIST), "")?.takeIf { it.isNotBlank() }
-        ),
-        TrackerAccount(
-            service = TrackerService.MY_ANIME_LIST,
-            isConnected = !secureStorage?.getSecret(tokenKey(TrackerService.MY_ANIME_LIST)).isNullOrBlank(),
-            username = keyValueStorage?.getString(usernameKey(TrackerService.MY_ANIME_LIST), "")?.takeIf { it.isNotBlank() }
-        ),
-        TrackerAccount(
-            service = TrackerService.KITSU,
-            isConnected = !secureStorage?.getSecret(tokenKey(TrackerService.KITSU)).isNullOrBlank(),
-            username = keyValueStorage?.getString(usernameKey(TrackerService.KITSU), "")?.takeIf { it.isNotBlank() }
-        )
+    private val _trackers = MutableStateFlow(
+        TrackerService.entries.map { service ->
+            TrackerAccount(service = service, isConnected = false, username = null)
+        }
     )
-
-    private val _trackers = MutableStateFlow(initialTrackers)
     override val trackers: StateFlow<List<TrackerAccount>> = _trackers.asStateFlow()
+
+    init {
+        if (secureStorage != null || keyValueStorage != null) {
+            scope.launch {
+                val loaded = TrackerService.entries.associateWith { service ->
+                    val connected = !secureStorage?.getSecret(tokenKey(service)).isNullOrBlank()
+                    val user = keyValueStorage?.getString(usernameKey(service), "")?.takeIf { it.isNotBlank() }
+                    connected to user
+                }
+                _trackers.value = _trackers.value.map { current ->
+                    if (current.service in mutatedServices) {
+                        current
+                    } else {
+                        val (connected, user) = loaded[current.service] ?: (false to null)
+                        current.copy(isConnected = connected, username = user)
+                    }
+                }
+            }
+        }
+    }
 
     override fun toggleDebugConnection(service: TrackerService) {
         if (!isDebugStubEnabled) return
+        mutatedServices.add(service)
 
         val updated = _trackers.value.map { account ->
             if (account.service == service) {
@@ -142,6 +153,7 @@ class ProductionTrackerRepository(
     }
 
     override fun disconnect(service: TrackerService) {
+        mutatedServices.add(service)
         secureStorage?.removeSecret(tokenKey(service))
         keyValueStorage?.putString(usernameKey(service), "")
 
