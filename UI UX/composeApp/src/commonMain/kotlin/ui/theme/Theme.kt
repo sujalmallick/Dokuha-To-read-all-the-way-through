@@ -8,8 +8,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import core.platform.BuildEnvironment
+import ui.debug.DebugUiTunerState
+import ui.debug.DebugUiTuning
+import ui.debug.LocalDebugUiTuning
 import ui.glass.GlassQualitySetting
 import ui.glass.LocalGlassQualitySetting
 import ui.glass.LocalPlatformGlassEnvironment
@@ -120,15 +126,63 @@ fun PanelTheme(
         primary = accentColor,
         secondary = accentColor
     )
-    val glassTokens = when {
+    val baseGlassTokens = when {
         isOled -> OledGlassTokens
         isDark -> DarkGlassTokens
         else -> LightGlassTokens
     }
 
+    val debugTuning by DebugUiTunerState.tuning.collectAsState()
+    val effectiveTuning = if (BuildEnvironment.isDebug) debugTuning else DebugUiTuning()
+    val glassTokens = if (BuildEnvironment.isDebug) {
+        val rScale = effectiveTuning.cornerRadiusScale
+        val tScale = effectiveTuning.glassTintScale
+        val bScale = effectiveTuning.glassBorderScale
+        baseGlassTokens.copy(
+            radiusXs = baseGlassTokens.radiusXs * rScale,
+            radiusSm = baseGlassTokens.radiusSm * rScale,
+            radiusMd = baseGlassTokens.radiusMd * rScale,
+            radiusLg = baseGlassTokens.radiusLg * rScale,
+            regularTint = baseGlassTokens.regularTint.copy(
+                alpha = (baseGlassTokens.regularTint.alpha * tScale).coerceIn(0f, 1f)
+            ),
+            clearTint = baseGlassTokens.clearTint.copy(
+                alpha = (baseGlassTokens.clearTint.alpha * tScale).coerceIn(0f, 1f)
+            ),
+            borderHighlightTopLeft = baseGlassTokens.borderHighlightTopLeft.copy(
+                alpha = (baseGlassTokens.borderHighlightTopLeft.alpha * bScale).coerceIn(0f, 1f)
+            ),
+            borderMid = baseGlassTokens.borderMid.copy(
+                alpha = (baseGlassTokens.borderMid.alpha * bScale).coerceIn(0f, 1f)
+            ),
+            borderBottomRight = baseGlassTokens.borderBottomRight.copy(
+                alpha = (baseGlassTokens.borderBottomRight.alpha * bScale).coerceIn(0f, 1f)
+            )
+        )
+    } else {
+        baseGlassTokens
+    }
+
+    val s = effectiveTuning.spacingScale
+    val panelSpacing = if (BuildEnvironment.isDebug && s != 1.0f) {
+        PanelSpacing(
+            extraSmall = PanelSpacing().extraSmall * s,
+            small = PanelSpacing().small * s,
+            medium = PanelSpacing().medium * s,
+            default = PanelSpacing().default * s,
+            large = PanelSpacing().large * s,
+            extraLarge = PanelSpacing().extraLarge * s,
+            huge = PanelSpacing().huge * s,
+            extraHuge = PanelSpacing().extraHuge * s
+        )
+    } else {
+        PanelSpacing()
+    }
+
     CompositionLocalProvider(
-        LocalPanelSpacing provides PanelSpacing(),
+        LocalPanelSpacing provides panelSpacing,
         LocalGlassTokens provides glassTokens,
+        LocalDebugUiTuning provides effectiveTuning,
         LocalReduceGlass provides reduceGlass,
         LocalGlassQualitySetting provides glassQualitySetting,
         LocalPlatformGlassEnvironment provides platformGlassEnvironment,

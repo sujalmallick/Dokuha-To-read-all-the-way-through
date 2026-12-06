@@ -63,9 +63,14 @@ fun GlassButton(
     backdropHint: GlassBackdropHint = GlassBackdropHint.AUTO,
     glassState: PanelGlassState? = null,
     forcedQuality: GlassQuality? = null,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+    contentPadding: PaddingValues? = null
 ) {
     val tokens = LocalGlassTokens.current
+    val debugTuning = ui.debug.LocalDebugUiTuning.current
+    val effectivePadding = contentPadding ?: PaddingValues(
+        horizontal = debugTuning.buttonHorizontalPaddingDp.dp,
+        vertical = debugTuning.buttonVerticalPaddingDp.dp
+    )
     val reduceMotion = LocalReduceMotion.current
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -87,7 +92,7 @@ fun GlassButton(
 
     val buttonContent: @Composable () -> Unit = {
         Row(
-            modifier = Modifier.padding(contentPadding),
+            modifier = Modifier.padding(effectivePadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -123,7 +128,7 @@ fun GlassButton(
     }
 
     val baseModifier = modifier
-        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+        .defaultMinSize(minWidth = 48.dp, minHeight = debugTuning.buttonMinHeightDp.dp)
         .graphicsLayer { alpha = if (enabled) 1f else tokens.disabledAlpha }
         .then(pressMod)
         .clickable(

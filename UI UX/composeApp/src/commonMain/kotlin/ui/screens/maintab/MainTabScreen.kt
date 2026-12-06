@@ -347,6 +347,11 @@ class MainTabScreen(
                                     safePush(GlassLabScreen())
                                 }
                             },
+                            onNavigateDebugTools = {
+                                if (BuildEnvironment.isDebug) {
+                                    safePush(ui.screens.debug.DebugToolsScreen())
+                                }
+                            },
                             onTabSelected = { currentTabName = it.name },
                             showBottomBar = false,
                             sharedGlassState = glassState
