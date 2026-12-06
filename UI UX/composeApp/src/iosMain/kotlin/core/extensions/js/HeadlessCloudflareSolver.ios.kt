@@ -1,5 +1,6 @@
 package core.extensions.js
 
+import core.webview.evaluateChallengeNavigationPolicy
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.coroutines.CompletableDeferred
@@ -14,6 +15,8 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.WebKit.WKHTTPCookieStore
 import platform.WebKit.WKNavigation
+import platform.WebKit.WKNavigationAction
+import platform.WebKit.WKNavigationActionPolicy
 import platform.WebKit.WKNavigationDelegateProtocol
 import platform.WebKit.WKUserContentController
 import platform.WebKit.WKUserScript
@@ -118,6 +121,16 @@ actual class HeadlessCloudflareSolver : HeadlessSolver {
                 }
 
                 val delegate = object : NSObject(), WKNavigationDelegateProtocol {
+                    @ObjCSignatureOverride
+                    @Suppress("CONFLICTING_OVERLOADS")
+                    override fun webView(
+                        webView: WKWebView,
+                        decidePolicyForNavigationAction: WKNavigationAction,
+                        decisionHandler: (WKNavigationActionPolicy) -> Unit
+                    ) {
+                        decisionHandler(evaluateChallengeNavigationPolicy(decidePolicyForNavigationAction))
+                    }
+
                     @ObjCSignatureOverride
                     @Suppress("CONFLICTING_OVERLOADS")
                     override fun webView(webView: WKWebView, didStartProvisionalNavigation: WKNavigation?) {

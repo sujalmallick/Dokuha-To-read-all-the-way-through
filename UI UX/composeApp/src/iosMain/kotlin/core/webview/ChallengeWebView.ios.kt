@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
@@ -20,6 +21,8 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.WebKit.WKHTTPCookieStore
 import platform.WebKit.WKNavigation
+import platform.WebKit.WKNavigationAction
+import platform.WebKit.WKNavigationActionPolicy
 import platform.WebKit.WKNavigationDelegateProtocol
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
@@ -44,12 +47,17 @@ actual fun ChallengeWebView(
     onCookiesChanged: ((Map<String, String>) -> Unit)?,
     modifier: Modifier
 ) {
-    var hasResolved by remember { mutableStateOf(false) }
+    var hasResolved by remember(url) { mutableStateOf(false) }
+    val latestUserAgent by rememberUpdatedState(userAgent)
+    val latestOnResolved by rememberUpdatedState(onChallengeResolved)
+    val latestOnError by rememberUpdatedState(onError)
+    val latestOnCookiesChanged by rememberUpdatedState(onCookiesChanged)
+    val lastLoadedUrlRef = remember { arrayOfNulls<String>(1) }
     val targetHost = remember(url) { CloudflareChallengeHeuristics.extractValidatedHttpHost(url) }
 
     if (targetHost == null) {
         LaunchedEffect(url) {
-            onError("Invalid or disallowed challenge URL")
+            latestOnError("Invalid or disallowed challenge URL")
         }
         return
     }
@@ -77,7 +85,7 @@ actual fun ChallengeWebView(
                         .associate { it.name to it.value }
 
                     if (cookieMap.isNotEmpty()) {
-                        onCookiesChanged?.invoke(cookieMap)
+                        latestOnCookiesChanged?.invoke(cookieMap)
                     }
 
                     val currentTitle = webView.title ?: ""
@@ -92,13 +100,23 @@ actual fun ChallengeWebView(
                         hasResolved = true
                         webView.evaluateJavaScript("navigator.userAgent") { uaResult, _ ->
                             val resolvedUa = CloudflareChallengeHeuristics.resolveIosUserAgent(
-                                requestedUserAgent = userAgent,
+                                requestedUserAgent = latestUserAgent,
                                 webViewUserAgent = uaResult?.toString() ?: webView.customUserAgent
                             )
-                            onChallengeResolved(cookieMap, resolvedUa)
+                            latestOnResolved(cookieMap, resolvedUa)
                         }
                     }
                 }
+            }
+
+            @ObjCSignatureOverride
+            @Suppress("CONFLICTING_OVERLOADS")
+            override fun webView(
+                webView: WKWebView,
+                decidePolicyForNavigationAction: WKNavigationAction,
+                decisionHandler: (WKNavigationActionPolicy) -> Unit
+            ) {
+                decisionHandler(evaluateChallengeNavigationPolicy(decidePolicyForNavigationAction))
             }
 
             @ObjCSignatureOverride
@@ -127,7 +145,7 @@ actual fun ChallengeWebView(
                 withError: NSError
             ) {
                 if (withError.code == -999L) return
-                onError(withError.localizedDescription ?: "Navigation failed")
+                latestOnError(withError.localizedDescription ?: "Navigation failed")
             }
 
             @ObjCSignatureOverride
@@ -138,7 +156,7 @@ actual fun ChallengeWebView(
                 withError: NSError
             ) {
                 if (withError.code == -999L) return
-                onError(withError.localizedDescription ?: "Provisional navigation failed")
+                latestOnError(withError.localizedDescription ?: "Provisional navigation failed")
             }
         }
     }
@@ -153,20 +171,41 @@ actual fun ChallengeWebView(
             }
 
             WKWebView(frame = CGRectZero.readValue(), configuration = config).apply {
-                if (CloudflareChallengeHeuristics.isCompatibleIosUserAgent(userAgent)) {
-                    customUserAgent = userAgent
-                }
                 navigationDelegate = delegate
-                val requestUrl = NSURL.URLWithString(url) ?: NSURL(string = url)
-                if (requestUrl != null) {
-                    loadRequest(NSURLRequest.requestWithURL(requestUrl))
-                }
+                lastLoadedUrlRef[0] = url
+                loadChallengeRequest(this, url, latestUserAgent, latestOnError)
             }
         },
         modifier = modifier.fillMaxSize(),
         update = { webView ->
-            // Keep delegate updated across recompositions
             webView.navigationDelegate = delegate
+            if (lastLoadedUrlRef[0] != url) {
+                lastLoadedUrlRef[0] = url
+                webView.stopLoading()
+                loadChallengeRequest(webView, url, latestUserAgent, latestOnError)
+            }
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.navigationDelegate = null
         }
     )
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private fun loadChallengeRequest(
+    webView: WKWebView,
+    targetUrl: String,
+    requestedUa: String,
+    onParseError: (String) -> Unit
+) {
+    if (CloudflareChallengeHeuristics.isCompatibleIosUserAgent(requestedUa)) {
+        webView.customUserAgent = requestedUa
+    }
+    val requestUrl = NSURL.URLWithString(targetUrl) ?: NSURL(string = targetUrl)
+    if (requestUrl != null) {
+        webView.loadRequest(NSURLRequest.requestWithURL(requestUrl))
+    } else {
+        onParseError("Unable to parse challenge URL")
+    }
 }
