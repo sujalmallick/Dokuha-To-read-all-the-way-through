@@ -135,6 +135,7 @@ class MoreScreen : Screen {
             onNavigateStorage = { pushUnique(StorageSettingsScreen()) },
             onNavigateAbout = { pushUnique(AboutSettingsScreen()) },
             onNavigateGlassLab = { if (BuildEnvironment.isDebug) pushUnique(GlassLabScreen()) },
+            onNavigateDebugTools = { if (BuildEnvironment.isDebug) pushUnique(ui.screens.debug.DebugToolsScreen()) },
             onTabSelected = { tab ->
                 when (tab) {
                     PanelTab.LIBRARY -> navigator.replaceAll(MainTabScreen(PanelTab.LIBRARY))
@@ -165,6 +166,7 @@ fun MoreScreenContent(
     onNavigateStorage: () -> Unit,
     onNavigateAbout: () -> Unit,
     onNavigateGlassLab: () -> Unit = {},
+    onNavigateDebugTools: () -> Unit = {},
     onTabSelected: (PanelTab) -> Unit,
     showBottomBar: Boolean = true,
     sharedGlassState: ui.glass.PanelGlassState? = null,
@@ -429,6 +431,14 @@ fun MoreScreenContent(
                                     value = "Debug",
                                     icon = Icons.Default.Science,
                                     onClick = onNavigateGlassLab
+                                )
+                                SettingsSeparator()
+                                SettingsRow.Navigation(
+                                    title = "Debug Tools & UI Tuner",
+                                    subtitle = "Button sizes, padding, FPS, network & crash logs",
+                                    value = "Debug",
+                                    icon = Icons.Default.Science,
+                                    onClick = onNavigateDebugTools
                                 )
                             }
                         }

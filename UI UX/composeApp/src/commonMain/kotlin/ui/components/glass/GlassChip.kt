@@ -65,6 +65,7 @@ fun GlassChip(
     forcedQuality: GlassQuality? = null
 ) {
     val tokens = LocalGlassTokens.current
+    val debugTuning = ui.debug.LocalDebugUiTuning.current
     val reduceMotion = LocalReduceMotion.current
     val interactionSource = remember { MutableInteractionSource() }
     val shape = tokens.shapeSm
@@ -110,7 +111,10 @@ fun GlassChip(
                 )
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(
+                    horizontal = debugTuning.chipHorizontalPaddingDp.dp,
+                    vertical = debugTuning.chipVerticalPaddingDp.dp
+                ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
@@ -150,6 +154,7 @@ fun <T> GlassSegmentedControl(
 ) {
     if (options.isEmpty()) return
     val tokens = LocalGlassTokens.current
+    val debugTuning = ui.debug.LocalDebugUiTuning.current
     val reduceMotion = LocalReduceMotion.current
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     val outerShape = tokens.shapeSm

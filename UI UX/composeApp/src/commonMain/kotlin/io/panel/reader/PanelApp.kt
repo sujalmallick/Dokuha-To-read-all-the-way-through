@@ -156,6 +156,13 @@ private fun PanelAppRoot() {
                         }
                         AntiBotChallengeSheet(activeChallenge)
                     }
+                    if (core.platform.BuildEnvironment.isDebug &&
+                        ui.debug.LocalDebugUiTuning.current.showFpsOverlay
+                    ) {
+                        ui.debug.DebugFpsOverlay(
+                            modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd)
+                        )
+                    }
                 }
             }
         }
