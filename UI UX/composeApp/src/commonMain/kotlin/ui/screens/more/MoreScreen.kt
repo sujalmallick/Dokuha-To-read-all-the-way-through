@@ -120,11 +120,7 @@ class MoreScreen : Screen {
 
         MoreScreenContent(
             profile = profile,
-            themeModeName = when (themeMode) {
-                ui.theme.ThemeMode.SYSTEM -> "System"
-                ui.theme.ThemeMode.DARK -> "Dark Navy"
-                ui.theme.ThemeMode.OLED_BLACK -> "OLED Black"
-            },
+            themeModeName = themeMode.displayLabel,
             cacheSize = cacheSize,
             isIncognito = isIncognito,
             showGlassLab = BuildEnvironment.isDebug,
@@ -472,7 +468,7 @@ fun MoreScreenPreview() {
     PanelTheme {
         MoreScreenContent(
             profile = UserProfile(),
-            themeModeName = "Dark Navy",
+            themeModeName = "Dark",
             cacheSize = "324 MB",
             onOpenProfile = {},
             onNavigateAppearance = {},

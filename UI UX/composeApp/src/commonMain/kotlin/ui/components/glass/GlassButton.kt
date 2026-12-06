@@ -145,7 +145,7 @@ fun GlassButton(
                 modifier = baseModifier,
                 shape = shape,
                 style = GlassStyle.REGULAR,
-                context = GlassSurfaceContext.STANDARD,
+                context = GlassSurfaceContext.SCROLLING_LIST,
                 backdropHint = backdropHint,
                 glassState = glassState,
                 forcedQuality = forcedQuality,
@@ -155,27 +155,14 @@ fun GlassButton(
             }
         }
         GlassButtonVariant.PRIMARY -> {
+            val accent = MaterialTheme.colorScheme.primary
             Box(
                 modifier = baseModifier
                     .clip(shape)
-                    .background(MaterialTheme.colorScheme.primary)
-                    .background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.22f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.14f)
-                            )
-                        )
-                    )
+                    .background(accent)
                     .border(
-                        width = 0.9.dp,
-                        brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.42f),
-                                Color.White.copy(alpha = 0.08f)
-                            )
-                        ),
+                        width = tokens.borderWidth,
+                        color = Color.White.copy(alpha = 0.22f),
                         shape = shape
                     ),
                 contentAlignment = Alignment.Center

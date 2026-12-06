@@ -321,11 +321,7 @@ class MainTabScreen(
 
                         MoreScreenContent(
                             profile = profile,
-                            themeModeName = when (themeMode) {
-                                ThemeMode.SYSTEM -> "System"
-                                ThemeMode.DARK -> "Dark Navy"
-                                ThemeMode.OLED_BLACK -> "OLED Black"
-                            },
+                            themeModeName = themeMode.displayLabel,
                             cacheSize = cacheSize,
                             isIncognito = isIncognito,
                             onToggleIncognito = { enabled ->
