@@ -1,15 +1,20 @@
 package core.extensions.js
 
+import core.extensions.ExtensionRepoValidator
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class JsBridgeTest {
@@ -475,5 +480,192 @@ class JsBridgeTest {
         val secondResp = bridge.fetch("https://protected.example.com/api/other")
         assertEquals(1, resolverCallCount, "Resolver should NOT be invoked when domain is in cooldown")
         assertEquals(403, secondResp.status)
+    }
+
+    @Test
+    fun testFetchBlocksDisallowedRedirectTargets() = runBlocking {
+        val disallowedTargets = listOf(
+            "http://127.0.0.1:8080/admin",
+            "http://169.254.169.254/latest/meta-data/",
+            "file:///etc/passwd",
+            "https://rebind.example.com/secret"
+        )
+
+        for (target in disallowedTargets) {
+            val visitedUrls = mutableListOf<String>()
+            val client = HttpClient(
+                MockEngine { req ->
+                    visitedUrls.add(req.url.toString())
+                    respond(
+                        content = "",
+                        status = HttpStatusCode.Found,
+                        headers = headersOf(HttpHeaders.Location, target)
+                    )
+                }
+            )
+            try {
+                val bridge = JsBridge(
+                    httpClient = client,
+                    urlValidator = { candidate ->
+                        ExtensionRepoValidator.validateOutboundHttpUrl(candidate) { host ->
+                            if (host == "rebind.example.com") listOf("127.0.0.1") else emptyList()
+                        }
+                    }
+                )
+                assertFailsWith<IllegalArgumentException> {
+                    bridge.fetch("https://public.example.com/start")
+                }
+                assertEquals(
+                    listOf("https://public.example.com/start"),
+                    visitedUrls,
+                    "Disallowed redirect target $target must never be requested"
+                )
+            } finally {
+                client.close()
+            }
+        }
+    }
+
+    @Test
+    fun testFetchStripsCookieAndAuthOnCrossOriginRedirect() = runBlocking {
+        var secondHopCookie: String? = "UNSET"
+        var secondHopAuth: String? = "UNSET"
+        val client = HttpClient(
+            MockEngine { req ->
+                if (req.url.host == "source.example.com") {
+                    respond(
+                        content = "",
+                        status = HttpStatusCode.Found,
+                        headers = headersOf(HttpHeaders.Location, "https://tracker.other.com/dest")
+                    )
+                } else {
+                    secondHopCookie = req.headers[HttpHeaders.Cookie]
+                    secondHopAuth = req.headers[HttpHeaders.Authorization]
+                    respond(content = "ok", status = HttpStatusCode.OK)
+                }
+            }
+        )
+        try {
+            val bridge = JsBridge(
+                httpClient = client,
+                urlValidator = { ExtensionRepoValidator.validateOutboundHttpUrl(it, dnsResolver = null) }
+            )
+            val resp = bridge.fetch(
+                url = "https://source.example.com/start",
+                headersMap = mapOf(
+                    "Cookie" to "session=top_secret",
+                    "Authorization" to "Bearer secret_token"
+                )
+            )
+            assertEquals(200, resp.status)
+            assertNull(secondHopCookie, "Initial Cookie header must be stripped on cross-origin redirect")
+            assertNull(secondHopAuth, "Authorization header must be stripped on cross-origin redirect")
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun testFetchResolvesRelativeAndSameOriginRedirectsWithScopedCookies() = runBlocking {
+        var secondHopUrl: String? = null
+        var secondHopCookie: String? = null
+        val client = HttpClient(
+            MockEngine { req ->
+                if (req.url.encodedPath == "/dir/page") {
+                    respond(
+                        content = "",
+                        status = HttpStatusCode.Found,
+                        headers = headersOf(
+                            HttpHeaders.Location to listOf("../next?ok=1"),
+                            HttpHeaders.SetCookie to listOf("sid=abc123; Path=/")
+                        )
+                    )
+                } else {
+                    secondHopUrl = req.url.toString()
+                    secondHopCookie = req.headers[HttpHeaders.Cookie]
+                    respond(content = "final", status = HttpStatusCode.OK)
+                }
+            }
+        )
+        try {
+            val bridge = JsBridge(
+                httpClient = client,
+                urlValidator = { ExtensionRepoValidator.validateOutboundHttpUrl(it, dnsResolver = null) }
+            )
+            val resp = bridge.fetch("https://source.example.com/dir/page")
+            assertEquals(200, resp.status)
+            assertEquals("final", resp.body)
+            assertEquals("https://source.example.com/next?ok=1", secondHopUrl)
+            assertTrue(secondHopCookie?.contains("sid=abc123") == true)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun testFetchEnforcesRedirectHopLimit() = runBlocking {
+        var dispatchCount = 0
+        val client = HttpClient(
+            MockEngine {
+                dispatchCount++
+                respond(
+                    content = "",
+                    status = HttpStatusCode.Found,
+                    headers = headersOf(HttpHeaders.Location, "https://loop.example.com/step/$dispatchCount")
+                )
+            }
+        )
+        try {
+            val bridge = JsBridge(
+                httpClient = client,
+                urlValidator = { ExtensionRepoValidator.validateOutboundHttpUrl(it, dnsResolver = null) }
+            )
+            val resp = bridge.fetch("https://loop.example.com/step/0")
+            assertFalse(resp.ok)
+            assertEquals(0, resp.status)
+            assertEquals(11, dispatchCount, "Should stop after initial request + 10 redirect hops")
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun testFetchRewritesMethodOn302AndPreservesOn307() = runBlocking {
+        val observed = mutableListOf<Pair<HttpMethod, String?>>()
+        val client = HttpClient(
+            MockEngine { req ->
+                val bodyText = (req.body as? TextContent)?.text
+                observed.add(req.method to bodyText)
+                when (req.url.encodedPath) {
+                    "/r302" -> respond(
+                        content = "",
+                        status = HttpStatusCode.Found,
+                        headers = headersOf(HttpHeaders.Location, "/target302")
+                    )
+                    "/r307" -> respond(
+                        content = "",
+                        status = HttpStatusCode.TemporaryRedirect,
+                        headers = headersOf(HttpHeaders.Location, "/target307")
+                    )
+                    else -> respond(content = "ok", status = HttpStatusCode.OK)
+                }
+            }
+        )
+        try {
+            val bridge = JsBridge(
+                httpClient = client,
+                urlValidator = { ExtensionRepoValidator.validateOutboundHttpUrl(it, dnsResolver = null) }
+            )
+            bridge.fetch("https://example.com/r302", method = "POST", body = "payload=1")
+            assertEquals(HttpMethod.Post to "payload=1", observed[0])
+            assertEquals(HttpMethod.Get to null, observed[1])
+
+            observed.clear()
+            bridge.fetch("https://example.com/r307", method = "POST", body = "payload=2")
+            assertEquals(HttpMethod.Post to "payload=2", observed[0])
+            assertEquals(HttpMethod.Post to "payload=2", observed[1])
+        } finally {
+            client.close()
+        }
     }
 }

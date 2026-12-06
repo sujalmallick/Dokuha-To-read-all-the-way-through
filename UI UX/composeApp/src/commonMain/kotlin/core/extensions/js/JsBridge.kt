@@ -11,8 +11,12 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.Headers
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
+import io.ktor.http.takeFrom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -49,6 +53,11 @@ class JsBridge(
     val domainCooldowns = mutableMapOf<String, Long>()
     private var currentUserAgent: String =
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+    private val noRedirectClient: HttpClient? by lazy {
+        httpClient?.config {
+            followRedirects = false
+        }
+    }
 
     /**
      * Registers host functions into a JsEngine instance for this bridge.
@@ -143,7 +152,7 @@ class JsBridge(
         timeoutMs: Long = 15_000L
     ): JsHttpResponse {
         urlValidator(url).getOrThrow()
-        val client = httpClient ?: error("HttpClient is not configured in JsBridge")
+        val client = noRedirectClient ?: error("HttpClient is not configured in JsBridge")
 
         val mergedHeaders = headersMap.toMutableMap()
         if (!mergedHeaders.keys.any { it.equals("User-Agent", ignoreCase = true) }) {
@@ -216,42 +225,11 @@ class JsBridge(
     ): JsHttpResponse {
         return try {
             withTimeout(timeoutMs) {
-                val httpResponse: HttpResponse = client.request(url) {
-                    this.method = HttpMethod.parse(method.uppercase())
-                    headers {
-                        headersMap.forEach { (k, v) -> append(k, v) }
-                    }
-                    if (body != null) {
-                        setBody(body)
-                    }
-                }
-
-                // Extract Set-Cookie headers
-                val domain = extractDomain(url)
-                val setCookies = httpResponse.headers.getAll("Set-Cookie") ?: emptyList()
-                for (sc in setCookies) {
-                    val cookiePair = sc.substringBefore(';')
-                    val name = cookiePair.substringBefore('=').trim()
-                    val value = cookiePair.substringAfter('=').trim()
-                    if (name.isNotEmpty()) {
-                        cookieJar["$domain:$name"] = "$name=$value"
-                    }
-                }
-
-                val responseBody = httpResponse.bodyAsText()
-                val respHeaders = mutableMapOf<String, String>()
-                httpResponse.headers.forEach { k, v ->
-                    respHeaders[k] = v.joinToString(", ")
-                }
-
-                JsHttpResponse(
-                    status = httpResponse.status.value,
-                    ok = httpResponse.status.value in 200..299,
-                    headers = respHeaders,
-                    body = responseBody
-                )
+                executeWithRedirects(client, url, method, headersMap, body)
             }
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
             throw e
         } catch (e: Exception) {
             diagnosticLogs.add("[JsBridge] HTTP request error for $url: ${e.message}")
@@ -264,12 +242,262 @@ class JsBridge(
         }
     }
 
+    private suspend fun executeWithRedirects(
+        client: HttpClient,
+        initialUrl: String,
+        initialMethod: String,
+        initialHeaders: Map<String, String>,
+        initialBody: String?
+    ): JsHttpResponse {
+        var currentUrl = initialUrl
+        var currentMethod = initialMethod.uppercase()
+        var currentBody = initialBody
+        val currentHeaders = initialHeaders.toMutableMap()
+
+        for (hop in 0..MAX_REDIRECTS) {
+            val httpResponse = dispatchHop(client, currentUrl, currentMethod, currentHeaders, currentBody)
+            storeSetCookies(httpResponse.headers, extractDomain(currentUrl))
+
+            val location = extractRedirectLocation(httpResponse)
+                ?: return toJsHttpResponse(httpResponse, httpResponse.bodyAsText())
+
+            // Consume body so underlying connection/stream is cleanly released before hopping
+            runCatching { httpResponse.bodyAsText() }
+            if (hop == MAX_REDIRECTS) break
+
+            val nextUrl = resolveRedirectUrl(currentUrl, location)
+            urlValidator(nextUrl).getOrThrow()
+
+            val sameOrigin = isSameOrigin(currentUrl, nextUrl)
+            val rewriteToGet = shouldRewriteMethodToGet(httpResponse.status.value, currentMethod)
+            if (rewriteToGet) {
+                currentMethod = "GET"
+                currentBody = null
+            }
+            updateHeadersForRedirect(
+                headers = currentHeaders,
+                sameOrigin = sameOrigin,
+                targetDomain = extractDomain(nextUrl),
+                resetBodyHeaders = rewriteToGet
+            )
+            currentUrl = nextUrl
+        }
+        return JsHttpResponse(
+            status = 0,
+            ok = false,
+            headers = emptyMap(),
+            body = "Too many redirects (exceeded $MAX_REDIRECTS)"
+        )
+    }
+
+    private suspend fun dispatchHop(
+        client: HttpClient,
+        url: String,
+        method: String,
+        headersMap: Map<String, String>,
+        body: String?
+    ): HttpResponse = client.request(url) {
+        this.method = HttpMethod.parse(method)
+        headers {
+            headersMap.forEach { (k, v) -> append(k, v) }
+        }
+        if (body != null) {
+            setBody(body)
+        }
+    }
+
+    private fun extractRedirectLocation(response: HttpResponse): String? {
+        if (response.status.value !in REDIRECT_STATUS_CODES) return null
+        return response.headers.entries()
+            .firstOrNull { it.key.equals("Location", ignoreCase = true) }
+            ?.value?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun shouldRewriteMethodToGet(status: Int, method: String): Boolean =
+        (status == 303 && method != "GET" && method != "HEAD") ||
+            ((status == 301 || status == 302) && method == "POST")
+
+    private fun toJsHttpResponse(httpResponse: HttpResponse, responseBody: String): JsHttpResponse {
+        val respHeaders = mutableMapOf<String, String>()
+        httpResponse.headers.forEach { k, v ->
+            respHeaders[k] = v.joinToString(", ")
+        }
+        return JsHttpResponse(
+            status = httpResponse.status.value,
+            ok = httpResponse.status.value in 200..299,
+            headers = respHeaders,
+            body = responseBody
+        )
+    }
+
+    private fun storeSetCookies(headers: Headers, requestDomain: String) {
+        val setCookies = headers.getAll("Set-Cookie") ?: emptyList()
+        for (sc in setCookies) {
+            val segments = sc.split(';')
+            val cookiePair = segments.firstOrNull().orEmpty()
+            val name = cookiePair.substringBefore('=').trim()
+            val value = cookiePair.substringAfter('=', "").trim()
+            if (name.isEmpty()) continue
+
+            val domainAttr = segments.drop(1)
+                .firstOrNull { it.trim().startsWith("domain=", ignoreCase = true) }
+                ?.substringAfter('=')
+                ?.trim()
+                ?.trimStart('.')
+                ?.lowercase()
+
+            val storeDomain = if (!domainAttr.isNullOrEmpty() &&
+                CloudflareChallengeHeuristics.cookieMatchesTargetHost(domainAttr, requestDomain)
+            ) {
+                domainAttr
+            } else {
+                requestDomain
+            }
+            if (storeDomain.isNotEmpty()) {
+                cookieJar["$storeDomain:$name"] = "$name=$value"
+            }
+        }
+    }
+
+    private fun updateHeadersForRedirect(
+        headers: MutableMap<String, String>,
+        sameOrigin: Boolean,
+        targetDomain: String,
+        resetBodyHeaders: Boolean
+    ) {
+        if (resetBodyHeaders) {
+            removeHeaderIgnoreCase(headers, "Content-Type")
+            removeHeaderIgnoreCase(headers, "Content-Length")
+        }
+        if (!sameOrigin) {
+            removeHeaderIgnoreCase(headers, "Authorization")
+            removeHeaderIgnoreCase(headers, "Proxy-Authorization")
+            removeHeaderIgnoreCase(headers, "Cookie")
+        }
+        mergeCookiesForTarget(headers, sameOrigin, targetDomain)
+    }
+
+    private fun mergeCookiesForTarget(
+        headers: MutableMap<String, String>,
+        sameOrigin: Boolean,
+        targetDomain: String
+    ) {
+        val jarCookies = cookieJar.filter {
+            val cookieDomain = it.key.substringBefore(':')
+            isDomainMatch(cookieDomain, targetDomain)
+        }
+        if (jarCookies.isEmpty()) return
+
+        val existingCookieKey = headers.keys.firstOrNull { it.equals("Cookie", ignoreCase = true) }
+        val mergedCookies = linkedMapOf<String, String>()
+        if (sameOrigin && existingCookieKey != null) {
+            parseCookiePairs(headers[existingCookieKey].orEmpty(), mergedCookies)
+        }
+        jarCookies.forEach { (jarKey, pair) ->
+            val cookieName = jarKey.substringAfter(':')
+            if (cookieName.isNotEmpty()) {
+                mergedCookies[cookieName] = pair
+            }
+        }
+        if (existingCookieKey != null && existingCookieKey != "Cookie") {
+            headers.remove(existingCookieKey)
+        }
+        if (mergedCookies.isNotEmpty()) {
+            headers["Cookie"] = mergedCookies.values.joinToString("; ")
+        }
+    }
+
+    private fun parseCookiePairs(raw: String, dest: MutableMap<String, String>) {
+        raw.split(';').forEach { segment ->
+            val trimmed = segment.trim()
+            val name = trimmed.substringBefore('=').trim()
+            if (name.isNotEmpty() && trimmed.contains('=')) {
+                dest[name] = trimmed
+            }
+        }
+    }
+
+    private fun removeHeaderIgnoreCase(headers: MutableMap<String, String>, name: String) {
+        val matchingKeys = headers.keys.filter { it.equals(name, ignoreCase = true) }
+        matchingKeys.forEach { headers.remove(it) }
+    }
+
+    private fun isSameOrigin(firstUrl: String, secondUrl: String): Boolean {
+        val parsed = runCatching { Pair(Url(firstUrl), Url(secondUrl)) }.getOrNull()
+        return if (parsed != null) {
+            val (a, b) = parsed
+            a.protocol.name.equals(b.protocol.name, ignoreCase = true) &&
+                a.host.equals(b.host, ignoreCase = true) &&
+                effectivePort(a) == effectivePort(b)
+        } else {
+            false
+        }
+    }
+
+    private fun effectivePort(url: Url): Int {
+        return if (url.specifiedPort != 0) url.specifiedPort else url.protocol.defaultPort
+    }
+
+    private fun resolveRedirectUrl(baseUrl: String, location: String): String {
+        val trimmed = location.trim()
+        val hasExplicitScheme = SCHEME_PREFIX_REGEX.containsMatchIn(trimmed)
+        val resolved = if (hasExplicitScheme) {
+            trimmed
+        } else {
+            val base = Url(baseUrl)
+            val builder = URLBuilder(
+                protocol = base.protocol,
+                host = base.host,
+                port = base.specifiedPort
+            )
+            when {
+                trimmed.startsWith("//") -> "${base.protocol.name}:$trimmed"
+                trimmed.startsWith("?") -> builder.takeFrom("${base.encodedPath}$trimmed").buildString()
+                trimmed.startsWith("#") -> "${baseUrl.substringBefore('#')}$trimmed"
+                trimmed.startsWith("/") -> builder.takeFrom(trimmed).buildString()
+                else -> {
+                    val baseDir = base.encodedPath.substringBeforeLast('/', "")
+                    val combined = if (baseDir.isEmpty()) "/$trimmed" else "$baseDir/$trimmed"
+                    val pathPart = combined.substringBefore('?').substringBefore('#')
+                    val normalizedPath = normalizeRelativePath(pathPart)
+                    val suffix = when {
+                        trimmed.contains('?') -> "?" + trimmed.substringAfter('?')
+                        trimmed.contains('#') -> "#" + trimmed.substringAfter('#')
+                        else -> ""
+                    }
+                    builder.takeFrom("$normalizedPath$suffix").buildString()
+                }
+            }
+        }
+        return resolved
+    }
+
+    private fun normalizeRelativePath(path: String): String {
+        val segments = mutableListOf<String>()
+        for (seg in path.split('/')) {
+            when (seg) {
+                "", "." -> Unit
+                ".." -> if (segments.isNotEmpty()) segments.removeAt(segments.lastIndex)
+                else -> segments.add(seg)
+            }
+        }
+        val trailingSlash = if (path.endsWith("/") && segments.isNotEmpty()) "/" else ""
+        return "/${segments.joinToString("/")}$trailingSlash"
+    }
+
     private fun extractDomain(url: String): String {
-        return try {
+        val parsedHost = runCatching { Url(url).host.lowercase() }.getOrNull()
+        return if (!parsedHost.isNullOrEmpty()) {
+            parsedHost
+        } else {
             val noScheme = if (url.contains("://")) url.substringAfter("://") else url
-            noScheme.substringBefore('/').substringBefore(':').substringBefore('?')
-        } catch (_: Exception) {
-            ""
+            val authority = noScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+                .substringAfterLast('@')
+            if (authority.startsWith("[")) {
+                authority.substringAfter('[').substringBefore(']').lowercase()
+            } else {
+                authority.substringBefore(':').lowercase()
+            }
         }
     }
 
@@ -1308,3 +1536,7 @@ object Base64Util {
         return out.toByteArray()
     }
 }
+
+private const val MAX_REDIRECTS = 10
+private val REDIRECT_STATUS_CODES = setOf(301, 302, 303, 307, 308)
+private val SCHEME_PREFIX_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:")
