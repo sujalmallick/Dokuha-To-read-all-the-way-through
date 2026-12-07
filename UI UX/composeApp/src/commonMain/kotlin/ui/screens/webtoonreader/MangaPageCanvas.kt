@@ -62,6 +62,7 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Size
 import core.extensions.js.CloudflareChallengeHeuristics
@@ -102,17 +103,18 @@ fun MangaPageCanvas(
     val appliedFilter = remember(colorFilter) { ReaderColorFilters.toColorFilter(colorFilter) }
 
     var retryKey by remember { mutableIntStateOf(0) }
-    var loadError by remember(retryKey, imageUrl) { mutableStateOf<String?>(null) }
+    var loadError by remember(retryKey, imageUrl, cropBorders) { mutableStateOf<String?>(null) }
 
     if (hasValidImage) {
         val platformContext = LocalPlatformContext.current
         val defaultUa = remember { CloudflareChallengeHeuristics.defaultReaderUserAgent() }
-        val imageRequest = remember(imageUrl, page?.headers, retryKey, defaultUa) {
+        val imageRequest = remember(imageUrl, page?.headers, retryKey, defaultUa, cropBorders) {
             buildReaderImageRequest(
                 context = platformContext,
                 imageUrl = imageUrl,
                 headers = page?.headers,
-                defaultUserAgent = defaultUa
+                defaultUserAgent = defaultUa,
+                cropBorders = cropBorders
             )
         }
 
@@ -133,8 +135,8 @@ fun MangaPageCanvas(
                     }
                 )
             } else {
-                var scale by remember(imageUrl) { mutableFloatStateOf(1f) }
-                var offset by remember(imageUrl) { mutableStateOf(Offset.Zero) }
+                var scale by remember(imageUrl, cropBorders) { mutableFloatStateOf(1f) }
+                var offset by remember(imageUrl, cropBorders) { mutableStateOf(Offset.Zero) }
                 var containerSize by remember { mutableStateOf(IntSize.Zero) }
 
                 LaunchedEffect(scale) {
@@ -273,7 +275,9 @@ internal fun buildReaderImageRequest(
     headers: Map<String, String>?,
     defaultUserAgent: String,
     decodeSize: Size = computeReaderDecodeSize(),
-    memoryCachePolicy: CachePolicy = CachePolicy.ENABLED
+    memoryCachePolicy: CachePolicy = CachePolicy.ENABLED,
+    cropBorders: Boolean = false,
+    cropVerticalBorders: Boolean = true
 ): ImageRequest {
     return ImageRequest.Builder(context)
         .data(imageUrl)
@@ -281,6 +285,10 @@ internal fun buildReaderImageRequest(
         .precision(Precision.INEXACT)
         .memoryCachePolicy(memoryCachePolicy)
         .apply {
+            if (cropBorders) {
+                configureBorderCropPlatformOptions()
+                transformations(BorderCropTransformation(cropVertical = cropVerticalBorders))
+            }
             val networkHeaders = NetworkHeaders.Builder().apply {
                 add("User-Agent", defaultUserAgent)
                 headers?.forEach { (k, v) -> add(k, v) }
