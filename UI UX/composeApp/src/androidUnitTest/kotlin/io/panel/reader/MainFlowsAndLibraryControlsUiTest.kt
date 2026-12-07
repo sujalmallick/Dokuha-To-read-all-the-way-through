@@ -261,8 +261,8 @@ class MainFlowsAndLibraryControlsUiTest {
             }
         }
 
-        // Batch Download is hidden
-        composeTestRule.onAllNodesWithText("Download").assertCountEquals(0)
+        // Batch Download is visible
+        composeTestRule.onNodeWithText("Download").assertExists()
 
         // Capture screenshot of updated BatchActionBar
         composeTestRule.onRoot().captureRoboImage("screenshots/checkpoint_a_library_batch_bar.png")

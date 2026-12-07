@@ -11,8 +11,12 @@ import androidx.compose.ui.test.performScrollToNode
 import cafe.adriel.voyager.navigator.Navigator
 import core.source.SourceInfo
 import core.source.StorageInfo
-import data.download.DefaultDownloadManager
+import data.download.DownloadJob
 import data.download.DownloadManager
+import data.download.DownloadStatus
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import data.mock.FakePanelRepository
 import data.mock.PanelRepository
 import data.settings.FakeSettingsRepository
@@ -84,7 +88,6 @@ class StorageWidgetsAndBrowseUiTest {
 
     @Test
     fun storageSettingsScreen_formatsAppOnlyDownloadsAndFreeSpace() {
-        val dmScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
         stopKoin()
         startKoin {
             modules(
@@ -92,37 +95,43 @@ class StorageWidgetsAndBrowseUiTest {
                     single<SettingsRepository> { FakeSettingsRepository() }
                     single<PanelRepository> { FakePanelRepository() }
                     single<DownloadManager> {
-                        DefaultDownloadManager(
-                            scope = dmScope,
-                            autoStartSimulation = false,
-                            initialQueue = emptyList(),
-                            initialCompleted = emptyList(),
-                            initialStorage = StorageInfo(
-                                totalGb = 128f,
-                                usedGb = 50f,
-                                mangaMb = 512f,
-                                manhwaMb = 0f,
-                                novelsMb = 256f,
-                                othersMb = 0f
-                            )
+                        val storage = StorageInfo(
+                            totalGb = 128f,
+                            usedGb = 50f,
+                            mangaMb = 512f,
+                            manhwaMb = 0f,
+                            novelsMb = 256f,
+                            othersMb = 0f
                         )
+                        object : DownloadManager {
+                            override val queue: StateFlow<List<DownloadJob>> = MutableStateFlow(emptyList<DownloadJob>()).asStateFlow()
+                            override val completedDownloads: StateFlow<List<DownloadJob>> = MutableStateFlow(emptyList<DownloadJob>()).asStateFlow()
+                            override val storageInfo: StateFlow<StorageInfo> = MutableStateFlow(storage).asStateFlow()
+                            override fun enqueue(manga: core.source.SourceManga, chapters: List<core.source.SourceChapter>) = Unit
+                            override fun pause(id: String) = Unit
+                            override fun resume(id: String) = Unit
+                            override fun cancel(id: String) = Unit
+                            override fun pauseAll() = Unit
+                            override fun resumeAll() = Unit
+                            override fun retry(id: String) = Unit
+                            override fun clearCompleted() = Unit
+                            override fun deleteDownloadedChapter(mangaUrl: String, chapterUrl: String) = Unit
+                            override fun isChapterDownloaded(mangaUrl: String, chapterUrl: String): Boolean = false
+                            override fun getChapterStatus(mangaUrl: String, chapterUrl: String): DownloadStatus? = null
+                        }
                     }
                 }
             )
         }
 
-        try {
-            composeTestRule.setContent {
-                PanelTheme {
-                    Navigator(StorageSettingsScreen())
-                }
+        composeTestRule.setContent {
+            PanelTheme {
+                Navigator(StorageSettingsScreen())
             }
-
-            composeTestRule.onAllNodesWithText("768 MB").onFirst().assertIsDisplayed()
-            composeTestRule.onNodeWithText("downloaded · 78 GB free of 128 GB").assertIsDisplayed()
-        } finally {
-            dmScope.cancel()
         }
+
+        composeTestRule.onAllNodesWithText("768 MB").onFirst().assertIsDisplayed()
+        composeTestRule.onNodeWithText("downloaded · 78 GB free of 128 GB").assertIsDisplayed()
     }
 
     @Test
