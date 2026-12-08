@@ -1000,6 +1000,41 @@ fun LibraryScreenContent(
                         }
                     }
                 },
+                onDownload = {
+                    val targetUrls = selectedMangaUrls
+                    val selectedMangas = allLibraryItems.filter { it.url in targetUrls }
+                    selectedMangaUrls = emptySet()
+                    isSelectionMode = false
+                    val dm = downloadManager
+                    if (dm == null) {
+                        coroutineScope.launch { snackbarHostState.showSnackbar("Download manager unavailable") }
+                        return@BatchActionBar
+                    }
+                    coroutineScope.launch {
+                        try {
+                            var enqueuedTitles = 0
+                            selectedMangas.forEach { manga ->
+                                val sid = if (manga.sourceId != 0L) manga.sourceId.toString() else null
+                                val chapters = repository.getChapters(manga.url, sid).first()
+                                if (chapters.isNotEmpty()) {
+                                    dm.enqueue(manga, chapters)
+                                    enqueuedTitles++
+                                }
+                            }
+                            snackbarHostState.showSnackbar(
+                                if (enqueuedTitles > 0) {
+                                    "Queued downloads for $enqueuedTitles title${if (enqueuedTitles == 1) "" else "s"}"
+                                } else {
+                                    "No chapters found to download"
+                                }
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            snackbarHostState.showSnackbar("Failed to queue downloads")
+                        }
+                    }
+                },
                 onRemove = {
                     if (selectedMangaUrls.isNotEmpty()) {
                         showRemoveConfirmDialog = true
@@ -1142,6 +1177,7 @@ private fun BatchActionBar(
     selectedCount: Int,
     onMove: () -> Unit,
     onMarkRead: () -> Unit,
+    onDownload: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1177,7 +1213,13 @@ private fun BatchActionBar(
                 onClick = onMarkRead,
                 modifier = Modifier.weight(1f)
             )
-            // TODO: re-enable batch Download once the blank-page download-integrity bug is fixed
+            BatchActionButton(
+                icon = Icons.Default.Download,
+                label = "Download",
+                enabled = hasSelection,
+                onClick = onDownload,
+                modifier = Modifier.weight(1f)
+            )
             BatchActionButton(
                 icon = Icons.Default.Delete,
                 label = "Remove",

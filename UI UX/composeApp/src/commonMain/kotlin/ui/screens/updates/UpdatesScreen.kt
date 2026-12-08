@@ -117,6 +117,7 @@ class UpdatesScreen : Screen {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val repository: PanelRepository = koinInject()
+        val downloadManager: core.download.DownloadManager = koinInject()
         val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         val snackbarHostState = remember { SnackbarHostState() }
 
@@ -150,8 +151,12 @@ class UpdatesScreen : Screen {
                     }
                 }
             },
-            // TODO: re-enable onDownloadUpdate once the blank-page download-integrity bug is fixed
-            onDownloadUpdate = null,
+            onDownloadUpdate = { manga, chapter ->
+                downloadManager.enqueue(manga, listOf(chapter))
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Queued ${chapter.name}")
+                }
+            },
             onOpenManga = { manga ->
                 navigator.push(
                     TitleDetailsScreen(
@@ -725,7 +730,6 @@ private fun ExpandableComicUpdatesCard(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // TODO: re-enable update chapter download once the blank-page download-integrity bug is fixed
                             if (onDownloadChapter != null) {
                                 Box(
                                     modifier = Modifier

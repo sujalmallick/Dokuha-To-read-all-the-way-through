@@ -910,13 +910,22 @@ class SqlDelightPanelRepository(
                     timeRead = 60L
                 )
             }
-            if (!wasAlreadyRead && finalRead && settingsRepository?.deleteAfterReading?.value == true) {
-                if (downloadManager != null) {
-                    downloadManager.deleteDownloadedChapter(chapterUrl)
-                } else {
-                    downloadStorage?.deleteChapter(chapterUrl)
-                }
+            if (isRead) {
+                deleteDownloadedChapterIfEnabled(chapterUrl)
             }
+        }
+    }
+
+    private fun deleteDownloadedChapterIfEnabled(chapterUrl: String) {
+        if (settingsRepository?.deleteAfterReading?.value != true) return
+        val isDownloaded = downloadStorage?.isChapterDownloaded(chapterUrl) == true ||
+            downloadManager?.isChapterDownloaded(chapterUrl) == true
+        if (!isDownloaded) return
+
+        if (downloadManager != null) {
+            downloadManager.deleteDownloadedChapter(chapterUrl)
+        } else {
+            downloadStorage?.deleteChapter(chapterUrl)
         }
     }
 
@@ -958,16 +967,8 @@ class SqlDelightPanelRepository(
                     )
                 }
             }
-            if (isRead && settingsRepository?.deleteAfterReading?.value == true) {
-                chapterUrls.forEach { url ->
-                    if (downloadStorage?.isChapterDownloaded(url) == true || downloadManager?.isChapterDownloaded(url) == true) {
-                        if (downloadManager != null) {
-                            downloadManager.deleteDownloadedChapter(url)
-                        } else {
-                            downloadStorage?.deleteChapter(url)
-                        }
-                    }
-                }
+            if (isRead) {
+                chapterUrls.forEach(::deleteDownloadedChapterIfEnabled)
             }
         }
     }

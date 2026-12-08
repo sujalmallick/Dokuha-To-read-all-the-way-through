@@ -205,6 +205,7 @@ class MainTabScreen(
                     PanelTab.UPDATES -> {
                         val updateGroups by repository.getUpdates().collectAsState(initial = emptyList())
                         val historyGroups by repository.getHistory().collectAsState(initial = emptyList())
+                        val updatesDownloadManager: core.download.DownloadManager = koinInject()
                         var isRefreshingUpdates by remember { mutableStateOf(false) }
                         UpdatesScreenContent(
                             updateGroups = updateGroups,
@@ -232,8 +233,12 @@ class MainTabScreen(
                                     }
                                 }
                             },
-                            // TODO: re-enable onDownloadUpdate once the blank-page download-integrity bug is fixed
-                            onDownloadUpdate = null,
+                            onDownloadUpdate = { manga, chapter ->
+                                updatesDownloadManager.enqueue(manga, listOf(chapter))
+                                coroutineScope.launch {
+                                    updatesSnackbarHostState.showSnackbar("Queued ${chapter.name}")
+                                }
+                            },
                             onOpenManga = { manga ->
                                 safePush(
                                     TitleDetailsScreen(

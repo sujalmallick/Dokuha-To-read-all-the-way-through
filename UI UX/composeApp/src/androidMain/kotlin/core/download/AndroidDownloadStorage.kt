@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 private data class AndroidDownloadManifest(
@@ -26,6 +27,10 @@ class AndroidDownloadStorage(
     private val settingsRepository: SettingsRepository? = null
 ) : DownloadStorage {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+    private val chapterLocks = ConcurrentHashMap<String, Any>()
+
+    private fun chapterLock(chapterUrl: String): Any =
+        chapterLocks.getOrPut(chapterDirName(chapterUrl)) { Any() }
 
     private fun rootForLocation(location: String?): File = when (location) {
         DownloadLocationPresets.CACHE -> File(context.cacheDir, "downloads")
@@ -66,17 +71,24 @@ class AndroidDownloadStorage(
         file.writeBytes(data)
 
         val manifestFile = File(dir, "manifest.json")
-        val currentManifest = if (manifestFile.exists()) {
-            try { json.decodeFromString<AndroidDownloadManifest>(manifestFile.readText()) } catch (_: Exception) { null }
-        } else null
+        synchronized(chapterLock(chapterUrl)) {
+            val currentManifest = if (manifestFile.exists()) {
+                try { json.decodeFromString<AndroidDownloadManifest>(manifestFile.readText()) } catch (_: Exception) { null }
+            } else null
 
-        val files = (currentManifest?.fileNames?.toMutableSet() ?: mutableSetOf()).apply { add(fileName) }
-        val manifest = AndroidDownloadManifest(
-            chapterUrl = chapterUrl,
-            pageCount = files.size,
-            fileNames = files.sortedBy { it.substringBefore('.').toIntOrNull() ?: 0 }
-        )
-        manifestFile.writeText(json.encodeToString(manifest))
+            val files = (currentManifest?.fileNames?.toMutableSet() ?: mutableSetOf()).apply { add(fileName) }
+            val manifest = AndroidDownloadManifest(
+                chapterUrl = chapterUrl,
+                pageCount = files.size,
+                fileNames = files.sortedBy { it.substringBefore('.').toIntOrNull() ?: 0 }
+            )
+            val tmpFile = File(dir, "manifest.json.tmp")
+            tmpFile.writeText(json.encodeToString(manifest))
+            if (!tmpFile.renameTo(manifestFile)) {
+                manifestFile.writeText(json.encodeToString(manifest))
+                tmpFile.delete()
+            }
+        }
 
         return "file://${file.absolutePath}"
     }
@@ -131,14 +143,16 @@ class AndroidDownloadStorage(
 
     override fun deleteChapter(chapterUrl: String): Boolean {
         val dirName = chapterDirName(chapterUrl)
-        var deleted = false
-        for (r in allRoots()) {
-            val dir = File(r, dirName)
-            if (dir.exists() && dir.deleteRecursively()) {
-                deleted = true
+        return synchronized(chapterLock(chapterUrl)) {
+            var deleted = false
+            for (r in allRoots()) {
+                val dir = File(r, dirName)
+                if (dir.exists() && dir.deleteRecursively()) {
+                    deleted = true
+                }
             }
+            deleted
         }
-        return deleted
     }
 
     override fun getStorageBreakdown(): DownloadStorageBreakdown {

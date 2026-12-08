@@ -12,6 +12,7 @@ import okio.Path.Companion.toPath
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSLock
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 
@@ -38,6 +39,18 @@ class IosDownloadStorage(
 ) : DownloadStorage {
     private val fileSystem = FileSystem.SYSTEM
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+    private val locksGuard = NSLock()
+    private val chapterLocks = mutableMapOf<String, NSLock>()
+
+    private fun chapterLock(chapterUrl: String): NSLock {
+        val key = chapterDirName(chapterUrl)
+        locksGuard.lock()
+        return try {
+            chapterLocks.getOrPut(key) { NSLock() }
+        } finally {
+            locksGuard.unlock()
+        }
+    }
 
     private fun rootForLocation(location: String?): Path {
         val dirType = if (location == DownloadLocationPresets.CACHE) NSCachesDirectory else NSDocumentDirectory
@@ -89,21 +102,29 @@ class IosDownloadStorage(
         }
 
         val manifestPath = dir / "manifest.json"
-        val currentManifest = if (fileSystem.exists(manifestPath)) {
-            runCatching {
-                val raw = fileSystem.read(manifestPath) { readUtf8() }
-                json.decodeFromString<IosDownloadManifest>(raw)
-            }.getOrNull()
-        } else null
+        val lock = chapterLock(chapterUrl)
+        lock.lock()
+        try {
+            val currentManifest = if (fileSystem.exists(manifestPath)) {
+                runCatching {
+                    val raw = fileSystem.read(manifestPath) { readUtf8() }
+                    json.decodeFromString<IosDownloadManifest>(raw)
+                }.getOrNull()
+            } else null
 
-        val files = (currentManifest?.fileNames?.toMutableSet() ?: mutableSetOf()).apply { add(fileName) }
-        val manifest = IosDownloadManifest(
-            chapterUrl = chapterUrl,
-            pageCount = files.size,
-            fileNames = files.sortedBy { it.substringBefore('.').toIntOrNull() ?: 0 }
-        )
-        fileSystem.write(manifestPath) {
-            writeUtf8(json.encodeToString(manifest))
+            val files = (currentManifest?.fileNames?.toMutableSet() ?: mutableSetOf()).apply { add(fileName) }
+            val manifest = IosDownloadManifest(
+                chapterUrl = chapterUrl,
+                pageCount = files.size,
+                fileNames = files.sortedBy { it.substringBefore('.').toIntOrNull() ?: 0 }
+            )
+            val tmpPath = dir / "manifest.json.tmp"
+            fileSystem.write(tmpPath) {
+                writeUtf8(json.encodeToString(manifest))
+            }
+            fileSystem.atomicMove(tmpPath, manifestPath)
+        } finally {
+            lock.unlock()
         }
 
         return "file://$filePath"
@@ -161,15 +182,21 @@ class IosDownloadStorage(
 
     override fun deleteChapter(chapterUrl: String): Boolean {
         val dirName = chapterDirName(chapterUrl)
-        var deleted = false
-        for (r in allRoots()) {
-            val dir = r / dirName
-            if (fileSystem.exists(dir)) {
-                fileSystem.deleteRecursively(dir)
-                deleted = true
+        val lock = chapterLock(chapterUrl)
+        lock.lock()
+        return try {
+            var deleted = false
+            for (r in allRoots()) {
+                val dir = r / dirName
+                if (fileSystem.exists(dir)) {
+                    fileSystem.deleteRecursively(dir)
+                    deleted = true
+                }
             }
+            deleted
+        } finally {
+            lock.unlock()
         }
-        return deleted
     }
 
     override fun getStorageBreakdown(): DownloadStorageBreakdown {
