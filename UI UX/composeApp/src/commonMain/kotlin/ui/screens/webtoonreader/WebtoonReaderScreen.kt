@@ -803,8 +803,9 @@ fun WebtoonReaderScreenContent(
         // Smart Background Preloader: Proactively buffers ahead next pages into cache without re-enqueuing seen pages
         val platformContext = LocalPlatformContext.current
         val defaultReaderUa = remember { CloudflareChallengeHeuristics.defaultReaderUserAgent() }
-        var lastPreloadedEnd by remember(displayPages, readerPreloadPages) { mutableIntStateOf(0) }
-        LaunchedEffect(currentPageIndex, displayPages, readerPreloadPages, defaultReaderUa) {
+        val cropVerticalBorders = readingMode != DefaultReadingMode.WEBTOON
+        var lastPreloadedEnd by remember(displayPages, readerPreloadPages, cropBorders, cropVerticalBorders) { mutableIntStateOf(0) }
+        LaunchedEffect(currentPageIndex, displayPages, readerPreloadPages, defaultReaderUa, cropBorders, cropVerticalBorders) {
             if (displayPages.isEmpty() || readerPreloadPages <= 0) return@LaunchedEffect
             val imageLoader = coil3.SingletonImageLoader.get(platformContext)
             val window = computePreloadIndices(
@@ -821,7 +822,9 @@ fun WebtoonReaderScreenContent(
                         context = platformContext,
                         imageUrl = url,
                         headers = p.headers,
-                        defaultUserAgent = defaultReaderUa
+                        defaultUserAgent = defaultReaderUa,
+                        cropBorders = cropBorders,
+                        cropVerticalBorders = cropVerticalBorders
                     )
                     imageLoader.enqueue(request)
                 }
@@ -1049,6 +1052,7 @@ fun WebtoonReaderScreenContent(
                                     sliceIndex = index,
                                     totalSlices = displayPages.size,
                                     cropBorders = cropBorders,
+                                    cropVerticalBorders = false,
                                     page = page,
                                     colorFilter = readerColorFilter,
                                     modifier = Modifier
@@ -1903,6 +1907,7 @@ fun WebtoonPanelSlice(
     sliceIndex: Int,
     totalSlices: Int,
     cropBorders: Boolean = false,
+    cropVerticalBorders: Boolean = true,
     page: SourcePage? = null,
     colorFilter: ReaderColorFilter = ReaderColorFilter.DEFAULT,
     modifier: Modifier = Modifier
@@ -1921,7 +1926,7 @@ fun WebtoonPanelSlice(
         val platformContext = LocalPlatformContext.current
         val defaultUa = remember { CloudflareChallengeHeuristics.defaultReaderUserAgent() }
         var retryKey by remember(imageUrl) { mutableIntStateOf(0) }
-        var loadError by remember(retryKey, imageUrl) { mutableStateOf<String?>(null) }
+        var loadError by remember(retryKey, imageUrl, cropBorders) { mutableStateOf<String?>(null) }
 
         if (loadError != null) {
             Box(
@@ -1941,12 +1946,14 @@ fun WebtoonPanelSlice(
             }
         } else {
             var isImageLoaded by remember(imageUrl, retryKey) { mutableStateOf(false) }
-            val imageRequest = remember(imageUrl, page?.headers, retryKey, defaultUa) {
+            val imageRequest = remember(imageUrl, page?.headers, retryKey, defaultUa, cropBorders, cropVerticalBorders) {
                 buildReaderImageRequest(
                     context = platformContext,
                     imageUrl = imageUrl,
                     headers = page?.headers,
-                    defaultUserAgent = defaultUa
+                    defaultUserAgent = defaultUa,
+                    cropBorders = cropBorders,
+                    cropVerticalBorders = cropVerticalBorders
                 )
             }
             AsyncImage(
