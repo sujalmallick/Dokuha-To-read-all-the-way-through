@@ -2,8 +2,6 @@ package ui.screens.webtoonreader
 
 import coil3.Bitmap
 import coil3.request.ImageRequest
-import coil3.size.Size
-import coil3.transform.Transformation
 
 internal data class BorderCropBounds(
     val left: Int,
@@ -134,19 +132,19 @@ internal inline fun computeBorderTrimBounds(
     return if (hasTrim) BorderCropBounds(left = left, top = top, right = right, bottom = bottom) else null
 }
 
-internal expect fun ImageRequest.Builder.configureBorderCropPlatformOptions(): ImageRequest.Builder
+internal expect fun ImageRequest.Builder.configureBorderCropRequest(
+    imageUrl: String,
+    cropVertical: Boolean = true
+): ImageRequest.Builder
 
 internal expect fun cropBitmapBorders(input: Bitmap, cropVertical: Boolean = true): Bitmap
 
-internal data class BorderCropTransformation(
+internal data class BorderCropConfig(
     val cropVertical: Boolean = true
-) : Transformation() {
-    override val cacheKey: String = if (cropVertical) {
+) {
+    val cacheKey: String = if (cropVertical) {
         "dokuha_border_crop_v1"
     } else {
         "dokuha_border_crop_horizontal_v1"
     }
-
-    override suspend fun transform(input: Bitmap, size: Size): Bitmap =
-        cropBitmapBorders(input, cropVertical = cropVertical)
 }

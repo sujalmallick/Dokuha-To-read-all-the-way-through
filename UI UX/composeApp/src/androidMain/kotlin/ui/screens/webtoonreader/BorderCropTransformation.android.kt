@@ -3,9 +3,24 @@ package ui.screens.webtoonreader
 import android.graphics.Bitmap
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import coil3.request.transformations
+import coil3.size.Size
+import coil3.transform.Transformation
 
-internal actual fun ImageRequest.Builder.configureBorderCropPlatformOptions(): ImageRequest.Builder =
-    allowHardware(false)
+private class AndroidBorderCropTransformation(
+    private val cropVertical: Boolean = true
+) : Transformation() {
+    override val cacheKey: String = BorderCropConfig(cropVertical).cacheKey
+
+    override suspend fun transform(input: coil3.Bitmap, size: Size): coil3.Bitmap =
+        cropBitmapBorders(input, cropVertical = cropVertical)
+}
+
+internal actual fun ImageRequest.Builder.configureBorderCropRequest(
+    imageUrl: String,
+    cropVertical: Boolean
+): ImageRequest.Builder =
+    allowHardware(false).transformations(AndroidBorderCropTransformation(cropVertical))
 
 internal actual fun cropBitmapBorders(input: coil3.Bitmap, cropVertical: Boolean): coil3.Bitmap {
     if (input.isRecycled || input.width < 4 || input.height < 4) return input

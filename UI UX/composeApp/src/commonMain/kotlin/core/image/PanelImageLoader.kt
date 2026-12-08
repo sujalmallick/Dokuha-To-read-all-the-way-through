@@ -1,5 +1,6 @@
 package core.image
 
+import coil3.ComponentRegistry
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
@@ -13,6 +14,8 @@ import okio.Path
 
 expect fun getCacheDirectory(context: PlatformContext): Path
 
+expect fun ComponentRegistry.Builder.addPlatformImageComponents()
+
 fun newPanelImageLoader(
     context: PlatformContext,
     httpClient: HttpClient? = null
@@ -25,6 +28,7 @@ fun newPanelImageLoader(
     return ImageLoader.Builder(context)
         .components {
             add(KtorNetworkFetcherFactory(client))
+            addPlatformImageComponents()
         }
         .memoryCache {
             MemoryCache.Builder()

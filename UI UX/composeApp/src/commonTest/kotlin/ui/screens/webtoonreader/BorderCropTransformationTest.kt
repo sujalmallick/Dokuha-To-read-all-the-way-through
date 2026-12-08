@@ -210,10 +210,10 @@ class BorderCropTransformationTest {
     }
 
     @Test
-    fun borderCropTransformation_hasDistinctCacheKeysAndStructuralEquality() {
-        val fullCrop = BorderCropTransformation(cropVertical = true)
-        val fullCropDuplicate = BorderCropTransformation(cropVertical = true)
-        val horizontalOnly = BorderCropTransformation(cropVertical = false)
+    fun borderCropConfig_hasDistinctCacheKeysAndStructuralEquality() {
+        val fullCrop = BorderCropConfig(cropVertical = true)
+        val fullCropDuplicate = BorderCropConfig(cropVertical = true)
+        val horizontalOnly = BorderCropConfig(cropVertical = false)
 
         assertEquals(fullCrop, fullCropDuplicate)
         assertNotEquals(fullCrop, horizontalOnly)
