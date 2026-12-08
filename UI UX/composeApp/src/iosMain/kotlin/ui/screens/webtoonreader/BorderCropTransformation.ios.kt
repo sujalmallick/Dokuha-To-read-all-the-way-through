@@ -1,14 +1,48 @@
 package ui.screens.webtoonreader
 
 import coil3.Bitmap
+import coil3.BitmapImage
+import coil3.Extras
+import coil3.asImage
+import coil3.getExtra
+import coil3.intercept.Interceptor
 import coil3.request.ImageRequest
+import coil3.request.ImageResult
+import coil3.request.SuccessResult
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorInfo
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.IRect
 import org.jetbrains.skia.ImageInfo
 
-internal actual fun ImageRequest.Builder.configureBorderCropPlatformOptions(): ImageRequest.Builder = this
+private val BORDER_CROP_MODE_EXTRA_KEY = Extras.Key<Boolean?>(default = null)
+
+internal actual fun ImageRequest.Builder.configureBorderCropRequest(
+    imageUrl: String,
+    cropVertical: Boolean
+): ImageRequest.Builder = apply {
+    extras[BORDER_CROP_MODE_EXTRA_KEY] = cropVertical
+    memoryCacheKey("${imageUrl}#${BorderCropConfig(cropVertical).cacheKey}")
+}
+
+internal class IosBorderCropInterceptor : Interceptor {
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+        val result = chain.proceed()
+        val cropVertical = chain.request.getExtra(BORDER_CROP_MODE_EXTRA_KEY)
+        val successResult = result as? SuccessResult
+        val bitmapImage = successResult?.image as? BitmapImage
+        return if (cropVertical == null || successResult == null || bitmapImage == null) {
+            result
+        } else {
+            val cropped = cropBitmapBorders(bitmapImage.bitmap, cropVertical = cropVertical)
+            if (cropped === bitmapImage.bitmap) {
+                result
+            } else {
+                successResult.copy(image = cropped.asImage())
+            }
+        }
+    }
+}
 
 internal actual fun cropBitmapBorders(input: Bitmap, cropVertical: Boolean): Bitmap {
     val hasValidBuffer = !input.isNull && !input.isEmpty

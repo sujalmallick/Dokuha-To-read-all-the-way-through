@@ -62,7 +62,6 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
-import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Size
 import core.extensions.js.CloudflareChallengeHeuristics
@@ -286,8 +285,10 @@ internal fun buildReaderImageRequest(
         .memoryCachePolicy(memoryCachePolicy)
         .apply {
             if (cropBorders) {
-                configureBorderCropPlatformOptions()
-                transformations(BorderCropTransformation(cropVertical = cropVerticalBorders))
+                configureBorderCropRequest(
+                    imageUrl = imageUrl,
+                    cropVertical = cropVerticalBorders
+                )
             }
             val networkHeaders = NetworkHeaders.Builder().apply {
                 add("User-Agent", defaultUserAgent)
