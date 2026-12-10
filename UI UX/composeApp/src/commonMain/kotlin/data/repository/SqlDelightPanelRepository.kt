@@ -880,6 +880,9 @@ class SqlDelightPanelRepository(
             val existing = database.mangaQueries.getMangaByUrl(manga.url).executeAsOneOrNull()
             val preservedSourceId = existing?.source_id?.takeIf { it != 0L } ?: manga.sourceId
             insertOrUpdateMangaInternal(manga, sourceId = preservedSourceId, forceFavorite = isFavorite)
+            if (!isFavorite) {
+                downloadManager?.cancelDownloadsForManga(manga.url)
+            }
         }
     }
 

@@ -121,6 +121,29 @@ actual fun ChallengeWebView(
 
             @ObjCSignatureOverride
             @Suppress("CONFLICTING_OVERLOADS")
+            override fun webView(
+                webView: WKWebView,
+                decidePolicyForNavigationAction: WKNavigationAction,
+                decisionHandler: (WKNavigationActionPolicy) -> Unit
+            ) {
+                val candidate = decidePolicyForNavigationAction.request.URL?.absoluteString
+                val isSubframeBlank = decidePolicyForNavigationAction.targetFrame?.mainFrame == false &&
+                    candidate == "about:blank"
+                val allowed = isSubframeBlank || (
+                    candidate != null &&
+                        CloudflareChallengeHeuristics.extractValidatedHttpHost(candidate) != null
+                    )
+                decisionHandler(
+                    if (allowed) {
+                        WKNavigationActionPolicy.WKNavigationActionPolicyAllow
+                    } else {
+                        WKNavigationActionPolicy.WKNavigationActionPolicyCancel
+                    }
+                )
+            }
+
+            @ObjCSignatureOverride
+            @Suppress("CONFLICTING_OVERLOADS")
             override fun webView(webView: WKWebView, didStartProvisionalNavigation: WKNavigation?) {
                 checkClearance(webView, isPageFinished = false)
             }
