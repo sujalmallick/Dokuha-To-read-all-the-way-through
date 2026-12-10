@@ -191,16 +191,26 @@ class DownloadManager(
         val matchedJobs = _queue.value.filter {
             it.id == id || it.chapter.url == id || it.id == makeJobId(it.manga.url, id)
         }
-        val removedIds = mutableListOf<String>()
+        cancelMatchedJobs(matchedJobs, extraRemovedIds = listOf(id))
+    }
+
+    fun cancelDownloadsForManga(mangaUrl: String) {
+        val matchedJobs = _queue.value.filter { it.manga.url == mangaUrl }
+        if (matchedJobs.isEmpty()) return
+        cancelMatchedJobs(matchedJobs)
+    }
+
+    private fun cancelMatchedJobs(
+        matchedJobs: List<DownloadJob>,
+        extraRemovedIds: List<String> = emptyList()
+    ) {
+        val removedIds = matchedJobs.map { it.id } + extraRemovedIds
         for (job in matchedJobs) {
-            removedIds.add(job.id)
             downloadStorage.deleteChapter(job.chapter.url)
         }
-        removedIds.add(id)
-        taskSources.update { current -> current - removedIds }
-        _queue.update { list ->
-            list.filterNot { it.id == id || it.chapter.url == id || it.id == makeJobId(it.manga.url, id) }
-        }
+        taskSources.update { current -> current - removedIds.toSet() }
+        val removedIdSet = removedIds.toSet()
+        _queue.update { list -> list.filterNot { it.id in removedIdSet } }
         if (matchedJobs.isNotEmpty()) {
             coroutineScope.launch {
                 mutex.withLock {

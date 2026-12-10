@@ -65,6 +65,7 @@ class ExtensionManager(
 
     private val _availableExtensions = MutableStateFlow<List<ExtensionCatalogItem>>(emptyList())
     val availableExtensions: StateFlow<List<ExtensionCatalogItem>> = _availableExtensions.asStateFlow()
+    private val installGenerations = MutableStateFlow<Map<String, Long>>(emptyMap())
 
     /**
      * Maps installed extensions against [available] catalog items into domain [InstalledExtensionInfo]
@@ -296,6 +297,7 @@ class ExtensionManager(
         if (client == null || pkgUrl == null) {
             return false
         }
+        val installGeneration = bumpInstallGeneration(catalogItem.id)
 
         return try {
             val response = client.get(pkgUrl)
@@ -307,6 +309,9 @@ class ExtensionManager(
             }
 
             if (script == null || !verifyScriptChecksum(catalogItem, script, allowUnverified)) {
+                false
+            } else if (installGenerations.value[catalogItem.id] != installGeneration) {
+                core.logging.AppLogger.w("ExtensionManager", "Install cancelled or superseded for ${catalogItem.id}")
                 false
             } else {
                 val manifest = JsExtensionManifest(
@@ -325,11 +330,15 @@ class ExtensionManager(
                 saveManifest(manifest)
                 registerAndActivateSource(manifest)
 
-                _installedExtensions.update { current ->
-                    current.filter { it.id != manifest.id } + manifest
+                if (installGenerations.value[catalogItem.id] == installGeneration) {
+                    _installedExtensions.update { current ->
+                        current.filter { it.id != manifest.id } + manifest
+                    }
+                    true
+                } else {
+                    uninstallExtension(catalogItem.id)
+                    false
                 }
-
-                true
             }
         } catch (e: CancellationException) {
             throw e
@@ -410,6 +419,7 @@ class ExtensionManager(
      * Uninstalls an extension and removes it from storage and PanelRepository.
      */
     fun uninstallExtension(extensionId: String) {
+        bumpInstallGeneration(extensionId)
         val source = activeSources.getAndUpdate { it - extensionId }[extensionId]
         if (source != null) {
             panelRepository?.unregisterSource(source.id)
@@ -429,6 +439,15 @@ class ExtensionManager(
         storage.putString(KEY_INSTALLED_IDS, json.encodeToString(currentIds))
 
         _installedExtensions.update { current -> current.filter { it.id != extensionId } }
+    }
+
+    private fun bumpInstallGeneration(extensionId: String): Long {
+        var nextGen = 0L
+        installGenerations.update { current ->
+            nextGen = (current[extensionId] ?: 0L) + 1L
+            current + (extensionId to nextGen)
+        }
+        return nextGen
     }
 
     fun getInstalledSource(extensionId: String): ContentSource? = activeSources.value[extensionId]
