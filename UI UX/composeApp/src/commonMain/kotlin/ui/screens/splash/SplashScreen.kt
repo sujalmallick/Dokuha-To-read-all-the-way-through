@@ -96,8 +96,8 @@ import ui.screens.maintab.MainTabScreen
 import ui.screens.welcome.WelcomeScreen
 import ui.theme.GlassBorder
 import ui.theme.LocalReduceMotion
-import ui.theme.TextPrimaryStatic
-import ui.theme.TextSecondaryStatic
+import ui.theme.SubtextOnDarkScrim
+import ui.theme.TextOnDarkScrim
 
 private val SplashBackground = Color(0xFF080808)
 private val WordmarkColor = Color(0xFFEBE6E2)
@@ -924,9 +924,9 @@ fun SplashScreenContent(
         val silverWordBrush = remember {
             Brush.linearGradient(
                 colors = listOf(
-                    TextPrimaryStatic,
+                    TextOnDarkScrim,
                     WordmarkColor,
-                    TextSecondaryStatic.copy(alpha = 0.92f)
+                    SubtextOnDarkScrim.copy(alpha = 0.92f)
                 )
             )
         }

@@ -69,8 +69,7 @@ import ui.glass.glassSurface
 import ui.glass.rememberPanelGlassState
 import ui.theme.CapsuleShape
 import ui.theme.GlassBorder
-import ui.theme.TextPrimaryStatic
-import ui.theme.TextSecondaryStatic
+import ui.theme.LocalGlassTokens
 
 /**
  * Debug-only Glass Lab screen for tuning Apple iOS 26 Liquid Glass optical parameters on real hardware.
@@ -125,14 +124,17 @@ fun GlassLabScreenContent(
         )
     }
 
+    val tokens = LocalGlassTokens.current
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF020617))
+            .background(if (tokens.isDark) Color(0xFF020617) else MaterialTheme.colorScheme.background)
     ) {
         // LAYER 1: Colorful Background Source Layer (sampled by glass overlays)
         // Marked with glassSource
         ColorfulBackdrop(
+            isDark = tokens.isDark,
             modifier = Modifier
                 .fillMaxSize()
                 .glassSource(glassState)
@@ -167,7 +169,7 @@ fun GlassLabScreenContent(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = TextPrimaryStatic
+                            tint = tokens.textOnGlass
                         )
                     }
 
@@ -178,7 +180,7 @@ fun GlassLabScreenContent(
                             text = "Liquid Glass Lab",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimaryStatic
+                            color = tokens.textOnGlass
                         )
                         Text(
                             text = "Apple iOS 26 Lens Refraction Tuner",
@@ -203,7 +205,7 @@ fun GlassLabScreenContent(
                         text = "LIVE SAMPLES",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextSecondaryStatic,
+                        color = tokens.subtextOnGlass,
                         letterSpacing = 1.sp,
                         modifier = Modifier.align(Alignment.Start)
                     )
@@ -253,7 +255,7 @@ fun GlassLabScreenContent(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Floating Capsule Lens",
-                                    color = TextPrimaryStatic,
+                                    color = tokens.textOnGlass,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp
                                 )
@@ -261,7 +263,7 @@ fun GlassLabScreenContent(
                             Icon(
                                 imageVector = Icons.Default.Bookmark,
                                 contentDescription = null,
-                                tint = TextSecondaryStatic,
+                                tint = tokens.subtextOnGlass,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -283,13 +285,13 @@ fun GlassLabScreenContent(
                                 text = "Continuous Curved Sheet (28dp)",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimaryStatic
+                                color = tokens.textOnGlass
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Refracts and disperses the colorful backdrop along edges while maintaining high optical clarity in the center. Notice the specular rim lighting.",
                                 fontSize = 13.sp,
-                                color = TextSecondaryStatic,
+                                color = tokens.subtextOnGlass,
                                 lineHeight = 18.sp
                             )
                         }
@@ -398,7 +400,7 @@ fun GlassLabScreenContent(
                             Text(
                                 text = "Tint Base Color",
                                 fontSize = 13.sp,
-                                color = TextPrimaryStatic
+                                color = tokens.textOnGlass
                             )
                             Button(
                                 onClick = {
@@ -407,15 +409,15 @@ fun GlassLabScreenContent(
                                     if (!isDarkTint && tintAlpha > 0.15f) tintAlpha = 0.06f
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isDarkTint) Color.DarkGray else MaterialTheme.colorScheme.primary
+                                    containerColor = if (isDarkTint) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
+                                    contentColor = if (isDarkTint) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary
                                 ),
                                 shape = CapsuleShape,
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             ) {
                                 Text(
                                     text = if (isDarkTint) "Dark (18%)" else "Clear (6%)",
-                                    fontSize = 12.sp,
-                                    color = Color.White
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -442,12 +444,14 @@ fun GlassLabScreenContent(
                             },
                             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
                             shape = CapsuleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            )
                         ) {
                             Text(
                                 text = "Print Values to Log",
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -464,6 +468,7 @@ private fun SliderRow(
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit
 ) {
+    val tokens = LocalGlassTokens.current
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -472,7 +477,7 @@ private fun SliderRow(
             Text(
                 text = label,
                 fontSize = 13.sp,
-                color = TextPrimaryStatic
+                color = tokens.textOnGlass
             )
             Text(
                 text = valueText,
@@ -489,7 +494,7 @@ private fun SliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = Color.White.copy(alpha = 0.2f)
+                inactiveTrackColor = tokens.borderMid
             )
         )
     }
@@ -500,24 +505,26 @@ private fun SliderRow(
  * edge lighting, and refraction.
  */
 @Composable
-private fun ColorfulBackdrop(modifier: Modifier = Modifier) {
+private fun ColorfulBackdrop(
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
     Canvas(modifier = modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
-        // Deep background gradient
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xFF0F172A),
-                    Color(0xFF0B0F19),
-                    Color(0xFF020617)
-                )
-            )
-        )
+        val bgColors = if (isDark) {
+            listOf(Color(0xFF0F172A), Color(0xFF0B0F19), Color(0xFF020617))
+        } else {
+            listOf(Color(0xFFF8FAFC), Color(0xFFF1F5F9), Color(0xFFE2E8F0))
+        }
+        val blobAlpha = if (isDark) 1f else 0.30f
+
+        // Background gradient
+        drawRect(brush = Brush.verticalGradient(colors = bgColors))
 
         // Vibrant geometric elements that provide sharp edges to refract
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFF2A85), Color.Transparent),
+                colors = listOf(Color(0xFFFF2A85).copy(alpha = blobAlpha), Color.Transparent),
                 center = Offset(size.width * 0.25f, size.height * 0.2f),
                 radius = (size.width * 0.45f).coerceAtLeast(1f)
             ),
@@ -527,7 +534,7 @@ private fun ColorfulBackdrop(modifier: Modifier = Modifier) {
 
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF007AFF), Color.Transparent),
+                colors = listOf(Color(0xFF007AFF).copy(alpha = blobAlpha), Color.Transparent),
                 center = Offset(size.width * 0.8f, size.height * 0.35f),
                 radius = (size.width * 0.5f).coerceAtLeast(1f)
             ),
@@ -537,7 +544,7 @@ private fun ColorfulBackdrop(modifier: Modifier = Modifier) {
 
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF00E5FF), Color.Transparent),
+                colors = listOf(Color(0xFF00E5FF).copy(alpha = blobAlpha), Color.Transparent),
                 center = Offset(size.width * 0.3f, size.height * 0.65f),
                 radius = (size.width * 0.4f).coerceAtLeast(1f)
             ),
@@ -547,7 +554,7 @@ private fun ColorfulBackdrop(modifier: Modifier = Modifier) {
 
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFF9500), Color.Transparent),
+                colors = listOf(Color(0xFFFF9500).copy(alpha = blobAlpha), Color.Transparent),
                 center = Offset(size.width * 0.75f, size.height * 0.8f),
                 radius = (size.width * 0.45f).coerceAtLeast(1f)
             ),

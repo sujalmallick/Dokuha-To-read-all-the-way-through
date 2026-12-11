@@ -9,18 +9,23 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import core.extensions.js.ExtensionCatalogItem
+import core.extensions.js.ExtensionType
 import data.extension.DefaultExtensionRepository
 import data.extension.ExtensionItem
 import data.extension.ExtensionRepo
 import data.extension.ExtensionStatus
 import data.extension.ExtensionTrustLevel
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 import ui.screens.extensions.AddRepoDialog
 import ui.screens.extensions.ExtensionDetailSheet
 import ui.screens.extensions.ExtensionsScreenContent
+import ui.screens.extensions.RepoPickerDialog
 import ui.theme.PanelTheme
 import ui.theme.ThemeMode
 
@@ -204,5 +210,51 @@ class ExtensionsScreenUiTest {
         composeTestRule.onNodeWithText("Add Repository").assertHeightIsAtLeast(48.dp)
 
         composeTestRule.onRoot().captureRoboImage("screenshots/pr7_add_repo_dialog_320dp_light.png")
+    }
+
+    @Test
+    fun repoPickerDialog_lightMode_rendersVariantsAndInstallCta() {
+        val variants = listOf(
+            ExtensionCatalogItem(
+                id = "ext-official",
+                name = "MangaDex",
+                version = "1.4.2",
+                lang = "en",
+                baseUrl = "https://mangadex.org",
+                type = ExtensionType.COMIC,
+                pkg = "io.panel.ext.mangadex",
+                repoBaseUrl = "https://extensions.dokuha.app/official/"
+            ),
+            ExtensionCatalogItem(
+                id = "ext-mirror",
+                name = "MangaDex",
+                version = "1.4.0",
+                lang = "en",
+                baseUrl = "https://mangadex.org",
+                type = ExtensionType.COMIC,
+                pkg = "io.panel.ext.mangadex",
+                repoBaseUrl = "https://mirror.example.org/repo/"
+            )
+        )
+        var selected: ExtensionCatalogItem? = null
+
+        composeTestRule.setContent {
+            PanelTheme(themeMode = ThemeMode.LIGHT) {
+                Box(modifier = Modifier.size(width = 360.dp, height = 640.dp)) {
+                    RepoPickerDialog(
+                        extensionName = "MangaDex",
+                        variants = variants,
+                        onSelect = { selected = it },
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Choose Repository").assertIsDisplayed()
+        composeTestRule.onNodeWithText("extensions.dokuha.app/official").assertIsDisplayed()
+        composeTestRule.onNodeWithText("mirror.example.org/repo").performClick()
+        assertEquals("ext-mirror", selected?.id)
+        composeTestRule.onNode(isDialog()).captureRoboImage("screenshots/pr7_repo_picker_360dp_light.png")
     }
 }

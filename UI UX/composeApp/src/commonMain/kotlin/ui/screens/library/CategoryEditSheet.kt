@@ -55,6 +55,10 @@ import androidx.compose.ui.unit.sp
 import data.library.DefaultCategories
 import data.library.LibraryCategory
 import ui.components.PanelCircleIconButton
+import ui.components.glass.GlassButton
+import ui.components.glass.GlassButtonVariant
+import ui.components.glass.GlassCard
+import ui.components.glass.GlassStyle
 import ui.theme.CapsuleShape
 import ui.theme.GlassBorder
 import ui.theme.GlassBorderStrong
@@ -304,22 +308,13 @@ fun CategoryEditSheet(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         // Done button
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White)
-                                .clickable { onDismiss() }
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Done",
-                                color = Color(0xFF090D15),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                        }
+                        GlassButton(
+                            text = "Done",
+                            onClick = onDismiss,
+                            variant = GlassButtonVariant.PRIMARY,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -336,26 +331,28 @@ private fun CategoryListItemRow(
     onMoveDown: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color.White.copy(alpha = 0.04f))
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val tokens = LocalGlassTokens.current
+    GlassCard(
+        shape = RoundedCornerShape(12.dp),
+        style = GlassStyle.CLEAR,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Icon(
-            imageVector = Icons.Default.Folder,
-            contentDescription = null,
-            tint = TextSecondary,
-            modifier = Modifier.size(18.dp)
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.Folder,
+                contentDescription = null,
+                tint = TextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
 
-        Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-        val tokens = LocalGlassTokens.current
-        Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = category.name,
@@ -448,4 +445,5 @@ private fun CategoryListItemRow(
             }
         }
     }
+}
 }

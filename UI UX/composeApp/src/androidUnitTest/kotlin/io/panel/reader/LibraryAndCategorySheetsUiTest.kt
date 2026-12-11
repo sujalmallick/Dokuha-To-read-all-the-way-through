@@ -131,6 +131,7 @@ class LibraryAndCategorySheetsUiTest {
         composeTestRule.onNodeWithContentDescription("Delete Favorites")
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
+        composeTestRule.onNodeWithText("Done").assertHeightIsAtLeast(48.dp)
         composeTestRule.onRoot().captureRoboImage("screenshots/pr2_category_edit_sheet_light.png")
     }
 
