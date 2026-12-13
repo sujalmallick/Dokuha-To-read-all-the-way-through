@@ -97,6 +97,8 @@ import org.koin.compose.koinInject
 import ui.components.GlassSegmentedControl
 import ui.components.PanelBottomNavBar
 import ui.components.PanelTab
+import ui.components.glass.GlassCard
+import ui.components.glass.GlassStyle
 import ui.glass.glassPress
 import ui.glass.glassSource
 import ui.glass.rememberPanelGlassState
@@ -110,6 +112,7 @@ import ui.theme.CapsuleShape
 import ui.theme.ElectricBlue
 import ui.theme.ElectricBlueLight
 import ui.theme.GlassBorder
+import ui.theme.LocalGlassTokens
 import ui.theme.PanelBackground
 import ui.theme.PanelTheme
 import ui.theme.TextMuted
@@ -1003,7 +1006,7 @@ private fun ExtensionCardItem(
                             1.dp,
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.35f),
+                                    LocalGlassTokens.current.borderHighlightTopLeft,
                                     brandColor.copy(alpha = 0.30f)
                                 )
                             ),
@@ -1264,7 +1267,7 @@ private fun ExtensionCardActionButtons(
  * Lists each repo variant with its version and repository URL.
  */
 @Composable
-private fun RepoPickerDialog(
+internal fun RepoPickerDialog(
     extensionName: String,
     variants: List<ExtensionCatalogItem>,
     onSelect: (ExtensionCatalogItem) -> Unit,
@@ -1324,22 +1327,16 @@ private fun RepoVariantRow(
     variant: ExtensionCatalogItem,
     onClick: () -> Unit
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+    GlassCard(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        style = GlassStyle.CLEAR,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1367,13 +1364,13 @@ private fun RepoVariantRow(
             Box(
                 modifier = Modifier
                     .clip(CapsuleShape)
-                    .background(Color.White)
+                    .background(MaterialTheme.colorScheme.primary)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "Install",
-                    color = Color(0xFF090D15),
+                    color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )

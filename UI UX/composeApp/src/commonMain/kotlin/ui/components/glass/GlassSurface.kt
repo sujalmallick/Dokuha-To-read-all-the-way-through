@@ -3,7 +3,9 @@ package ui.components.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -28,6 +30,7 @@ import ui.glass.PanelGlassState
 import ui.glass.glassSurface
 import ui.glass.resolveGlassQuality
 import ui.theme.LocalGlassTokens
+import ui.theme.TextOnDarkScrim
 
 /**
  * Hint describing the visual backdrop behind a glass surface so contrast stays >= 4.5:1.
@@ -138,9 +141,11 @@ fun GlassSurface(
     }
 
     val borderBoost = if (isHoveredOrFocused) tokens.hoverBorderAlphaBoost else 0f
+    val contentColor = if (style == GlassStyle.READER_HIGH_CONTRAST) TextOnDarkScrim else tokens.textOnGlass
 
-    Box(
-        modifier = modifier
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        Box(
+            modifier = modifier
             .clip(shape)
             .then(liveBlurModifier)
             .background(if (applyLiveBlur) Color.Transparent else baseTint)
@@ -215,8 +220,9 @@ fun GlassSurface(
                     }
                 }
             },
-        content = content
-    )
+            content = content
+        )
+    }
 }
 
 private fun Outline.asGlassPath(): Path = when (this) {

@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import core.platform.BuildEnvironment
 import ui.debug.DebugUiTunerState
 import ui.debug.DebugUiTuning
@@ -40,21 +41,29 @@ val PanelAccentColors = listOf(
 val LocalReduceMotion = staticCompositionLocalOf { false }
 val LocalHapticsEnabled = staticCompositionLocalOf { true }
 
+private val DarkPanelBackground = Color(0xFF0D0D0F)
+private val DarkPanelSurface = Color(0xFF16161A)
+private val DarkPanelSurfaceSubtle = Color(0xFF1E1E24)
+private val DarkTextPrimary = Color(0xFFFFFFFF)
+private val DarkTextSecondary = Color(0xFF94A3B8)
+private val DarkGlassBorder = Color(0x1FFFFFFF)
+private val DarkGlassBorderStrong = Color(0x33FFFFFF)
+
 private val DarkColorScheme = darkColorScheme(
     primary = ElectricBlue,
-    onPrimary = TextPrimaryStatic,
+    onPrimary = DarkTextPrimary,
     primaryContainer = ElectricBlueDark,
-    onPrimaryContainer = TextPrimaryStatic,
+    onPrimaryContainer = DarkTextPrimary,
     secondary = ElectricBlueLight,
-    onSecondary = TextPrimaryStatic,
-    background = PanelBackgroundStatic,
-    onBackground = TextPrimaryStatic,
-    surface = PanelSurfaceStatic,
-    onSurface = TextPrimaryStatic,
-    surfaceVariant = PanelSurfaceSubtleStatic,
-    onSurfaceVariant = TextSecondaryStatic,
-    outline = GlassBorderStatic,
-    outlineVariant = GlassBorderStrongStatic
+    onSecondary = DarkTextPrimary,
+    background = DarkPanelBackground,
+    onBackground = DarkTextPrimary,
+    surface = DarkPanelSurface,
+    onSurface = DarkTextPrimary,
+    surfaceVariant = DarkPanelSurfaceSubtle,
+    onSurfaceVariant = DarkTextSecondary,
+    outline = DarkGlassBorder,
+    outlineVariant = DarkGlassBorderStrong
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -101,9 +110,12 @@ fun PanelTheme(
 
     val baseScheme = if (isDark) DarkColorScheme else LightColorScheme
 
+    val onAccent = if (accentColor.luminance() > 0.30f) Color(0xFF0F172A) else Color.White
     val finalScheme = baseScheme.copy(
         primary = accentColor,
-        secondary = accentColor
+        onPrimary = onAccent,
+        secondary = accentColor,
+        onSecondary = onAccent
     )
     val baseGlassTokens = if (isDark) DarkGlassTokens else LightGlassTokens
 

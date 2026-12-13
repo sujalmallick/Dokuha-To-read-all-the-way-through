@@ -76,6 +76,8 @@ import ui.components.DownloadQueueCard
 import ui.components.PanelBottomNavBar
 import ui.components.PanelCircleIconButton
 import ui.components.PanelTab
+import ui.components.glass.GlassCard
+import ui.components.glass.GlassStyle
 import ui.glass.glassSource
 import ui.glass.rememberPanelGlassState
 import ui.screens.browse.BrowseScreen
@@ -89,6 +91,7 @@ import ui.theme.GlassBorderStrong
 import ui.theme.PanelBackground
 import ui.theme.PanelTheme
 import ui.theme.TextMuted
+import ui.theme.TextOnDarkScrim
 import ui.theme.TextPrimary
 import ui.theme.TextSecondary
 import ui.theme.TextTertiary
@@ -475,40 +478,19 @@ fun CompletedChapterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
+    val tokens = LocalGlassTokens.current
     val shape = RoundedCornerShape(18.dp)
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.09f),
-                        Color.White.copy(alpha = 0.03f)
-                    )
-                )
-            )
-            .border(
-                width = 0.75.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.28f),
-                        Color.White.copy(alpha = 0.06f)
-                    )
-                ),
-                shape = shape
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(14.dp)
+    GlassCard(
+        onClick = onClick,
+        shape = shape,
+        style = GlassStyle.REGULAR,
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val coverShape = RoundedCornerShape(10.dp)
@@ -521,12 +503,12 @@ fun CompletedChapterCard(
                             CoverGradients[gradientIndex.mod(CoverGradients.size)]
                         )
                     )
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), coverShape),
+                    .border(1.dp, tokens.borderMid, coverShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = title.take(1),
-                    color = Color.White.copy(alpha = 0.35f),
+                    color = TextOnDarkScrim.copy(alpha = 0.6f),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
