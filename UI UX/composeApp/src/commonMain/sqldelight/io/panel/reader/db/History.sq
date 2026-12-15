@@ -71,7 +71,7 @@ INSERT OR REPLACE INTO history (
     (SELECT id FROM history WHERE chapter_id = :chapterId),
     :chapterId,
     :readAt,
-    :timeRead
+    COALESCE((SELECT time_read FROM history WHERE chapter_id = :chapterId), 0) + :timeRead
 );
 
 deleteHistoryByChapterId:

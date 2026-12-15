@@ -1,5 +1,6 @@
 package ui.screens.webtoonreader
 
+import core.util.runSuspendCatching
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -230,7 +231,7 @@ data class WebtoonReaderScreen(
             val imageLoader = coil3.SingletonImageLoader.get(preloadContext)
             if (currentChapterIndex > 0) {
                 val nextCh = chapters[currentChapterIndex - 1]
-                val nextPages = runCatching { repository.getPages(nextCh.url, sourceId).firstOrNull() }.getOrNull().orEmpty()
+                val nextPages = runSuspendCatching { repository.getPages(nextCh.url, sourceId).firstOrNull() }.getOrNull().orEmpty()
                 nextPages.take(3).forEach { p ->
                     val url = p.imageUrl ?: p.url
                     if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
@@ -248,7 +249,7 @@ data class WebtoonReaderScreen(
             }
             if (currentChapterIndex < chapters.lastIndex) {
                 val prevCh = chapters[currentChapterIndex + 1]
-                val prevPages = runCatching { repository.getPages(prevCh.url, sourceId).firstOrNull() }.getOrNull().orEmpty()
+                val prevPages = runSuspendCatching { repository.getPages(prevCh.url, sourceId).firstOrNull() }.getOrNull().orEmpty()
                 prevPages.takeLast(3).forEach { p ->
                     val url = p.imageUrl ?: p.url
                     if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {

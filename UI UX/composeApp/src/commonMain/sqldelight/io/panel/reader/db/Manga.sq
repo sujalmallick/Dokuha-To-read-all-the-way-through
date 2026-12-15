@@ -115,5 +115,5 @@ GROUP BY m.id;
 searchMangaByTitle:
 SELECT *
 FROM mangas
-WHERE title LIKE ('%' || :query || '%');
+WHERE title LIKE ('%' || :query || '%') ESCAPE '\';
 
