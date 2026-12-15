@@ -69,8 +69,8 @@ import ui.glass.glassSurface
 import ui.glass.rememberPanelGlassState
 import ui.theme.CapsuleShape
 import ui.theme.GlassBorder
-import ui.theme.TextPrimaryStatic
-import ui.theme.TextSecondaryStatic
+import ui.theme.TextPrimary
+import ui.theme.TextSecondary
 
 /**
  * Debug-only Glass Lab screen for tuning Apple iOS 26 Liquid Glass optical parameters on real hardware.
@@ -167,7 +167,7 @@ fun GlassLabScreenContent(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = TextPrimaryStatic
+                            tint = TextPrimary
                         )
                     }
 
@@ -178,7 +178,7 @@ fun GlassLabScreenContent(
                             text = "Liquid Glass Lab",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = TextPrimaryStatic
+                            color = TextPrimary
                         )
                         Text(
                             text = "Apple iOS 26 Lens Refraction Tuner",
@@ -203,7 +203,7 @@ fun GlassLabScreenContent(
                         text = "LIVE SAMPLES",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextSecondaryStatic,
+                        color = TextSecondary,
                         letterSpacing = 1.sp,
                         modifier = Modifier.align(Alignment.Start)
                     )
@@ -253,7 +253,7 @@ fun GlassLabScreenContent(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Floating Capsule Lens",
-                                    color = TextPrimaryStatic,
+                                    color = TextPrimary,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp
                                 )
@@ -261,7 +261,7 @@ fun GlassLabScreenContent(
                             Icon(
                                 imageVector = Icons.Default.Bookmark,
                                 contentDescription = null,
-                                tint = TextSecondaryStatic,
+                                tint = TextSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -283,13 +283,13 @@ fun GlassLabScreenContent(
                                 text = "Continuous Curved Sheet (28dp)",
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimaryStatic
+                                color = TextPrimary
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Refracts and disperses the colorful backdrop along edges while maintaining high optical clarity in the center. Notice the specular rim lighting.",
                                 fontSize = 13.sp,
-                                color = TextSecondaryStatic,
+                                color = TextSecondary,
                                 lineHeight = 18.sp
                             )
                         }
@@ -398,7 +398,7 @@ fun GlassLabScreenContent(
                             Text(
                                 text = "Tint Base Color",
                                 fontSize = 13.sp,
-                                color = TextPrimaryStatic
+                                color = TextPrimary
                             )
                             Button(
                                 onClick = {
@@ -415,7 +415,7 @@ fun GlassLabScreenContent(
                                 Text(
                                     text = if (isDarkTint) "Dark (18%)" else "Clear (6%)",
                                     fontSize = 12.sp,
-                                    color = Color.White
+                                    color = if (isDarkTint) Color.White else MaterialTheme.colorScheme.onPrimary
                                 )
                             }
                         }
@@ -447,7 +447,7 @@ fun GlassLabScreenContent(
                             Text(
                                 text = "Print Values to Log",
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onPrimary
                             )
                         }
                     }
@@ -472,7 +472,7 @@ private fun SliderRow(
             Text(
                 text = label,
                 fontSize = 13.sp,
-                color = TextPrimaryStatic
+                color = TextPrimary
             )
             Text(
                 text = valueText,
@@ -489,7 +489,7 @@ private fun SliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,
                 activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = Color.White.copy(alpha = 0.2f)
+                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
             )
         )
     }

@@ -20,6 +20,7 @@ import core.source.SourceInfo
 import core.source.SourceManga
 import core.source.SourcePage
 import core.source.StorageInfo
+import core.util.runSuspendCatching
 import data.mock.HistoryGroup
 import data.mock.HistoryItem
 import data.mock.LibraryMangaStats
@@ -441,9 +442,10 @@ class SqlDelightPanelRepository(
         val cleanTitle = manga.title
             .replace(Regex("""(?i)\s*(\(Novel\)|\(Manhwa\)|\(Manga\)|\(Webtoon\)|\[Novel\]|\[Comic\])"""), "")
             .trim()
+        val escapedTitle = escapeSqlLikeQuery(cleanTitle)
         val targetIsNovel = !manga.isNovel
         val matches = runCatching {
-            database.mangaQueries.searchMangaByTitle(cleanTitle).executeAsList()
+            database.mangaQueries.searchMangaByTitle(escapedTitle).executeAsList()
         }.getOrDefault(emptyList())
         val counterpart = matches.firstOrNull { it.is_novel == (if (targetIsNovel) 1L else 0L) && it.url != manga.url }?.toSourceManga()
         return flowOf(counterpart)
@@ -565,7 +567,7 @@ class SqlDelightPanelRepository(
 
             for (mangaRow in libraryMangas) {
                 val source = findMatchingDynamicSource(mangaRow.url, mangaRow.source_id.toString()) ?: continue
-                val fetched = runCatching {
+                val fetched = runSuspendCatching {
                     source.getChapterList(mangaRow.toSourceManga())
                 }.getOrNull() ?: continue
 
@@ -1129,3 +1131,12 @@ class SqlDelightPanelRepository(
         return Pair(manga, chapter)
     }
 }
+
+/**
+ * Escapes SQL LIKE wildcards (`\`, `%`, `_`) using `\` as the escape character.
+ */
+internal fun escapeSqlLikeQuery(query: String): String =
+    query
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")

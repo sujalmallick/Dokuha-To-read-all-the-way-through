@@ -3,6 +3,7 @@ package data.tracker
 import core.platform.BuildEnvironment
 import core.storage.KeyValueStorage
 import core.storage.SecureStorage
+import core.util.runSuspendCatching
 import data.profile.TrackerAccount
 import data.profile.TrackerService
 import io.ktor.client.HttpClient
@@ -173,7 +174,7 @@ class ProductionTrackerRepository(
         }
         val client = httpClient ?: return Result.failure(IllegalStateException("Network client unavailable"))
 
-        return runCatching {
+        return runSuspendCatching {
             val username = when (service) {
                 TrackerService.ANILIST -> {
                     val body = buildJsonObject {
@@ -217,7 +218,7 @@ class ProductionTrackerRepository(
         if (cleanQuery.isBlank()) return Result.success(emptyList())
         val client = httpClient ?: return Result.failure(IllegalStateException("Network client unavailable"))
 
-        return runCatching {
+        return runSuspendCatching {
             when (service) {
                 TrackerService.ANILIST -> {
                     val gql = """
@@ -300,7 +301,7 @@ class ProductionTrackerRepository(
             ?.takeIf { it.isNotBlank() }
             ?: return Result.failure(IllegalStateException("${binding.service.name} is not connected"))
 
-        return runCatching {
+        return runSuspendCatching {
             when (binding.service) {
                 TrackerService.ANILIST -> {
                     val mutation = """

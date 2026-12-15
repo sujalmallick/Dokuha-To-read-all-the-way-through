@@ -478,6 +478,7 @@ fun CompletedChapterCard(
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(18.dp)
 
+    val tokens = LocalGlassTokens.current
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -485,8 +486,8 @@ fun CompletedChapterCard(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.09f),
-                        Color.White.copy(alpha = 0.03f)
+                        tokens.regularTint,
+                        tokens.clearTint
                     )
                 )
             )
@@ -494,8 +495,8 @@ fun CompletedChapterCard(
                 width = 0.75.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = 0.28f),
-                        Color.White.copy(alpha = 0.06f)
+                        tokens.borderHighlightTopLeft,
+                        tokens.borderBottomRight
                     )
                 ),
                 shape = shape
