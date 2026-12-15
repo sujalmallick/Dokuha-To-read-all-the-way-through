@@ -105,11 +105,11 @@ import ui.theme.PanelSurfaceSubtle
 import ui.theme.PanelTheme
 import ui.theme.StarGold
 import ui.theme.StatusOngoingGreen
+import ui.theme.SubtextOnDarkScrim
 import ui.theme.TextMuted
+import ui.theme.TextOnDarkScrim
 import ui.theme.TextPrimary
-import ui.theme.TextPrimaryStatic
 import ui.theme.TextSecondary
-import ui.theme.TextSecondaryStatic
 import ui.theme.TextTertiary
 
 internal const val MIN_COVER_DIMENSION_PX = 64
@@ -224,7 +224,7 @@ fun PlaceholderCover(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                color = TextPrimaryStatic,
+                color = TextOnDarkScrim,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -233,7 +233,7 @@ fun PlaceholderCover(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondaryStatic,
+                    color = SubtextOnDarkScrim,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1422,7 +1422,7 @@ fun UpdateItemCard(
                     } else {
                         Text(
                             text = title.take(1),
-                            color = TextPrimaryStatic.copy(alpha = 0.45f),
+                            color = TextOnDarkScrim.copy(alpha = 0.45f),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1624,7 +1624,7 @@ fun HistoryItemCard(
                     } else {
                         Text(
                             text = title.take(1),
-                            color = TextPrimaryStatic.copy(alpha = 0.45f),
+                            color = TextOnDarkScrim.copy(alpha = 0.45f),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1790,7 +1790,7 @@ fun ContinueReadingCompactCard(
                 } else {
                     Text(
                         text = manga.title.take(1),
-                        color = TextPrimaryStatic.copy(alpha = 0.35f),
+                        color = TextOnDarkScrim.copy(alpha = 0.35f),
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -2152,7 +2152,7 @@ fun DownloadQueueCard(
             ) {
                 Text(
                     text = title.take(1),
-                    color = TextPrimaryStatic.copy(alpha = 0.45f),
+                    color = TextOnDarkScrim.copy(alpha = 0.45f),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )

@@ -54,8 +54,9 @@ import ui.glass.rememberPanelGlassState
 import ui.screens.maintab.MainTabScreen
 import ui.theme.CapsuleShape
 import ui.theme.PanelTheme
-import ui.theme.TextPrimaryStatic
-import ui.theme.TextSecondaryStatic
+import ui.theme.TextPrimary
+import ui.theme.TextSecondary
+import ui.theme.ThemeMode
 
 import data.settings.SettingsRepository
 import org.koin.compose.koinInject
@@ -84,126 +85,128 @@ fun WelcomeScreenContent(
     onGetStarted: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glassState = rememberPanelGlassState()
+    PanelTheme(themeMode = ThemeMode.DARK) {
+        val glassState = rememberPanelGlassState()
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF05070B))
-    ) {
-        // LAYER 1: Background illustration & typography marked with glassSource
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxSize()
-                .glassSource(glassState)
+                .background(Color(0xFF05070B))
         ) {
-            // Atmospheric Night Sky and Silhouette Illustration Canvas
-            WelcomeIllustrationBackground(
-                modifier = Modifier.fillMaxSize()
-            )
-
-            // Gradient overlay for contrast
+            // LAYER 1: Background illustration & typography marked with glassSource
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            0.0f to Color(0x66080B11),
-                            0.35f to Color.Transparent,
-                            0.65f to Color(0xAA080B11),
-                            1.0f to Color(0xF2080B11)
-                        )
-                    )
-            )
-
-            // Top branding & tagline area (scrollable for landscape / 2x font)
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 28.dp, end = 28.dp, top = 32.dp, bottom = 136.dp)
+                    .glassSource(glassState)
             ) {
+                // Atmospheric Night Sky and Silhouette Illustration Canvas
+                WelcomeIllustrationBackground(
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Gradient overlay for contrast
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            brush = Brush.verticalGradient(
+                                0.0f to Color(0x66080B11),
+                                0.35f to Color.Transparent,
+                                0.65f to Color(0xAA080B11),
+                                1.0f to Color(0xF2080B11)
+                            )
+                        )
+                )
+
+                // Top branding & tagline area (scrollable for landscape / 2x font)
                 Column(
-                    modifier = Modifier.padding(top = 48.dp)
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 28.dp, end = 28.dp, top = 32.dp, bottom = 136.dp)
                 ) {
-                    Text(
-                        text = "Dokuha",
-                        fontSize = 44.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimaryStatic,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Read. Anywhere.",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimaryStatic
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Manga, Manhwa and Webnovels\nin one place.",
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = TextSecondaryStatic
-                    )
+                    Column(
+                        modifier = Modifier.padding(top = 48.dp)
+                    ) {
+                        Text(
+                            text = "Dokuha",
+                            fontSize = 44.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            letterSpacing = (-0.5).sp
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Read. Anywhere.",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Manga, Manhwa and Webnovels\nin one place.",
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = TextSecondary
+                        )
+                    }
                 }
             }
-        }
 
-        // LAYER 2: Sibling Overlay - Get Started Liquid Glass CTA Capsule
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 28.dp, vertical = 32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val interactionSource = remember { MutableInteractionSource() }
-            val buttonShape = RoundedCornerShape(12.dp)
-
+            // LAYER 2: Sibling Overlay - Get Started Liquid Glass CTA Capsule
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.85f)
-                    .widthIn(max = 480.dp)
-                    .defaultMinSize(minHeight = 56.dp)
-                    .glassPress(interactionSource)
-                    .glassDimming(alpha = 0.45f, shape = buttonShape)
-                    .glassSurface(
-                        state = glassState,
-                        variant = GlassVariant.Clear,
-                        shape = buttonShape
-                    )
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onGetStarted
-                    )
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 28.dp, vertical = 32.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                val interactionSource = remember { MutableInteractionSource() }
+                val buttonShape = RoundedCornerShape(12.dp)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.85f)
+                        .widthIn(max = 480.dp)
+                        .defaultMinSize(minHeight = 56.dp)
+                        .glassPress(interactionSource)
+                        .glassDimming(alpha = 0.45f, shape = buttonShape)
+                        .glassSurface(
+                            state = glassState,
+                            variant = GlassVariant.Clear,
+                            shape = buttonShape
+                        )
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onGetStarted
+                        )
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Get Started",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimaryStatic
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = TextPrimaryStatic,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "Get Started",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
