@@ -15,8 +15,12 @@ import kotlin.concurrent.Volatile
 
 class IosNetworkConnectivityProvider : NetworkConnectivityProvider {
     @Volatile
-private var lastIsWifi: Boolean = false
+    private var hasInitialPath: Boolean = false
 
+    @Volatile
+    private var lastIsWifi: Boolean = false
+
+    @Suppress("UnusedPrivateProperty") // Keep strong reference so nw_path_monitor callbacks stay active.
     private val monitor = nw_path_monitor_create().also { m ->
         nw_path_monitor_set_update_handler(m) { path ->
             if (path != null) {
@@ -24,11 +28,13 @@ private var lastIsWifi: Boolean = false
                 val isWifi = nw_path_uses_interface_type(path, nw_interface_type_wifi)
                 val isExpensive = nw_path_is_expensive(path)
                 lastIsWifi = satisfied && isWifi && !isExpensive
+                hasInitialPath = true
             }
         }
         nw_path_monitor_set_queue(m, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND.toLong(), 0u))
         nw_path_monitor_start(m)
     }
 
-    override fun isUnmeteredWifi(): Boolean = lastIsWifi
+    // Avoid falsely blocking downloads with "Waiting for Wi-Fi" before the first path callback arrives.
+    override fun isUnmeteredWifi(): Boolean = if (!hasInitialPath) true else lastIsWifi
 }
