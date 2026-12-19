@@ -17,6 +17,7 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.parameters
@@ -36,6 +37,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+
+class TrackerAuthExpiredException(
+    val service: TrackerService,
+    override val message: String
+) : IllegalStateException(message)
 
 enum class TrackReadingStatus(
     val label: String,
@@ -244,7 +250,9 @@ class ProductionTrackerRepository(
                         contentType(ContentType.Application.Json)
                         setBody(payload)
                     }
-                    if (!response.status.isSuccess()) error("AniList search failed (${response.status.value})")
+                    if (!response.status.isSuccess()) {
+                        failForHttpStatus(service, response.status, "AniList search failed")
+                    }
                     val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
                     val mediaArray = root["data"]?.jsonObject?.get("Page")?.jsonObject?.get("media")?.jsonArray
                         ?: JsonArray(emptyList())
@@ -274,7 +282,9 @@ class ProductionTrackerRepository(
                         parameter("limit", 10)
                         parameter("fields", "id,title,num_chapters,main_picture")
                     }
-                    if (!response.status.isSuccess()) error("MAL search failed (${response.status.value})")
+                    if (!response.status.isSuccess()) {
+                        failForHttpStatus(service, response.status, "MAL search failed")
+                    }
                     val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
                     val data = root["data"]?.jsonArray ?: JsonArray(emptyList())
                     data.mapNotNull { elem ->
@@ -325,7 +335,9 @@ class ProductionTrackerRepository(
                         contentType(ContentType.Application.Json)
                         setBody(payload)
                     }
-                    if (!response.status.isSuccess()) error("AniList sync failed (${response.status.value})")
+                    if (!response.status.isSuccess()) {
+                        failForHttpStatus(binding.service, response.status, "AniList sync failed")
+                    }
                 }
                 TrackerService.MY_ANIME_LIST -> {
                     val response = client.patch("https://api.myanimelist.net/v2/manga/${binding.remoteId}/my_list_status") {
@@ -339,7 +351,9 @@ class ProductionTrackerRepository(
                             )
                         )
                     }
-                    if (!response.status.isSuccess()) error("MAL sync failed (${response.status.value})")
+                    if (!response.status.isSuccess()) {
+                        failForHttpStatus(binding.service, response.status, "MAL sync failed")
+                    }
                 }
                 TrackerService.KITSU -> error("Kitsu sync not enabled")
             }
@@ -359,6 +373,31 @@ class ProductionTrackerRepository(
             bindingKey(binding.mangaUrl, binding.service),
             json.encodeToString(binding)
         )
+    }
+
+    private fun failForHttpStatus(
+        service: TrackerService,
+        status: HttpStatusCode,
+        prefix: String
+    ): Nothing {
+        if (status == HttpStatusCode.Unauthorized) {
+            secureStorage?.removeSecret(tokenKey(service))
+            keyValueStorage?.putString(usernameKey(service), "")
+            _trackers.value = _trackers.value.map {
+                if (it.service == service) TrackerAccount(service = service, isConnected = false, username = null) else it
+            }
+            throw TrackerAuthExpiredException(
+                service = service,
+                message = "${service.name} session expired (401). Please reconnect your account."
+            )
+        }
+        if (status == HttpStatusCode.Forbidden) {
+            throw TrackerAuthExpiredException(
+                service = service,
+                message = "${service.name} rejected authorization (403). Please verify or reconnect your account."
+            )
+        }
+        error("$prefix (${status.value})")
     }
 
     private fun tokenKey(service: TrackerService) = "tracker_token_${service.name.lowercase()}"
