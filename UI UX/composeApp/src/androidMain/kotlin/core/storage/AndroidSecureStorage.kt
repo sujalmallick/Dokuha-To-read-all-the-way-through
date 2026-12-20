@@ -5,7 +5,11 @@ import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import core.logging.AppLogger
+import java.io.IOException
+import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.KeyStoreException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -33,32 +37,41 @@ class AndroidSecureStorage(context: Context) : SecureStorage {
     private fun getOrCreateMasterKey(): SecretKey {
         return try {
             val keyStore = KeyStore.getInstance(androidKeyStore).apply { load(null) }
-            if (keyStore.containsAlias(keyAlias)) {
-                val entry = keyStore.getEntry(keyAlias, null) as KeyStore.SecretKeyEntry
-                entry.secretKey
-            } else {
-                val keyGenerator = KeyGenerator.getInstance(
-                    KeyProperties.KEY_ALGORITHM_AES,
-                    androidKeyStore
-                )
-                val spec = KeyGenParameterSpec.Builder(
-                    keyAlias,
-                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-                )
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .build()
-
-                keyGenerator.init(spec)
-                keyGenerator.generateKey()
+            resolveOrCreateKeyStoreKey(keyStore, keyAlias) {
+                generatePersistedKeyStoreKey()
             }
-        } catch (_: Throwable) {
-            // Software fallback for environments without hardware Keystore (e.g. Robolectric / JVM unit tests)
-            val fallbackGenerator = KeyGenerator.getInstance("AES")
-            fallbackGenerator.init(256)
-            fallbackGenerator.generateKey()
+        } catch (e: GeneralSecurityException) {
+            AppLogger.w(TAG, "AndroidKeyStore failed (${e::class.simpleName}); using ephemeral fallback key")
+            generateSoftwareFallbackKey()
+        } catch (e: IOException) {
+            AppLogger.w(TAG, "AndroidKeyStore IO failed (${e::class.simpleName}); using ephemeral fallback key")
+            generateSoftwareFallbackKey()
         }
+    }
+
+    private fun generatePersistedKeyStoreKey(): SecretKey {
+        val keyGenerator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            androidKeyStore
+        )
+        val spec = KeyGenParameterSpec.Builder(
+            keyAlias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+
+        keyGenerator.init(spec)
+        return keyGenerator.generateKey()
+    }
+
+    private fun generateSoftwareFallbackKey(): SecretKey {
+        // Software fallback for environments without hardware Keystore (e.g. Robolectric / JVM unit tests)
+        val fallbackGenerator = KeyGenerator.getInstance("AES")
+        fallbackGenerator.init(256)
+        return fallbackGenerator.generateKey()
     }
 
     override fun getSecret(key: String): String? {
@@ -76,7 +89,9 @@ class AndroidSecureStorage(context: Context) : SecureStorage {
 
             val plainBytes = cipher.doFinal(cipherText)
             String(plainBytes, Charsets.UTF_8)
-        } catch (_: Throwable) {
+        } catch (_: GeneralSecurityException) {
+            null
+        } catch (_: IllegalArgumentException) {
             null
         }
     }
@@ -94,8 +109,8 @@ class AndroidSecureStorage(context: Context) : SecureStorage {
 
             val encoded = Base64.encodeToString(combined, Base64.NO_WRAP)
             prefs.edit().putString(key, encoded).apply()
-        } catch (_: Throwable) {
-            // Silently protect against unhandled crypto errors without leaking sensitive info
+        } catch (e: GeneralSecurityException) {
+            AppLogger.w(TAG, "Failed to encrypt secret (${e::class.simpleName})")
         }
     }
 
@@ -105,5 +120,43 @@ class AndroidSecureStorage(context: Context) : SecureStorage {
 
     override fun clearSecrets() {
         prefs.edit().clear().apply()
+    }
+
+    companion object {
+        private const val TAG = "AndroidSecureStorage"
+
+        /**
+         * Reads an existing [KeyStore.SecretKeyEntry] using a safe cast. If the alias
+         * is missing, null, or holds an unexpected entry type, removes the corrupted
+         * alias (if present) and generates a new persisted key instead of falling back
+         * to an ephemeral in-memory key.
+         */
+        internal fun resolveOrCreateKeyStoreKey(
+            keyStore: KeyStore,
+            alias: String,
+            generateKey: () -> SecretKey
+        ): SecretKey {
+            if (keyStore.containsAlias(alias)) {
+                val entry = try {
+                    keyStore.getEntry(alias, null) as? KeyStore.SecretKeyEntry
+                } catch (e: KeyStoreException) {
+                    AppLogger.w(TAG, "Keystore entry lookup failed (${e::class.simpleName}); regenerating key")
+                    null
+                } catch (e: GeneralSecurityException) {
+                    AppLogger.w(TAG, "Keystore entry unreadable (${e::class.simpleName}); regenerating key")
+                    null
+                }
+                if (entry != null) {
+                    return entry.secretKey
+                }
+                AppLogger.w(TAG, "Keystore entry missing or invalid type; regenerating persisted key")
+                try {
+                    keyStore.deleteEntry(alias)
+                } catch (e: KeyStoreException) {
+                    AppLogger.w(TAG, "Failed to delete invalid keystore alias (${e::class.simpleName})")
+                }
+            }
+            return generateKey()
+        }
     }
 }
