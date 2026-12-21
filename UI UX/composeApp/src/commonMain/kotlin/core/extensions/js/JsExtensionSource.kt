@@ -33,7 +33,7 @@ class JsExtensionSource(
     val manifest: JsExtensionManifest,
     private val engine: JsEngine,
     private val bridge: JsBridge? = null
-) : ComicSource, NovelSource {
+) : ComicSource, NovelSource, AutoCloseable {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -122,7 +122,7 @@ class JsExtensionSource(
         return parseNovelContent(result, chapter.url)
     }
 
-    fun close() {
+    override fun close() {
         engine.close()
     }
 

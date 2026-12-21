@@ -18,7 +18,10 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.Volatile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -41,16 +44,20 @@ class JsBridge(
     private val antiBotResolver: AntiBotResolver? = null,
     private val storage: KeyValueStorage? = null,
     private val secureStorage: SecureStorage? = null,
-    val diagnosticLogs: MutableList<String> = mutableListOf(),
     private val urlValidator: (String) -> Result<Unit> = { url ->
         ExtensionRepoValidator.validateOutboundHttpUrl(url)
     }
 ) {
-    private val cookieJar = mutableMapOf<String, String>()
-    private val inMemoryStorage = mutableMapOf<String, String>()
-    private val inMemorySecureStorage = mutableMapOf<String, String>()
+    private val _diagnosticLogs = MutableStateFlow<List<String>>(emptyList())
+    val diagnosticLogs: List<String> get() = _diagnosticLogs.value
+
+    private val _cookieJar = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val _inMemoryStorage = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val _inMemorySecureStorage = MutableStateFlow<Map<String, String>>(emptyMap())
     private val json = Json { ignoreUnknownKeys = true }
-    val domainCooldowns = mutableMapOf<String, Long>()
+    private val _domainCooldowns = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val domainCooldowns: Map<String, Long> get() = _domainCooldowns.value
+    @Volatile
     private var currentUserAgent: String =
         "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
     private val noRedirectClient: HttpClient? by lazy {
@@ -83,7 +90,7 @@ class JsBridge(
         }
         engine.setGlobalFunction("__dokuha_storage_get") { args ->
             val key = args.getOrNull(0)?.toString() ?: ""
-            storage?.getString(key, "") ?: inMemoryStorage[key] ?: ""
+            storage?.getString(key, "") ?: _inMemoryStorage.value[key] ?: ""
         }
         engine.setGlobalFunction("__dokuha_storage_set") { args ->
             val key = args.getOrNull(0)?.toString() ?: ""
@@ -91,13 +98,13 @@ class JsBridge(
             if (storage != null) {
                 storage.putString(key, value)
             } else {
-                inMemoryStorage[key] = value
+                _inMemoryStorage.update { it + (key to value) }
             }
             null
         }
         engine.setGlobalFunction("__dokuha_secure_get") { args ->
             val key = args.getOrNull(0)?.toString() ?: ""
-            secureStorage?.getSecret(key) ?: inMemorySecureStorage[key] ?: ""
+            secureStorage?.getSecret(key) ?: _inMemorySecureStorage.value[key] ?: ""
         }
         engine.setGlobalFunction("__dokuha_secure_set") { args ->
             val key = args.getOrNull(0)?.toString() ?: ""
@@ -105,7 +112,7 @@ class JsBridge(
             if (secureStorage != null) {
                 secureStorage.putSecret(key, value)
             } else {
-                inMemorySecureStorage[key] = value
+                _inMemorySecureStorage.update { it + (key to value) }
             }
             null
         }
@@ -161,7 +168,7 @@ class JsBridge(
 
         val domain = extractDomain(url)
         val apexDomain = extractApexDomain(domain)
-        val relevantCookies = cookieJar.filter {
+        val relevantCookies = _cookieJar.value.filter {
             val cookieDomain = it.key.substringBefore(':')
             isDomainMatch(cookieDomain, domain)
         }
@@ -179,21 +186,25 @@ class JsBridge(
                 .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
                 ?: currentUserAgent
 
-            diagnosticLogs.add("[JsBridge] Anti-bot challenge detected at $url (Status: ${response.status}). Suspending coroutine to summon resolver for $verificationUrl...")
+            appendDiagnosticLog("[JsBridge] Anti-bot challenge detected at $url (Status: ${response.status}). Suspending coroutine to summon resolver for $verificationUrl...")
             val result = antiBotResolver.resolveChallenge(verificationUrl, requestUserAgent)
             if (result.success && result.cookies.isNotEmpty()) {
-                diagnosticLogs.add("[JsBridge] Anti-bot challenge resolved! Updating cookies and retrying request...")
-                result.cookies.forEach { (name, value) ->
-                    cookieJar["$domain:$name"] = "$name=$value"
-                    if (apexDomain.isNotEmpty() && apexDomain != domain) {
-                        cookieJar["$apexDomain:$name"] = "$name=$value"
+                appendDiagnosticLog("[JsBridge] Anti-bot challenge resolved! Updating cookies and retrying request...")
+                _cookieJar.update { current ->
+                    val updated = current.toMutableMap()
+                    result.cookies.forEach { (name, value) ->
+                        updated["$domain:$name"] = "$name=$value"
+                        if (apexDomain.isNotEmpty() && apexDomain != domain) {
+                            updated["$apexDomain:$name"] = "$name=$value"
+                        }
                     }
+                    updated
                 }
                 if (result.userAgent != null) {
                     currentUserAgent = result.userAgent
                     mergedHeaders["User-Agent"] = result.userAgent
                 }
-                val updatedCookies = cookieJar.filter {
+                val updatedCookies = _cookieJar.value.filter {
                     val cookieDomain = it.key.substringBefore(':')
                     isDomainMatch(cookieDomain, domain)
                 }
@@ -203,11 +214,11 @@ class JsBridge(
                 // If the retried request is STILL blocked by a challenge, apply domain cooldown
                 // to prevent immediate loop / popups from sequential scraper calls
                 if (isCloudflareChallengeResponse(response)) {
-                    diagnosticLogs.add("[JsBridge] Retried request at $url was still blocked by challenge. Applying 30s cooldown for $domain.")
+                    appendDiagnosticLog("[JsBridge] Retried request at $url was still blocked by challenge. Applying 30s cooldown for $domain.")
                     setDomainCooldown(domain, 30_000L)
                 }
             } else {
-                diagnosticLogs.add("[JsBridge] Anti-bot resolution failed, empty, or cancelled: ${result.errorMessage}. Applying 30s cooldown for $domain.")
+                appendDiagnosticLog("[JsBridge] Anti-bot resolution failed, empty, or cancelled: ${result.errorMessage}. Applying 30s cooldown for $domain.")
                 setDomainCooldown(domain, 30_000L)
             }
         }
@@ -232,7 +243,7 @@ class JsBridge(
         } catch (e: IllegalArgumentException) {
             throw e
         } catch (e: Exception) {
-            diagnosticLogs.add("[JsBridge] HTTP request error for $url: ${e.message}")
+            appendDiagnosticLog("[JsBridge] HTTP request error for $url: ${e.message}")
             JsHttpResponse(
                 status = 0,
                 ok = false,
@@ -354,7 +365,7 @@ class JsBridge(
                 requestDomain
             }
             if (storeDomain.isNotEmpty()) {
-                cookieJar["$storeDomain:$name"] = "$name=$value"
+                _cookieJar.update { it + ("$storeDomain:$name" to "$name=$value") }
             }
         }
     }
@@ -382,7 +393,7 @@ class JsBridge(
         sameOrigin: Boolean,
         targetDomain: String
     ) {
-        val jarCookies = cookieJar.filter {
+        val jarCookies = _cookieJar.value.filter {
             val cookieDomain = it.key.substringBefore(':')
             isDomainMatch(cookieDomain, targetDomain)
         }
@@ -518,16 +529,16 @@ class JsBridge(
 
     fun isDomainInCooldown(domain: String): Boolean {
         val targetDomain = extractApexDomain(domain).ifEmpty { domain }
-        val expiry = domainCooldowns[targetDomain] ?: return false
+        val expiry = _domainCooldowns.value[targetDomain] ?: return false
         val now = currentTimeMillis()
         if (now < expiry) return true
-        domainCooldowns.remove(targetDomain)
+        _domainCooldowns.update { it - targetDomain }
         return false
     }
 
     fun setDomainCooldown(domain: String, durationMs: Long = 30_000L) {
         val targetDomain = extractApexDomain(domain).ifEmpty { domain }
-        domainCooldowns[targetDomain] = currentTimeMillis() + durationMs
+        _domainCooldowns.update { it + (targetDomain to (currentTimeMillis() + durationMs)) }
     }
 
     fun getHumanVerificationUrl(url: String, method: String = "GET"): String {
@@ -608,9 +619,13 @@ class JsBridge(
         return Sha256.hashHex(input)
     }
 
+    private fun appendDiagnosticLog(entry: String) {
+        _diagnosticLogs.update { it + entry }
+    }
+
     fun log(level: String, message: String) {
         val entry = "[$level] $message"
-        diagnosticLogs.add(entry)
+        appendDiagnosticLog(entry)
         core.logging.AppLogger.d("JsBridge", entry)
     }
 

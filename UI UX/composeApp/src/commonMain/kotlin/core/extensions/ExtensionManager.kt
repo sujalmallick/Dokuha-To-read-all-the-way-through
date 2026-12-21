@@ -15,8 +15,10 @@ import core.storage.KeyValueStorage
 import data.mock.PanelRepository
 import data.settings.SettingsRepository
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.contentLength
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -230,9 +232,20 @@ class ExtensionManager(
                 for (endpoint in endpoints) {
                     try {
                         val fullUrl = if (endpoint.isEmpty()) repoUrl else "${repoUrl.trimEnd('/')}/$endpoint"
-                        val response = client.get(fullUrl)
+                        val response = client.get(fullUrl) {
+                            timeout { requestTimeoutMillis = ExtensionRepoValidator.FETCH_TIMEOUT_MS }
+                        }
                         if (response.status.value in 200..299) {
+                            val contentLength = response.contentLength()
+                            if (contentLength != null && contentLength > ExtensionRepoValidator.MAX_RESPONSE_BYTES) {
+                                AppLogger.w("ExtensionManager", "Skipping oversized repo response ($contentLength bytes) from $fullUrl")
+                                continue
+                            }
                             val body = response.bodyAsText()
+                            if (body.length > ExtensionRepoValidator.MAX_RESPONSE_BYTES) {
+                                AppLogger.w("ExtensionManager", "Skipping oversized repo body (${body.length} chars) from $fullUrl")
+                                continue
+                            }
                             if (body.isNotBlank()) {
                                 val parsed = catalogParser.parseCatalog(body, repoUrl)
                                 if (parsed.isNotEmpty()) {
@@ -250,20 +263,21 @@ class ExtensionManager(
             }
         }
 
-        // Deduplicate by id first
-        val deduplicatedById = items.distinctBy { it.id }
-
-        // Build variants map: group ALL repo variants by name::lang so the UI can offer a
-        // repo-picker when multiple repos provide the same extension name and language.
-        val variantsByKey = deduplicatedById
+        // Build variants map BEFORE deduplicating by id so alternate-repo entries are preserved.
+        val variantsByKey = items
+            .distinctBy { it.id to it.repoBaseUrl }
             .groupBy { "${it.name.lowercase().trim()}::${it.lang.lowercase().trim()}" }
             .filter { (_, group) -> group.map { it.repoBaseUrl }.distinct().size > 1 }
         _extensionVariants.value = variantsByKey
 
         // Collapse to the highest-version winner per name::lang::ecosystem for the main catalog
-        val allItems = deduplicatedById
+        val allItems = items
             .groupBy { "${it.name.lowercase().trim()}::${it.lang.lowercase().trim()}::${it.ecosystem}" }
-            .map { (_, group) -> group.maxByOrNull { it.version } ?: group.first() }
+            .map { (_, group) ->
+                group.reduce { best, candidate ->
+                    if (isNewerVersion(candidate.version, best.version)) candidate else best
+                }
+            }
         _availableExtensions.value = allItems
 
         // Auto-update installed extensions when a newer version exists in the refreshed catalog
@@ -300,9 +314,17 @@ class ExtensionManager(
         val installGeneration = bumpInstallGeneration(catalogItem.id)
 
         return try {
-            val response = client.get(pkgUrl)
+            val response = client.get(pkgUrl) {
+                timeout { requestTimeoutMillis = ExtensionRepoValidator.FETCH_TIMEOUT_MS }
+            }
+            val contentLength = response.contentLength()
             val script = if (response.status.value in 200..299) {
-                response.bodyAsText()
+                if (contentLength != null && contentLength > ExtensionRepoValidator.MAX_RESPONSE_BYTES) {
+                    core.logging.AppLogger.w("ExtensionManager", "Package ${catalogItem.id} exceeds max size ($contentLength bytes)")
+                    null
+                } else {
+                    response.bodyAsText().takeIf { it.length <= ExtensionRepoValidator.MAX_RESPONSE_BYTES }
+                }
             } else {
                 core.logging.AppLogger.w("ExtensionManager", "Failed to download ${catalogItem.id}: HTTP ${response.status.value}")
                 null
@@ -556,9 +578,14 @@ class ExtensionManager(
                         else -> {
                             val engine = JsEngine()
                             val source = JsExtensionSource(manifest = manifest, engine = engine, bridge = bridge)
-                            source.initialize()
-                            activeSources.update { it + (manifest.id to source) }
-                            panelRepository?.registerSource(source)
+                            try {
+                                source.initialize()
+                                activeSources.update { it + (manifest.id to source) }
+                                panelRepository?.registerSource(source)
+                            } catch (e: Throwable) {
+                                source.close()
+                                throw e
+                            }
                         }
                     }
                 }
@@ -667,9 +694,12 @@ class ExtensionManager(
     suspend fun extractManifest(script: String): JsExtensionManifest? {
         return try {
             val engine = JsEngine()
-            engine.evaluate(script)
-            val manifestJson = engine.evaluate("JSON.stringify(manifest)")
-            engine.close()
+            val manifestJson = try {
+                engine.evaluate(script)
+                engine.evaluate("JSON.stringify(manifest)")
+            } finally {
+                engine.close()
+            }
             val dto = json.decodeFromString<ManifestDto>(manifestJson)
             dto.toManifest(script)
         } catch (_: Exception) {
