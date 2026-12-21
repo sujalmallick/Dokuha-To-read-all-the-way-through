@@ -96,9 +96,18 @@ UPDATE mangas
 SET favorite = :favorite, date_added = :dateAdded
 WHERE url = :url;
 
+setFavoriteBySourceAndUrl:
+UPDATE mangas
+SET favorite = :favorite, date_added = :dateAdded
+WHERE source_id = :sourceId AND url = :url;
+
 deleteByUrl:
 DELETE FROM mangas
 WHERE url = :url;
+
+deleteBySourceAndUrl:
+DELETE FROM mangas
+WHERE source_id = :sourceId AND url = :url;
 
 getLibraryMangaStats:
 SELECT

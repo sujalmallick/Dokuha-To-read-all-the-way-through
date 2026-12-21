@@ -36,6 +36,13 @@ JOIN mangas m ON c.manga_id = m.id
 WHERE m.url = :mangaUrl
 ORDER BY c.chapter_number DESC, c.source_order DESC;
 
+getChaptersBySourceAndMangaUrl:
+SELECT c.*
+FROM chapters c
+JOIN mangas m ON c.manga_id = m.id
+WHERE m.source_id = :sourceId AND m.url = :mangaUrl
+ORDER BY c.chapter_number DESC, c.source_order DESC;
+
 getChapterByUrl:
 SELECT *
 FROM chapters
@@ -90,10 +97,20 @@ UPDATE chapters
 SET read = :read, last_page_read = :lastPageRead, last_modified_at = :lastModifiedAt
 WHERE url = :url;
 
+updateChapterProgressByMangaIdAndUrl:
+UPDATE chapters
+SET read = :read, last_page_read = :lastPageRead, last_modified_at = :lastModifiedAt
+WHERE manga_id = :mangaId AND url = :url;
+
 setChapterBookmark:
 UPDATE chapters
 SET bookmark = :bookmark
 WHERE url = :url;
+
+setChapterBookmarkByMangaIdAndUrl:
+UPDATE chapters
+SET bookmark = :bookmark
+WHERE manga_id = :mangaId AND url = :url;
 
 deleteChaptersByMangaId:
 DELETE FROM chapters
