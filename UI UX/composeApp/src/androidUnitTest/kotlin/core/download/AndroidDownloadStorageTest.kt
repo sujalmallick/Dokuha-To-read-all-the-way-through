@@ -2,6 +2,7 @@ package core.download
 
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -40,6 +41,7 @@ class AndroidDownloadStorageTest {
         val pngBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x01, 0x02)
         val savedUri = storage.savePageImage("manga/ch-filter", 1, pngBytes)
         assertTrue(savedUri.endsWith("1.png"))
+        storage.markChapterComplete("manga/ch-filter", 1)
 
         val validPages = storage.getDownloadedPages("manga/ch-filter")
         assertNotNull(validPages)
@@ -49,5 +51,24 @@ class AndroidDownloadStorageTest {
         val savedFile = File(savedUri.removePrefix("file://"))
         savedFile.writeBytes(byteArrayOf())
         assertNull(storage.getDownloadedPages("manga/ch-filter"))
+    }
+
+    @Test
+    fun partialDownloadIsNotMarkedCompleteUntilCommitted() {
+        val storage = AndroidDownloadStorage(ApplicationProvider.getApplicationContext())
+        val pngBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x01, 0x02)
+        val chapterUrl = "manga/ch-partial-${System.nanoTime()}"
+        try {
+            storage.savePageImage(chapterUrl, 1, pngBytes)
+            assertFalse(storage.isChapterDownloaded(chapterUrl))
+            assertNull(storage.getDownloadedPages(chapterUrl))
+
+            storage.savePageImage(chapterUrl, 2, pngBytes)
+            storage.markChapterComplete(chapterUrl, 2)
+            assertTrue(storage.isChapterDownloaded(chapterUrl))
+            assertEquals(2, storage.getDownloadedPages(chapterUrl)?.size)
+        } finally {
+            storage.deleteChapter(chapterUrl)
+        }
     }
 }

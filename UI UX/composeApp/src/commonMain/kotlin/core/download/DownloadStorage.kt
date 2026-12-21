@@ -86,6 +86,7 @@ data class DownloadStorageBreakdown(
 
 interface DownloadStorage {
     fun savePageImage(chapterUrl: String, pageIndex: Int, data: ByteArray): String
+    fun markChapterComplete(chapterUrl: String, expectedPageCount: Int) {}
     fun saveNovelContent(chapterUrl: String, title: String, content: String): String
     fun getDownloadedPages(chapterUrl: String): List<SourcePage>?
     fun getDownloadedNovel(chapterUrl: String): Pair<String, String>?
