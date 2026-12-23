@@ -24,6 +24,7 @@
     <string name="library_greeting_evening">Good evening</string>
     <string name="library_greeting_night">Good night</string>
     <string name="library_greeting_subtitle">Pick up where you left off</string>
+    <string name="library_empty_greeting_subtitle">Start your reading list</string>
     <string name="library_next_chapter_section">The next chapter awaits</string>
     <string name="library_your_library_eyebrow">Jump into a series based on your reading</string>
     <string name="library_your_library_title">Your Library</string>

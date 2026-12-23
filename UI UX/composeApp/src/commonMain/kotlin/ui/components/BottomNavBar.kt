@@ -122,6 +122,7 @@ fun PanelBottomNavBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
+                    .clip(CapsuleShape)
             ) {
                 // Sliding Glass Lens Indicator
                 Box(

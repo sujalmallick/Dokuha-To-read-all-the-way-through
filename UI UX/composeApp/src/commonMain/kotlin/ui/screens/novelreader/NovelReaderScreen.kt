@@ -8,6 +8,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -409,6 +410,33 @@ fun NovelReaderScreenContent(
     var savedScrollIndex by rememberSaveable(chapterKey) { mutableIntStateOf(0) }
     var savedScrollOffset by rememberSaveable(chapterKey) { mutableIntStateOf(0) }
     var restoredChapterScroll by remember(chapterKey) { mutableStateOf(false) }
+
+    val volumeKeyNavEnabled = resolvedNovel.volumeKeyNavigation
+    val volumeKeyState = ui.volume.LocalVolumeKeyState.current
+    val volumeUpCount = volumeKeyState.upPresses.value
+    val volumeDownCount = volumeKeyState.downPresses.value
+    var lastHandledVolumeUp by remember { mutableIntStateOf(volumeUpCount) }
+    var lastHandledVolumeDown by remember { mutableIntStateOf(volumeDownCount) }
+
+    LaunchedEffect(volumeUpCount, volumeKeyNavEnabled) {
+        if (volumeUpCount > lastHandledVolumeUp) {
+            lastHandledVolumeUp = volumeUpCount
+            if (volumeKeyNavEnabled) {
+                val step = (listState.layoutInfo.viewportSize.height * 0.75f).coerceAtLeast(300f)
+                listState.animateScrollBy(-step)
+            }
+        }
+    }
+
+    LaunchedEffect(volumeDownCount, volumeKeyNavEnabled) {
+        if (volumeDownCount > lastHandledVolumeDown) {
+            lastHandledVolumeDown = volumeDownCount
+            if (volumeKeyNavEnabled) {
+                val step = (listState.layoutInfo.viewportSize.height * 0.75f).coerceAtLeast(300f)
+                listState.animateScrollBy(step)
+            }
+        }
+    }
 
     DisposableEffect(tts, chapterKey) {
         onDispose { tts.stop() }

@@ -9,6 +9,8 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.Composable
@@ -19,8 +21,10 @@ import java.util.Locale
 
 actual class PlatformTts(private val context: Context) : TextToSpeech.OnInitListener {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = TextToSpeech(context, this)
     private var isInitialized = false
+    private var pendingSpeak = false
     private var currentParagraphs: List<String> = emptyList()
     private var currentIndex = 0
     private var currentSpeed = 1.0f
@@ -54,6 +58,15 @@ actual class PlatformTts(private val context: Context) : TextToSpeech.OnInitList
             tts?.language = Locale.getDefault()
             tts?.setSpeechRate(currentSpeed)
             setupProgressListener()
+            if (pendingSpeak && !isPaused && currentParagraphs.isNotEmpty()) {
+                pendingSpeak = false
+                speakCurrent()
+            }
+        } else {
+            pendingSpeak = false
+            mainHandler.post {
+                activeListener?.onError("TTS initialization failed")
+            }
         }
     }
 
@@ -61,23 +74,32 @@ actual class PlatformTts(private val context: Context) : TextToSpeech.OnInitList
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 val index = utteranceId?.toIntOrNull() ?: currentIndex
-                activeListener?.onParagraphStart(index)
+                mainHandler.post {
+                    if (!isPaused && currentParagraphs.isNotEmpty()) {
+                        activeListener?.onParagraphStart(index)
+                    }
+                }
             }
 
             override fun onDone(utteranceId: String?) {
                 val index = utteranceId?.toIntOrNull() ?: currentIndex
-                val next = index + 1
-                if (next < currentParagraphs.size && !isPaused) {
-                    currentIndex = next
-                    speakCurrent()
-                } else if (next >= currentParagraphs.size) {
-                    activeListener?.onComplete()
-                    abandonAudioFocus()
+                mainHandler.post {
+                    if (isPaused || currentParagraphs.isEmpty()) return@post
+                    val next = index + 1
+                    if (next < currentParagraphs.size) {
+                        currentIndex = next
+                        speakCurrent()
+                    } else {
+                        activeListener?.onComplete()
+                        abandonAudioFocus()
+                    }
                 }
             }
 
             override fun onError(utteranceId: String?) {
-                activeListener?.onError("TTS playback error")
+                mainHandler.post {
+                    activeListener?.onError("TTS playback error")
+                }
             }
         })
     }
@@ -88,6 +110,10 @@ actual class PlatformTts(private val context: Context) : TextToSpeech.OnInitList
         activeListener = listener
         isPaused = false
         requestAudioFocus()
+        if (!isInitialized) {
+            pendingSpeak = paragraphs.isNotEmpty()
+            return
+        }
         speakCurrent()
     }
 
@@ -125,6 +151,9 @@ actual class PlatformTts(private val context: Context) : TextToSpeech.OnInitList
 
     actual fun stop() {
         isPaused = false
+        pendingSpeak = false
+        currentParagraphs = emptyList()
+        activeListener = null
         tts?.stop()
         abandonAudioFocus()
     }

@@ -893,14 +893,22 @@ fun WebtoonReaderScreenContent(
         val volumeKeyState = LocalVolumeKeyState.current
         val volumeUpCount = volumeKeyState.upPresses.value
         val volumeDownCount = volumeKeyState.downPresses.value
-        LaunchedEffect(volumeUpCount) {
-            if (volumeKeyNavEnabled && volumeUpCount > 0) {
-                handlePrevious()
+        var lastHandledVolumeUp by remember { mutableIntStateOf(volumeUpCount) }
+        var lastHandledVolumeDown by remember { mutableIntStateOf(volumeDownCount) }
+        LaunchedEffect(volumeUpCount, volumeKeyNavEnabled) {
+            if (volumeUpCount > lastHandledVolumeUp) {
+                lastHandledVolumeUp = volumeUpCount
+                if (volumeKeyNavEnabled) {
+                    handlePrevious()
+                }
             }
         }
-        LaunchedEffect(volumeDownCount) {
-            if (volumeKeyNavEnabled && volumeDownCount > 0) {
-                handleNext()
+        LaunchedEffect(volumeDownCount, volumeKeyNavEnabled) {
+            if (volumeDownCount > lastHandledVolumeDown) {
+                lastHandledVolumeDown = volumeDownCount
+                if (volumeKeyNavEnabled) {
+                    handleNext()
+                }
             }
         }
 

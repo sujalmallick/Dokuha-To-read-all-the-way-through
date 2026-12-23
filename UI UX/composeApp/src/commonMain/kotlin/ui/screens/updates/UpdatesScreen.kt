@@ -266,33 +266,12 @@ fun UpdatesScreenContent(
             .background(MaterialTheme.colorScheme.background)
     ) {
         // Sibling background layer as glass source (never an ancestor of glassSurface)
-        Canvas(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .glassSource(bgGlassState)
-        ) {
-            if (size.width <= 0f || size.height <= 0f) return@Canvas
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0x18FFFFFF),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.85f, size.height * 0.15f),
-                    radius = (size.width * 0.7f).coerceAtLeast(1f)
-                )
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0x10A855F7), // ultra-faint liquid violet refraction
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.15f, size.height * 0.65f),
-                    radius = (size.width * 0.8f).coerceAtLeast(1f)
-                )
-            )
-        }
+        )
 
         // LAYER 1: Scrollable Content Layer (marked with glassSource)
         PullToRefreshBox(

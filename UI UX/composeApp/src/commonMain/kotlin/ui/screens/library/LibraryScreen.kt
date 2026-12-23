@@ -118,6 +118,7 @@ import panelreader.composeapp.generated.resources.library_greeting_afternoon
 import panelreader.composeapp.generated.resources.library_greeting_evening
 import panelreader.composeapp.generated.resources.library_greeting_morning
 import panelreader.composeapp.generated.resources.library_greeting_night
+import panelreader.composeapp.generated.resources.library_empty_greeting_subtitle
 import panelreader.composeapp.generated.resources.library_greeting_subtitle
 import panelreader.composeapp.generated.resources.library_incognito_mark_read_notice
 import panelreader.composeapp.generated.resources.library_next_chapter_section
@@ -613,9 +614,13 @@ fun LibraryScreenContent(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         // V2 GREETING LINE: Time-based greeting + Filter/Select/Search (collapses at <=360dp or >=1.5x fontScale)
+                        val isLibraryEmpty = effectiveHasLoaded && allLibraryItems.isEmpty() && recentlyReadItems.isEmpty()
                         LibraryV2GreetingRow(
                             greetingText = greetingText,
-                            subtitleText = stringResource(Res.string.library_greeting_subtitle),
+                            subtitleText = stringResource(
+                                if (isLibraryEmpty) Res.string.library_empty_greeting_subtitle
+                                else Res.string.library_greeting_subtitle
+                            ),
                             hasActiveFilter = libraryFilter.isActive,
                             isSearchActive = isSearchActive,
                             glassState = bgGlassState,

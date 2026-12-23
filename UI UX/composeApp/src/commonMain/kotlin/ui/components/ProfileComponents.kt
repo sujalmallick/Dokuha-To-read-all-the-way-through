@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -80,9 +81,9 @@ fun ProfileHeader(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Avatar with edit badge (48dp touch target)
+        // Avatar with edit badge (30dp visual circle, 48dp touch target)
         Box(
-            modifier = Modifier.size(86.dp),
+            modifier = Modifier.size(92.dp),
             contentAlignment = Alignment.BottomEnd
         ) {
             // Avatar circle (initials or pixel-art sprite)
@@ -90,22 +91,41 @@ fun ProfileHeader(
                 profile = profile,
                 initialsFontSize = 28.sp,
                 modifier = Modifier
-                    .align(Alignment.Center)
+                    .align(Alignment.TopStart)
                     .size(76.dp)
                     .clip(CircleShape)
                     .border(2.dp, tokens.borderMid, CircleShape)
             )
 
-            // Circular lens glass edit button (48dp a11y target)
-            PanelCircleIconButton(
-                icon = Icons.Default.Edit,
-                size = 48.dp,
-                iconSize = 16.dp,
-                contentDescription = "Edit Profile",
-                onClick = onEditClick,
-                backgroundColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                borderColor = tokens.borderMid
-            )
+            // Compact edit badge anchored cleanly on the bottom-right edge with a full 48dp tap target
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        role = androidx.compose.ui.semantics.Role.Button,
+                        onClick = onEditClick
+                    )
+                    .semantics { contentDescription = "Edit Profile" },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(1.5.dp, MaterialTheme.colorScheme.background, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.width(16.dp))

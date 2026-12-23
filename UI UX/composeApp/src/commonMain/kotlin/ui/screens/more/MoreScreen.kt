@@ -197,7 +197,7 @@ fun MoreScreenContent(
                 .fillMaxSize()
                 .let { if (sharedGlassState == null) it.glassSource(glassState) else it },
             horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = PaddingValues(top = 16.dp, bottom = 124.dp)
+            contentPadding = PaddingValues(top = 16.dp, bottom = 148.dp)
         ) {
             // Screen Header Title
             item {
