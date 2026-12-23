@@ -21,11 +21,11 @@ import androidx.compose.ui.unit.dp
 @Immutable
 data class GlassTuning(
     val frost: Dp = 1.dp,
-    val refraction: Float = 0.6f,
-    val curve: Float = 0.6f,
-    val edge: Float = 0.15f,
-    val dispersion: Float = 0.15f,
-    val saturation: Float = 1.15f,
+    val refraction: Float = 0.35f,
+    val curve: Float = 0.35f,
+    val edge: Float = 0.06f,
+    val dispersion: Float = 0.08f,
+    val saturation: Float = 1.10f,
     val contrast: Float = 1.0f,
     val tint: Color = Color.White.copy(alpha = 0.06f)
 ) {
@@ -36,13 +36,13 @@ data class GlassTuning(
          */
         val Regular = GlassTuning(
             frost = 8.dp,
-            refraction = 0.6f,
-            curve = 0.6f,
-            edge = 0.16f,
-            dispersion = 0.15f,
-            saturation = 1.15f,
-            contrast = 1.02f,
-            tint = Color(0xFF0E131D).copy(alpha = 0.74f)
+            refraction = 0.35f,
+            curve = 0.35f,
+            edge = 0.06f,
+            dispersion = 0.08f,
+            saturation = 1.10f,
+            contrast = 1.0f,
+            tint = Color(0xFF0E131D).copy(alpha = 0.62f)
         )
 
         /**
@@ -50,13 +50,13 @@ data class GlassTuning(
          */
         val Clear = GlassTuning(
             frost = 0.5.dp,
-            refraction = 0.6f,
-            curve = 0.6f,
-            edge = 0.18f,
-            dispersion = 0.15f,
-            saturation = 1.15f,
+            refraction = 0.35f,
+            curve = 0.35f,
+            edge = 0.07f,
+            dispersion = 0.08f,
+            saturation = 1.10f,
             contrast = 1.0f,
-            tint = Color.White.copy(alpha = 0.04f)
+            tint = Color.White.copy(alpha = 0.06f)
         )
 
         /**
@@ -64,11 +64,11 @@ data class GlassTuning(
          */
         val DarkDim = GlassTuning(
             frost = 1.dp,
-            refraction = 0.6f,
-            curve = 0.6f,
-            edge = 0.15f,
-            dispersion = 0.15f,
-            saturation = 1.10f,
+            refraction = 0.35f,
+            curve = 0.35f,
+            edge = 0.06f,
+            dispersion = 0.08f,
+            saturation = 1.08f,
             contrast = 1.0f,
             tint = Color.Black.copy(alpha = 0.18f)
         )

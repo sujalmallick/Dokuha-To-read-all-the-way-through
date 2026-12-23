@@ -1,6 +1,6 @@
 package ui.glass.internal
 
-internal const val LiquidShader = """
+internal const val LIQUID_SHADER = """
   uniform shader content;
   uniform float2 size;
   uniform float4 cornerRadii;
@@ -110,7 +110,7 @@ internal const val LiquidShader = """
     // Eventually this will become a uniform.
     float2 lightDirection = float2(-0.15, -0.15);
     float nDotL = abs(dot(sdfNormal, lightDirection));
-    float edgeLighting = edgeSmooth * nDotL;
+    float edgeLighting = edgeSmooth * nDotL * 0.45;
     fragColor.rgb += edgeLighting;
 
     // Centers the AA gradient to the edge of our shape.

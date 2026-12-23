@@ -73,13 +73,12 @@ fun Modifier.glassSurface(
             this
                 .clip(shape)
                 .liquid(state.liquidState) {
-                    val simplifyForMotion = state.quality == GlassQuality.REDUCED ||
-                        (state.quality == GlassQuality.BALANCED && state.isScrolling)
-                    this.frost = if (simplifyForMotion) 0.dp else effectiveTuning.frost
-                    this.refraction = effectiveTuning.refraction
-                    this.curve = effectiveTuning.curve
-                    this.edge = if (simplifyForMotion) 0f else effectiveTuning.edge
-                    this.dispersion = if (simplifyForMotion) 0f else effectiveTuning.dispersion
+                    val isReduced = state.quality == GlassQuality.REDUCED
+                    this.frost = if (isReduced) 0.dp else effectiveTuning.frost
+                    this.refraction = if (isReduced) 0f else effectiveTuning.refraction
+                    this.curve = if (isReduced) 0f else effectiveTuning.curve
+                    this.edge = if (isReduced) 0f else effectiveTuning.edge
+                    this.dispersion = if (isReduced) 0f else effectiveTuning.dispersion
                     this.saturation = effectiveTuning.saturation
                     this.contrast = effectiveTuning.contrast
                     this.tint = effectiveTuning.tint

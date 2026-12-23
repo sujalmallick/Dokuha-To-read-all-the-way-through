@@ -23,7 +23,7 @@ private val isRuntimeShaderSupported: Boolean by lazy {
   // Robolectric's software Canvas ignores AGSL RenderEffect shaders; use Canvas backup for deterministic rendering.
   if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return@lazy false
   try {
-    RuntimeShader(LiquidShader)
+    RuntimeShader(LIQUID_SHADER)
     true
   } catch (_: Throwable) {
     false
@@ -69,7 +69,7 @@ internal class LiquidNode(
   liquidState: LiquidState,
   block: LiquidScope.() -> Unit,
 ) : AbstractLiquidNode(liquidState, block) {
-  private val liquidShader = RuntimeShader(LiquidShader)
+  private val liquidShader = RuntimeShader(LIQUID_SHADER)
   private var cachedBlurEffect: android.graphics.RenderEffect? = null
 
   override fun createRenderEffect(): RenderEffect? = with(reusableScope) {
