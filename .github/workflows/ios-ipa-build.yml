@@ -45,6 +45,7 @@ jobs:
         run: |
           if [ "${{ inputs.configuration }}" = "Debug" ]; then
             ./gradlew :composeApp:linkDebugFrameworkIosArm64 \
+              -Pkotlin.native.cacheKind=none \
               --parallel --build-cache \
               -Dorg.gradle.jvmargs="-Xmx6144M -XX:+UseG1GC -Dfile.encoding=UTF-8" \
               -Dkotlin.daemon.jvmargs="-Xmx4096M -XX:+UseG1GC"

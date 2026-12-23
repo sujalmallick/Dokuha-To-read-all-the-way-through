@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -469,9 +470,8 @@ fun SplashScreenContent(
         } else {
             188.dp
         }
-        val wordmarkGap = if (isCompact) 8.dp else 28.dp
-        val kanjiGap = if (isCompact) 3.dp else 9.dp
-        val formatGap = if (isCompact) 7.dp else 14.dp
+        val wordmarkGap = if (isCompact) 10.dp else 24.dp
+        val kanjiGap = if (isCompact) 4.dp else 8.dp
         val wordmarkFontSize = if (isCompact) 13.sp else 20.sp
         val kanjiFontSize = if (isCompact) 9.sp else 11.sp
         val letterSpacingSp = if (isCompact) {
@@ -479,6 +479,7 @@ fun SplashScreenContent(
         } else {
             wordmarkSpacing.value.sp
         }
+        val kanjiLetterSpacingSp = if (isCompact) 3.sp else 4.sp
 
         // Canvas background rendering based on active concept
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -486,7 +487,7 @@ fun SplashScreenContent(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val center = Offset(w * 0.5f, h * if (isCompact) 0.36f else 0.43f)
+            val center = Offset(w * 0.5f, h * if (isCompact) 0.41f else 0.45f)
             val radiusBase = minOf(w, h)
 
             when (activeMotion) {
@@ -840,8 +841,11 @@ fun SplashScreenContent(
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
+                .fillMaxWidth()
+                .then(if (isCompact) Modifier else Modifier.statusBarsPadding().navigationBarsPadding())
                 .padding(horizontal = if (isCompact) 16.dp else 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             val masterLogoRes = if (activeStyle == AppLogoStyle.GLASSMORPHIC) {
                 Res.drawable.logo_glassmorphic
@@ -880,14 +884,18 @@ fun SplashScreenContent(
 
             Spacer(modifier = Modifier.height(if (activeMotion == SplashMotionStyle.LIQUID_GLASS) wordmarkGap * 0.45f else wordmarkGap))
 
-            // Uppercase "D O K U H A"
+            // Uppercase "D O K U H A" (compensate trailing letterSpacing so it sits optically centered)
+            val wordmarkOpticalOffsetDp = with(LocalDensity.current) { letterSpacingSp.toDp() }
             Text(
                 text = "D O K U H A",
                 fontSize = wordmarkFontSize,
                 fontWeight = FontWeight.Light,
                 color = WordmarkColor,
                 letterSpacing = letterSpacingSp,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = wordmarkOpticalOffsetDp)
                     .graphicsLayer {
                         alpha = wordmarkAlpha.value
                         translationY = wordmarkOffsetY.value
@@ -896,14 +904,19 @@ fun SplashScreenContent(
 
             Spacer(modifier = Modifier.height(kanjiGap))
 
-            // Kanji Mark: 「 読 破 」
+            // Kanji Mark: 「 読 破 」 (compensate trailing letterSpacing for optical centering)
+            val kanjiOpticalOffsetDp = with(LocalDensity.current) { kanjiLetterSpacingSp.toDp() }
             Text(
                 text = "「 読 破 」",
                 fontSize = kanjiFontSize,
                 fontWeight = FontWeight.Normal,
                 color = KanjiColor,
-                letterSpacing = if (isCompact) 3.sp else 4.sp,
-                modifier = Modifier.alpha(kanjiAlpha.value * 0.85f)
+                letterSpacing = kanjiLetterSpacingSp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = kanjiOpticalOffsetDp)
+                    .alpha(kanjiAlpha.value * 0.85f)
             )
         }
 
@@ -946,9 +959,10 @@ fun SplashScreenContent(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .fillMaxWidth()
                 .then(if (isCompact) Modifier else Modifier.navigationBarsPadding())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = if (isCompact) 14.dp else 34.dp)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = if (isCompact) 14.dp else 32.dp)
                 .alpha(formatAlpha.value),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
@@ -1017,7 +1031,7 @@ internal fun SplashTickerWordSlot(
             .width(slotWidth)
             .height(slotHeight)
             .clipToBounds(),
-        contentAlignment = Alignment.CenterStart
+        contentAlignment = Alignment.Center
     ) {
         if (progress.value < 1f && exitingIndex != displayedIndex) {
             Text(
