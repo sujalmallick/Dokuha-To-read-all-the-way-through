@@ -31,6 +31,7 @@ import data.mock.MockUpdateItem
 import data.mock.PanelRepository
 import data.backup.BackupEngine
 import io.panel.reader.db.Chapters
+import kotlinx.coroutines.flow.emitAll
 import io.panel.reader.db.GetContinueReading
 import io.panel.reader.db.Mangas
 import io.panel.reader.db.PanelDatabase
@@ -127,7 +128,7 @@ class SqlDelightPanelRepository(
         sourceId: Long = 0L,
         forceFavorite: Boolean? = null
     ): Long {
-        val existing = database.mangaQueries.getMangaByUrl(manga.url).executeAsOneOrNull()
+        val existing = database.mangaQueries.getMangaBySourceAndUrl(sourceId, manga.url).executeAsOneOrNull()
         val fav = when (forceFavorite) {
             true -> 1L
             false -> 0L
@@ -159,7 +160,7 @@ class SqlDelightPanelRepository(
             isNovel = if (manga.isNovel) 1L else 0L
         )
 
-        return database.mangaQueries.getMangaByUrl(manga.url).executeAsOneOrNull()?.id ?: 0L
+        return database.mangaQueries.getMangaBySourceAndUrl(sourceId, manga.url).executeAsOneOrNull()?.id ?: 0L
     }
 
     override fun getLibrary(category: String): Flow<List<SourceManga>> {
@@ -283,12 +284,18 @@ class SqlDelightPanelRepository(
         return null
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun getMangaDetails(url: String, sourceId: String?, fallbackTitle: String): Flow<SourceManga?> {
-        val mangaRecord = database.mangaQueries.getMangaByUrl(url).executeAsOneOrNull()
-        val matchingDynamic = findMatchingDynamicSource(url, sourceId)
+        return flow {
+            val matchingDynamic = findMatchingDynamicSource(url, sourceId)
+            val resolvedSourceId = matchingDynamic?.id ?: sourceId?.toLongOrNull()
+            val mangaRecord = if (resolvedSourceId != null) {
+                database.mangaQueries.getMangaBySourceAndUrl(resolvedSourceId, url).executeAsOneOrNull()
+            } else {
+                database.mangaQueries.getMangaByUrl(url).executeAsOneOrNull()
+            }
 
-        if (matchingDynamic != null) {
-            return flow {
+            if (matchingDynamic != null) {
                 val cached = mangaRecord?.toSourceManga()
                 if (cached != null) {
                     emit(cached)
@@ -311,34 +318,58 @@ class SqlDelightPanelRepository(
                     AppLogger.w("SqlDelightPanelRepository", "Error getting details from source ${matchingDynamic.name}: ${e::class.simpleName}")
                     if (cached == null && fallbackTitle.isBlank()) emit(null)
                 }
-            }.flowOn(Dispatchers.Default)
-        }
-
-        return database.mangaQueries.getMangaByUrl(url)
-            .asFlow()
-            .mapToOneOrNull(Dispatchers.Default)
-            .map { it?.toSourceManga() ?: if (fallbackTitle.isNotBlank()) SourceManga(url = url, title = fallbackTitle) else null }
+            } else {
+                val query = if (resolvedSourceId != null) {
+                    database.mangaQueries.getMangaBySourceAndUrl(resolvedSourceId, url)
+                } else {
+                    database.mangaQueries.getMangaByUrl(url)
+                }
+                emitAll(
+                    query.asFlow()
+                        .mapToOneOrNull(Dispatchers.Default)
+                        .map { it?.toSourceManga() ?: if (fallbackTitle.isNotBlank()) SourceManga(url = url, title = fallbackTitle) else null }
+                )
+            }
+        }.flowOn(Dispatchers.Default)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun getChapters(mangaUrl: String, sourceId: String?): Flow<List<SourceChapter>> {
-        val mangaRecord = database.mangaQueries.getMangaByUrl(mangaUrl).executeAsOneOrNull()
-        val matchingDynamic = findMatchingDynamicSource(mangaUrl, sourceId)
+        return flow {
+            val matchingDynamic = findMatchingDynamicSource(mangaUrl, sourceId)
+            val resolvedSourceId = matchingDynamic?.id ?: sourceId?.toLongOrNull()
+            val mangaRecord = if (resolvedSourceId != null) {
+                database.mangaQueries.getMangaBySourceAndUrl(resolvedSourceId, mangaUrl).executeAsOneOrNull()
+            } else {
+                database.mangaQueries.getMangaByUrl(mangaUrl).executeAsOneOrNull()
+            }
 
-        if (matchingDynamic != null) {
-            return flow {
+            if (matchingDynamic != null) {
                 val cached = mangaRecord?.let {
                     database.chapterQueries.getChaptersByMangaId(it.id).executeAsList().map { ch -> ch.toSourceChapter() }
-                } ?: database.chapterQueries.getChaptersByMangaUrl(mangaUrl).executeAsList().map { it.toSourceChapter() }
+                } ?: if (resolvedSourceId != null) {
+                    database.chapterQueries.getChaptersBySourceAndMangaUrl(resolvedSourceId, mangaUrl).executeAsList().map { it.toSourceChapter() }
+                } else {
+                    database.chapterQueries.getChaptersByMangaUrl(mangaUrl).executeAsList().map { it.toSourceChapter() }
+                }
                 if (cached.isNotEmpty()) emit(cached)
 
                 try {
                     val fresh = matchingDynamic.getChapterList(SourceManga(url = mangaUrl, title = "", sourceId = matchingDynamic.id))
-                    val mangaId = mangaRecord?.id
-                        ?: insertOrUpdateMangaInternal(SourceManga(url = mangaUrl, title = "", sourceId = matchingDynamic.id), matchingDynamic.id, forceFavorite = null)
+                    val mangaId = mangaRecord?.id ?: run {
+                        val fetchedDetails = runSuspendCatching {
+                            matchingDynamic.getMangaDetails(SourceManga(url = mangaUrl, title = "", sourceId = matchingDynamic.id))
+                        }.getOrNull()
+                        val resolvedTitle = fetchedDetails?.title?.takeIf { it.isNotBlank() }
+                            ?: mangaUrl.substringAfterLast('/').ifBlank { mangaUrl }
+                        val mangaToInsert = (fetchedDetails ?: SourceManga(url = mangaUrl, title = resolvedTitle, sourceId = matchingDynamic.id))
+                            .let { if (it.title.isBlank()) it.copy(title = resolvedTitle) else it }
+                        insertOrUpdateMangaInternal(mangaToInsert, matchingDynamic.id, forceFavorite = null)
+                    }
 
                     database.transaction {
                         for ((idx, ch) in fresh.withIndex()) {
-                            val existingCh = database.chapterQueries.getChapterByUrl(ch.url).executeAsOneOrNull()
+                            val existingCh = database.chapterQueries.getChapterByMangaIdAndUrl(mangaId, ch.url).executeAsOneOrNull()
                             database.chapterQueries.insertOrUpdateChapter(
                                 id = existingCh?.id,
                                 mangaId = mangaId,
@@ -365,13 +396,19 @@ class SqlDelightPanelRepository(
                     AppLogger.w("SqlDelightPanelRepository", "Error getting chapters from source ${matchingDynamic.name}: ${e::class.simpleName}")
                     if (cached.isEmpty()) emit(emptyList())
                 }
-            }.flowOn(Dispatchers.Default)
-        }
-
-        return database.chapterQueries.getChaptersByMangaUrl(mangaUrl)
-            .asFlow()
-            .mapToList(Dispatchers.Default)
-            .map { list -> list.map { it.toSourceChapter() } }
+            } else {
+                val query = if (resolvedSourceId != null) {
+                    database.chapterQueries.getChaptersBySourceAndMangaUrl(resolvedSourceId, mangaUrl)
+                } else {
+                    database.chapterQueries.getChaptersByMangaUrl(mangaUrl)
+                }
+                emitAll(
+                    query.asFlow()
+                        .mapToList(Dispatchers.Default)
+                        .map { list -> list.map { it.toSourceChapter() } }
+                )
+            }
+        }.flowOn(Dispatchers.Default)
     }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -439,16 +476,18 @@ class SqlDelightPanelRepository(
     }
 
     override fun getAdaptation(manga: SourceManga): Flow<SourceManga?> {
-        val cleanTitle = manga.title
-            .replace(Regex("""(?i)\s*(\(Novel\)|\(Manhwa\)|\(Manga\)|\(Webtoon\)|\[Novel\]|\[Comic\])"""), "")
-            .trim()
-        val escapedTitle = escapeSqlLikeQuery(cleanTitle)
-        val targetIsNovel = !manga.isNovel
-        val matches = runCatching {
-            database.mangaQueries.searchMangaByTitle(escapedTitle).executeAsList()
-        }.getOrDefault(emptyList())
-        val counterpart = matches.firstOrNull { it.is_novel == (if (targetIsNovel) 1L else 0L) && it.url != manga.url }?.toSourceManga()
-        return flowOf(counterpart)
+        return flow {
+            val cleanTitle = manga.title
+                .replace(Regex("""(?i)\s*(\(Novel\)|\(Manhwa\)|\(Manga\)|\(Webtoon\)|\[Novel\]|\[Comic\])"""), "")
+                .trim()
+            val escapedTitle = escapeSqlLikeQuery(cleanTitle)
+            val targetIsNovel = !manga.isNovel
+            val matches = runCatching {
+                database.mangaQueries.searchMangaByTitle(escapedTitle).executeAsList()
+            }.getOrDefault(emptyList())
+            val counterpart = matches.firstOrNull { it.is_novel == (if (targetIsNovel) 1L else 0L) && it.url != manga.url }?.toSourceManga()
+            emit(counterpart)
+        }.flowOn(Dispatchers.Default)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -578,7 +617,7 @@ class SqlDelightPanelRepository(
 
                 database.transaction {
                     for ((idx, ch) in fetched.withIndex()) {
-                        val existingCh = database.chapterQueries.getChapterByUrl(ch.url).executeAsOneOrNull()
+                        val existingCh = database.chapterQueries.getChapterByMangaIdAndUrl(mangaRow.id, ch.url).executeAsOneOrNull()
                         if (existingCh == null) {
                             newCount++
                         }
@@ -788,7 +827,7 @@ class SqlDelightPanelRepository(
                     emptyList()
                 }
                 emit(results)
-            }
+            }.flowOn(Dispatchers.Default)
         }
 
         // Global search across all registered dynamic sources + local library
@@ -820,9 +859,9 @@ class SqlDelightPanelRepository(
                 } catch (_: Exception) {
                     emptyList()
                 }
-                val combined = (remoteResults + localResults).distinctBy { it.url }
+                val combined = (remoteResults + localResults).distinctBy { it.sourceId to it.url }
                 emit(combined)
-            }
+            }.flowOn(Dispatchers.Default)
         }
 
         return database.mangaQueries.getLibrary()
@@ -879,7 +918,11 @@ class SqlDelightPanelRepository(
 
     override suspend fun toggleFavorite(manga: SourceManga, isFavorite: Boolean) {
         withContext(Dispatchers.Default) {
-            val existing = database.mangaQueries.getMangaByUrl(manga.url).executeAsOneOrNull()
+            val existing = if (manga.sourceId != 0L) {
+                database.mangaQueries.getMangaBySourceAndUrl(manga.sourceId, manga.url).executeAsOneOrNull()
+            } else {
+                database.mangaQueries.getMangaByUrl(manga.url).executeAsOneOrNull()
+            }
             val preservedSourceId = existing?.source_id?.takeIf { it != 0L } ?: manga.sourceId
             insertOrUpdateMangaInternal(manga, sourceId = preservedSourceId, forceFavorite = isFavorite)
             if (!isFavorite) {
@@ -902,12 +945,22 @@ class SqlDelightPanelRepository(
             val wasAlreadyRead = existing?.read == 1L
             val finalRead = wasAlreadyRead || isRead
             val now = currentTimeMillis()
-            database.chapterQueries.updateChapterProgress(
-                read = if (finalRead) 1L else 0L,
-                lastPageRead = page.toLong().coerceAtLeast(0L),
-                lastModifiedAt = now,
-                url = chapterUrl
-            )
+            if (existing != null) {
+                database.chapterQueries.updateChapterProgressByMangaIdAndUrl(
+                    read = if (finalRead) 1L else 0L,
+                    lastPageRead = page.toLong().coerceAtLeast(0L),
+                    lastModifiedAt = now,
+                    mangaId = existing.manga_id,
+                    url = chapterUrl
+                )
+            } else {
+                database.chapterQueries.updateChapterProgress(
+                    read = if (finalRead) 1L else 0L,
+                    lastPageRead = page.toLong().coerceAtLeast(0L),
+                    lastModifiedAt = now,
+                    url = chapterUrl
+                )
+            }
             if (existing != null && !wasAlreadyRead) {
                 database.historyQueries.upsertHistory(
                     chapterId = existing.id,
@@ -964,12 +1017,23 @@ class SqlDelightPanelRepository(
             val readFlag = if (isRead) 1L else 0L
             database.transaction {
                 chapterUrls.forEach { url ->
-                    database.chapterQueries.updateChapterProgress(
-                        read = readFlag,
-                        lastPageRead = 0L,
-                        lastModifiedAt = now,
-                        url = url
-                    )
+                    val existing = database.chapterQueries.getChapterByUrl(url).executeAsOneOrNull()
+                    if (existing != null) {
+                        database.chapterQueries.updateChapterProgressByMangaIdAndUrl(
+                            read = readFlag,
+                            lastPageRead = 0L,
+                            lastModifiedAt = now,
+                            mangaId = existing.manga_id,
+                            url = url
+                        )
+                    } else {
+                        database.chapterQueries.updateChapterProgress(
+                            read = readFlag,
+                            lastPageRead = 0L,
+                            lastModifiedAt = now,
+                            url = url
+                        )
+                    }
                 }
             }
             if (isRead) {
@@ -996,10 +1060,19 @@ class SqlDelightPanelRepository(
 
     override suspend fun setChapterBookmark(chapterUrl: String, isBookmarked: Boolean) {
         withContext(Dispatchers.Default) {
-            database.chapterQueries.setChapterBookmark(
-                bookmark = if (isBookmarked) 1L else 0L,
-                url = chapterUrl
-            )
+            val existing = database.chapterQueries.getChapterByUrl(chapterUrl).executeAsOneOrNull()
+            if (existing != null) {
+                database.chapterQueries.setChapterBookmarkByMangaIdAndUrl(
+                    bookmark = if (isBookmarked) 1L else 0L,
+                    mangaId = existing.manga_id,
+                    url = chapterUrl
+                )
+            } else {
+                database.chapterQueries.setChapterBookmark(
+                    bookmark = if (isBookmarked) 1L else 0L,
+                    url = chapterUrl
+                )
+            }
         }
     }
 
@@ -1040,7 +1113,6 @@ class SqlDelightPanelRepository(
                 forceFavorite = null
             )
             val existingChapter = database.chapterQueries.getChapterByMangaIdAndUrl(mangaId, chapterUrl).executeAsOneOrNull()
-                ?: database.chapterQueries.getChapterByUrl(chapterUrl).executeAsOneOrNull()
 
             val mergedRead = when (isRead) {
                 true -> 1L
@@ -1075,7 +1147,10 @@ class SqlDelightPanelRepository(
             )
 
             if (readAt != null && readAt > 0L) {
-                val targetChapter = database.chapterQueries.getChapterByUrl(chapterUrl).executeAsOneOrNull()
+                val targetChapter = database.chapterQueries.getChapterByMangaIdAndUrl(
+                    existingChapter?.manga_id ?: mangaId,
+                    chapterUrl
+                ).executeAsOneOrNull()
                 if (targetChapter != null) {
                     database.historyQueries.upsertHistory(
                         chapterId = targetChapter.id,
