@@ -68,7 +68,10 @@ class AntiBotChallengeManager(
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (
+                    @Suppress("TooGenericExceptionCaught")
+                    e: Exception
+                ) {
                     silentResult = HeadlessSolverResult(
                         success = false,
                         isInteractiveChallengeRequired = true,
