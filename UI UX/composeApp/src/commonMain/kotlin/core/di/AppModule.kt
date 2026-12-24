@@ -30,7 +30,9 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 
 internal fun HttpClientConfig<*>.configureAppHttpClient() {
     install(HttpTimeout) {
@@ -40,9 +42,13 @@ internal fun HttpClientConfig<*>.configureAppHttpClient() {
     }
     install(HttpRequestRetry) {
         maxRetries = 2
-        retryOnServerErrors(maxRetries = 2)
+        // Do not retry 503 (often a Cloudflare challenge that JsBridge must solve) or 429 (handled via Retry-After/cooldown).
+        retryIf(maxRetries = 2) { _, response ->
+            val code = response.status.value
+            code in 500..599 && code != HttpStatusCode.ServiceUnavailable.value
+        }
         retryOnException(maxRetries = 2, retryOnTimeout = true)
-        exponentialDelay(base = 2.0, maxDelayMs = 4_000L)
+        exponentialDelay(base = 2.0, maxDelayMs = 4_000L, respectRetryAfterHeader = true)
     }
     defaultRequest {
         header(HttpHeaders.UserAgent, "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
@@ -55,7 +61,7 @@ val appModule = module {
         HttpClient {
             configureAppHttpClient()
         }
-    }
+    } onClose { it?.close() }
     single { PanelDatabase(get<DatabaseDriverFactory>().createDriver()) }
     single {
         DownloadManager(

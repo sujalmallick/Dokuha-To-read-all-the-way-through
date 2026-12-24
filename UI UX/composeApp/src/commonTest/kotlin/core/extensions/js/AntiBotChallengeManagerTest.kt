@@ -171,4 +171,33 @@ class AntiBotChallengeManagerTest {
         assertEquals("turnstile_solved_token", result.cookies["cf_clearance"])
         assertNull(manager.activeChallenge.value)
     }
+
+    @Test
+    fun testConcurrentChallengesQueueWithoutOverwriting() = runBlocking {
+        val manager = AntiBotChallengeManager()
+
+        val firstDeferred = async { manager.resolveChallenge("https://site-a.example/page", "UA") }
+        kotlinx.coroutines.yield()
+        val secondDeferred = async { manager.resolveChallenge("https://site-b.example/page", "UA") }
+        kotlinx.coroutines.yield()
+
+        val first = manager.activeChallenge.value
+        assertNotNull(first)
+        assertEquals("site-a.example", first.domain)
+
+        first.onCompleted(AntiBotResolutionResult(success = true, cookies = mapOf("cf_clearance" to "token-a")))
+        val firstResult = firstDeferred.await()
+        assertTrue(firstResult.success)
+        assertEquals("token-a", firstResult.cookies["cf_clearance"])
+
+        val second = manager.activeChallenge.value
+        assertNotNull(second)
+        assertEquals("site-b.example", second.domain)
+
+        second.onCompleted(AntiBotResolutionResult(success = true, cookies = mapOf("cf_clearance" to "token-b")))
+        val secondResult = secondDeferred.await()
+        assertTrue(secondResult.success)
+        assertEquals("token-b", secondResult.cookies["cf_clearance"])
+        assertNull(manager.activeChallenge.value)
+    }
 }

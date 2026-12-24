@@ -43,7 +43,7 @@ class AppHttpClientTest {
         val engine = MockEngine {
             attempts++
             if (attempts < 3) {
-                respond("unavailable", HttpStatusCode.ServiceUnavailable)
+                respond("bad gateway", HttpStatusCode.BadGateway)
             } else {
                 respond("recovered", HttpStatusCode.OK)
             }
@@ -55,6 +55,23 @@ class AppHttpClientTest {
         val response = client.get("https://example.com/flaky")
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(3, attempts)
+        client.close()
+    }
+
+    @Test
+    fun configureAppHttpClientDoesNotRetryOn503() = runTest {
+        var attempts = 0
+        val engine = MockEngine {
+            attempts++
+            respond("challenge", HttpStatusCode.ServiceUnavailable)
+        }
+        val client = HttpClient(engine) {
+            configureAppHttpClient()
+        }
+
+        val response = client.get("https://example.com/challenge")
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        assertEquals(1, attempts)
         client.close()
     }
 
