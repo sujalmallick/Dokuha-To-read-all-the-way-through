@@ -84,6 +84,14 @@ import core.extensions.js.ExtensionType
 import core.extensions.isNewerVersion
 import core.extensions.js.JsExtensionManifest
 import core.extensions.model.ExtensionEcosystem
+import core.extensions.resolveExtensionIconUrl
+import core.extensions.js.CloudflareChallengeHeuristics
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import data.extension.DefaultExtensionRepository
 import data.extension.ExtensionItem
 import data.extension.ExtensionRepository
@@ -172,6 +180,7 @@ class ExtensionsScreen : Screen {
                         status = if (hasUpdate) ExtensionStatus.UPDATE_AVAILABLE else ExtensionStatus.INSTALLED,
                         updateVersion = if (hasUpdate) catalogMatch?.version else null,
                         iconColorHex = brandColorFor(inst.name),
+                        iconUrl = resolveExtensionIconUrl(inst.iconUrl, inst.baseUrl, null),
                         description = "Installed extension for reading ${if (inst.type == ExtensionType.NOVEL) "web novels" else "manga & comics"} from ${inst.name}.",
                         sources = listOf(
                             ExtensionSourceInfo(
@@ -208,6 +217,7 @@ class ExtensionsScreen : Screen {
                         repoUrl = avail.repoBaseUrl,
                         status = ExtensionStatus.AVAILABLE,
                         iconColorHex = brandColorFor(avail.name),
+                        iconUrl = resolveExtensionIconUrl(avail.iconUrl, avail.baseUrl, avail.repoBaseUrl),
                         description = "Community extension for ${if (avail.type == ExtensionType.NOVEL) "web novels" else "manga"} from ${avail.name}.",
                         sources = listOf(
                             ExtensionSourceInfo(
@@ -1020,6 +1030,32 @@ private fun ExtensionCardItem(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    val resolvedIcon = extension.iconUrl
+                    if (!resolvedIcon.isNullOrBlank()) {
+                        val context = LocalPlatformContext.current
+                        val refererBase = extension.sources.firstOrNull()?.baseUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
+                        val iconRequest = remember(context, resolvedIcon, refererBase) {
+                            ImageRequest.Builder(context)
+                                .data(resolvedIcon)
+                                .crossfade(true)
+                                .apply {
+                                    val headers = NetworkHeaders.Builder().apply {
+                                        add("User-Agent", CloudflareChallengeHeuristics.defaultReaderUserAgent())
+                                        if (refererBase != null) {
+                                            add("Referer", refererBase)
+                                        }
+                                    }.build()
+                                    httpHeaders(headers)
+                                }
+                                .build()
+                        }
+                        AsyncImage(
+                            model = iconRequest,
+                            contentDescription = "${extension.name} icon",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(14.dp))

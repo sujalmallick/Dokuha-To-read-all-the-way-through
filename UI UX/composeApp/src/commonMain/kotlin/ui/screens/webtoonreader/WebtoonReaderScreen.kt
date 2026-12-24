@@ -3,6 +3,7 @@ package ui.screens.webtoonreader
 import core.util.runSuspendCatching
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -308,6 +309,7 @@ data class WebtoonReaderScreen(
                 titleKey = resolvedTitleKey,
                 readerPrefsRepository = readerPrefsRepository,
                 onOpenSettings = { isSettingsOpen = true },
+                isSettingsOpen = isSettingsOpen,
                 isBookmarked = isCurrentBookmarked,
                 onToggleBookmark = {
                     val next = !isCurrentBookmarked
@@ -431,6 +433,7 @@ fun WebtoonReaderScreenContent(
     titleKey: String? = null,
     readerPrefsRepository: ReaderPrefsRepository? = null,
     onOpenSettings: () -> Unit = {},
+    isSettingsOpen: Boolean = false,
     isBookmarked: Boolean = false,
     onToggleBookmark: (() -> Unit)? = null,
     onRetryPages: () -> Unit = {},
@@ -498,10 +501,33 @@ fun WebtoonReaderScreenContent(
     }
 
     var areControlsVisible by remember { mutableStateOf(true) }
+    var isDraggingScrollbar by remember { mutableStateOf(false) }
+    var controlsInteractionTick by remember { mutableIntStateOf(0) }
 
     var isAutoscrollActive by remember { mutableStateOf(false) }
     var autoscrollSpeed by remember { mutableFloatStateOf(1f) }
     var isAutoscrollPausedByTouch by remember { mutableStateOf(false) }
+
+    // Auto-hide reader controls after brief inactivity when not interacting with sheets/scrollbar/autoscroll
+    LaunchedEffect(
+        areControlsVisible,
+        isSettingsOpen,
+        isDraggingScrollbar,
+        isAutoscrollActive,
+        controlsInteractionTick
+    ) {
+        if (
+            shouldAutoHideReaderControls(
+                areControlsVisible = areControlsVisible,
+                isSettingsOpen = isSettingsOpen,
+                isDraggingScrollbar = isDraggingScrollbar,
+                isAutoscrollActive = isAutoscrollActive
+            )
+        ) {
+            kotlinx.coroutines.delay(READER_CONTROLS_AUTO_HIDE_MS)
+            areControlsVisible = false
+        }
+    }
 
     // Clean up autoscroll when leaving screen or changing chapter
     DisposableEffect(chapterUrl) {
@@ -1095,6 +1121,10 @@ fun WebtoonReaderScreenContent(
                         WebtoonVerticalScrollbar(
                             listState = listState,
                             isControlsVisible = areControlsVisible,
+                            onDraggingChanged = { dragging ->
+                                isDraggingScrollbar = dragging
+                                if (dragging) controlsInteractionTick++
+                            },
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .fillMaxHeight()
@@ -1433,6 +1463,7 @@ fun WebtoonReaderScreenContent(
                         tint = if (navConfig.leftEnabled) barContent else barContent.copy(alpha = 0.28f),
                         modifier = Modifier.requiredSize(48.dp),
                         onClick = {
+                            controlsInteractionTick++
                             if (navConfig.leftEnabled) {
                                 if (navConfig.leftIsNext) safeNextChapter() else safePreviousChapter()
                             }
@@ -1449,6 +1480,7 @@ fun WebtoonReaderScreenContent(
                             GlassSlider(
                                 value = sliderValue,
                                 onValueChange = { rawFraction ->
+                                    controlsInteractionTick++
                                     val logicalFraction = mapReaderSliderFraction(rawFraction, isRtl = isRtl)
                                     coroutineScope.launch {
                                         val maxIdx = if (isDualSpreadActive) (spreads.size - 1).coerceAtLeast(0) else (displayPages.size - 1).coerceAtLeast(0)
@@ -1482,6 +1514,7 @@ fun WebtoonReaderScreenContent(
                         tint = if (navConfig.rightEnabled) barContent else barContent.copy(alpha = 0.28f),
                         modifier = Modifier.requiredSize(48.dp),
                         onClick = {
+                            controlsInteractionTick++
                             if (navConfig.rightEnabled) {
                                 if (navConfig.rightIsNext) safeNextChapter() else safePreviousChapter()
                             }
@@ -2186,6 +2219,15 @@ internal fun shouldAutoReturnOnTopScroll(
         upwardScrollDeltaY >= 60f
 }
 
+internal const val READER_CONTROLS_AUTO_HIDE_MS = 3_500L
+
+internal fun shouldAutoHideReaderControls(
+    areControlsVisible: Boolean,
+    isSettingsOpen: Boolean,
+    isDraggingScrollbar: Boolean,
+    isAutoscrollActive: Boolean
+): Boolean = areControlsVisible && !isSettingsOpen && !isDraggingScrollbar && !isAutoscrollActive
+
 internal data class WebtoonScrollbarMetrics(
     val thumbSizeFraction: Float,
     val thumbOffsetFraction: Float
@@ -2216,10 +2258,25 @@ internal fun computeWebtoonScrollbarMetrics(
     )
 }
 
+/**
+ * Maps a normalized scrollbar drag/tap fraction [0f..1f] to a LazyColumn target index
+ * using the same scrollable-range basis as [computeWebtoonScrollbarMetrics].
+ */
+internal fun computeWebtoonScrollTargetIndex(
+    trackFraction: Float,
+    visibleItemsCount: Int,
+    totalItemsCount: Int
+): Int {
+    if (totalItemsCount <= 0) return 0
+    val maxFirstIndex = (totalItemsCount - visibleItemsCount.coerceAtLeast(1)).coerceAtLeast(0)
+    return (trackFraction.coerceIn(0f, 1f) * maxFirstIndex).roundToInt().coerceIn(0, maxFirstIndex)
+}
+
 @Composable
 private fun WebtoonVerticalScrollbar(
     listState: LazyListState,
     isControlsVisible: Boolean,
+    onDraggingChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val metrics by remember(listState) {
@@ -2241,12 +2298,14 @@ private fun WebtoonVerticalScrollbar(
     var isDraggingBar by remember { mutableStateOf(false) }
     val isScrolling = listState.isScrollInProgress || isDraggingBar
     val alpha by animateFloatAsState(
-        targetValue = if (isScrolling || isControlsVisible) 0.95f else 0.45f
+        targetValue = if (isScrolling || isControlsVisible) 0.95f else 0.22f,
+        animationSpec = tween(durationMillis = if (isScrolling || isControlsVisible) 150 else 280)
     )
+    val tokens = LocalGlassTokens.current
     val thumbColor = if (isScrolling) {
         MaterialTheme.colorScheme.primary
     } else {
-        Color.White.copy(alpha = 0.78f)
+        tokens.subtextOnGlass.copy(alpha = 0.80f)
     }
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -2267,10 +2326,15 @@ private fun WebtoonVerticalScrollbar(
         val thumbOffsetPx = (maxOffsetPx * normalizedProgress).roundToInt()
 
         fun scrollToTrackY(yPx: Float) {
-            val total = listState.layoutInfo.totalItemsCount
+            val layoutInfo = listState.layoutInfo
+            val total = layoutInfo.totalItemsCount
             if (total <= 0) return
             val fraction = ((yPx - thumbHeightPx / 2f) / maxOffsetPx).coerceIn(0f, 1f)
-            val targetIdx = (fraction * (total - 1)).roundToInt().coerceIn(0, total - 1)
+            val targetIdx = computeWebtoonScrollTargetIndex(
+                trackFraction = fraction,
+                visibleItemsCount = layoutInfo.visibleItemsInfo.size,
+                totalItemsCount = total
+            )
             scope.launch {
                 listState.scrollToItem(targetIdx)
             }
@@ -2288,10 +2352,17 @@ private fun WebtoonVerticalScrollbar(
                     detectVerticalDragGestures(
                         onDragStart = { offset ->
                             isDraggingBar = true
+                            onDraggingChanged(true)
                             scrollToTrackY(offset.y)
                         },
-                        onDragEnd = { isDraggingBar = false },
-                        onDragCancel = { isDraggingBar = false },
+                        onDragEnd = {
+                            isDraggingBar = false
+                            onDraggingChanged(false)
+                        },
+                        onDragCancel = {
+                            isDraggingBar = false
+                            onDraggingChanged(false)
+                        },
                         onVerticalDrag = { change, _ ->
                             change.consume()
                             scrollToTrackY(change.position.y)
@@ -2305,7 +2376,7 @@ private fun WebtoonVerticalScrollbar(
                     .width(6.dp)
                     .fillMaxHeight()
                     .clip(CapsuleShape)
-                    .background(Color.White.copy(alpha = 0.14f))
+                    .background(tokens.borderMid)
             ) {
                 Box(
                     modifier = Modifier
