@@ -10,12 +10,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -62,6 +64,8 @@ import ui.components.glass.GlassStyle
 import ui.components.glass.GlassSurface
 import ui.glass.GlassQuality
 import ui.glass.GlassSurfaceContext
+import ui.glass.glassSource
+import ui.glass.rememberPanelGlassState
 import ui.theme.LocalGlassTokens
 import ui.theme.PanelTheme
 
@@ -139,6 +143,8 @@ fun ProfileScreenContent(
     onUpdateProfileWithAvatar: ((String, Long, String) -> Unit)? = null
 ) {
     val scrollState = rememberLazyListState()
+    val glassState = rememberPanelGlassState()
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     var isEditSheetVisible by rememberSaveable { mutableStateOf(false) }
     val tokens = LocalGlassTokens.current
 
@@ -155,10 +161,10 @@ fun ProfileScreenContent(
             state = scrollState,
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
+                .glassSource(glassState)
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = PaddingValues(top = 64.dp, bottom = 48.dp)
+            contentPadding = PaddingValues(top = statusBarTop + 64.dp, bottom = 48.dp)
         ) {
             // Profile Header (Avatar + Name + Tenure + Glass Edit Button)
             item {
@@ -346,14 +352,15 @@ fun ProfileScreenContent(
             }
         }
 
-        // Collapsing Lens Glass Top Bar with Circular Back Button
+        // Progressive Scroll-Edge Top Bar (Tachimanga / Aidoku style, no hard box)
         val scrollOffset = scrollState.firstVisibleItemScrollOffset.toFloat() +
             (scrollState.firstVisibleItemIndex * 100f)
 
         GlassCollapsingTopBar(
             title = profile.name,
             onBack = onBack,
-            scrollOffset = scrollOffset
+            scrollOffset = scrollOffset,
+            glassState = glassState
         )
 
         // Glass Edit Profile Sheet

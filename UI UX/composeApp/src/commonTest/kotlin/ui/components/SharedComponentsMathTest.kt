@@ -70,4 +70,14 @@ class SharedComponentsMathTest {
         assertEquals(0.5f, computeCollapseProgress(scrollOffset = 30f, collapseThreshold = 60f))
         assertEquals(1f, computeCollapseProgress(scrollOffset = 180f, collapseThreshold = 60f))
     }
+
+    @Test
+    fun computeCollapsedTitleAlpha_fadesInSmoothlyAfterScrollStart() {
+        assertEquals(0f, computeCollapsedTitleAlpha(0f))
+        assertEquals(0f, computeCollapsedTitleAlpha(0.15f))
+        assertTrue(computeCollapsedTitleAlpha(0.5f) in 0.35f..0.45f)
+        assertEquals(1f, computeCollapsedTitleAlpha(1f))
+        assertEquals(1f, computeCollapsedTitleAlpha(2f))
+        assertEquals(0f, computeCollapsedTitleAlpha(-1f))
+    }
 }

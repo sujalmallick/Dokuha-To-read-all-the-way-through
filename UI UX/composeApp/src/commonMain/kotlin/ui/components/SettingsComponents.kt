@@ -67,8 +67,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,9 +90,13 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 import ui.components.glass.GlassDialog
 import ui.components.glass.GlassStyle
 import ui.components.glass.GlassSurface
+import ui.glass.GlassQuality
 import ui.glass.GlassSurfaceContext
 import ui.glass.GlassVariant
+import ui.glass.LocalReduceGlass
+import ui.glass.PanelGlassState
 import ui.glass.glassSurface
+import ui.glass.internal.liquid
 import ui.theme.LocalGlassTokens
 import ui.motion.rememberControlThumbSpring
 import ui.motion.rememberSegmentedIndicatorSpring
@@ -821,69 +828,137 @@ internal fun computeCollapseProgress(
 }
 
 /**
- * Top bar that fades in lens glass as the large title collapses on scroll.
+ * Computes title opacity so the collapsed inline title fades in cleanly after scrolling starts
+ * instead of ghosting over top content on the first pixels of scroll.
+ */
+internal fun computeCollapsedTitleAlpha(collapseProgress: Float): Float =
+    ((collapseProgress.coerceIn(0f, 1f) - 0.15f) / 0.85f).coerceIn(0f, 1f)
+
+/**
+ * Top bar inspired by iOS 26 / Tachimanga / Aidoku scroll-edge headers:
+ * standalone floating circular back button with a borderless, progressive vertical
+ * blur + background fade scrim (zero hard box or bottom cut edge).
  */
 @Composable
 fun GlassCollapsingTopBar(
     title: String,
     onBack: () -> Unit,
-    scrollOffset: Float, // 0f (expanded) .. 1f (collapsed)
+    scrollOffset: Float, // 0f (expanded) .. collapseThreshold (collapsed)
     modifier: Modifier = Modifier,
     collapseThreshold: Float = 60f,
+    glassState: PanelGlassState? = null,
     trailingActions: @Composable () -> Unit = {}
 ) {
     val collapseProgress = computeCollapseProgress(scrollOffset, collapseThreshold)
+    val titleAlpha = computeCollapsedTitleAlpha(collapseProgress)
+    val bgColor = MaterialTheme.colorScheme.background
+    val reduceGlass = LocalReduceGlass.current
+    val fadeMaskBrush = remember {
+        Brush.verticalGradient(
+            0.00f to Color.White,
+            0.55f to Color.White,
+            0.82f to Color.White.copy(alpha = 0.45f),
+            1.00f to Color.Transparent
+        )
+    }
+    val scrimBrush = remember(bgColor) {
+        Brush.verticalGradient(
+            0.00f to bgColor.copy(alpha = 0.94f),
+            0.52f to bgColor.copy(alpha = 0.82f),
+            0.80f to bgColor.copy(alpha = 0.40f),
+            1.00f to Color.Transparent
+        )
+    }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
             .height(IntrinsicSize.Min)
     ) {
-        // Collapsed Glass Background surface (fades in via graphicsLayer)
-        GlassSurface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .heightIn(min = 56.dp)
-                .graphicsLayer { alpha = collapseProgress },
-            shape = RoundedCornerShape(0.dp),
-            style = GlassStyle.REGULAR,
-            context = GlassSurfaceContext.SCROLLING_LIST
-        ) {}
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Circular Lens Glass Back Button
-            PanelCircleIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                size = 38.dp,
-                iconSize = 18.dp,
-                onClick = onBack
-            )
-
-            // Collapsed title centered in bar
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        // Edge-to-edge progressive blur + soft vertical fade covering the status bar down
+        // through a 24dp feather zone below the control row (no rectangular box or border).
+        if (collapseProgress > 0.001f) {
+            val useBackdropBlur = !reduceGlass &&
+                glassState != null &&
+                glassState.quality != GlassQuality.REDUCED
+            val baseBackdropModifier = Modifier
+                .matchParentSize()
+                .graphicsLayer {
+                    alpha = collapseProgress
+                    if (useBackdropBlur) {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }
+                }
+            val blurModifier = if (useBackdropBlur && glassState != null) {
+                try {
+                    baseBackdropModifier
+                        .liquid(glassState.liquidState) {
+                            this.frost = (12f * collapseProgress).dp
+                            this.refraction = 0f
+                            this.curve = 0f
+                            this.edge = 0f
+                            this.dispersion = 0f
+                            this.saturation = 1.05f
+                            this.contrast = 1.0f
+                            this.tint = Color.Transparent
+                            this.shape = RoundedCornerShape(0.dp)
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(brush = fadeMaskBrush, blendMode = BlendMode.DstIn)
+                        }
+                } catch (_: Throwable) {
+                    baseBackdropModifier
+                }
+            } else {
+                baseBackdropModifier
+            }
+            Box(modifier = blurModifier)
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
+                    .matchParentSize()
                     .graphicsLayer { alpha = collapseProgress }
+                    .background(scrimBrush)
             )
+        }
 
-            trailingActions()
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Floating circular lens-glass back button
+                PanelCircleIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    size = 40.dp,
+                    iconSize = 18.dp,
+                    onClick = onBack
+                )
+
+                // Collapsed inline title aligned cleanly between controls (no card bleed-through)
+                Text(
+                    text = title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                        .graphicsLayer { alpha = titleAlpha }
+                )
+
+                trailingActions()
+            }
+            // Extra feather space so the progressive blur/scrim dissolves smoothly past the title row
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
