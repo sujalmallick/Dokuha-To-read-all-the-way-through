@@ -239,18 +239,16 @@ class ExtensionManager(
                             val contentLength = response.contentLength()
                             if (contentLength != null && contentLength > ExtensionRepoValidator.MAX_RESPONSE_BYTES) {
                                 AppLogger.w("ExtensionManager", "Skipping oversized repo response ($contentLength bytes) from $fullUrl")
-                                continue
-                            }
-                            val body = response.bodyAsText()
-                            if (body.length > ExtensionRepoValidator.MAX_RESPONSE_BYTES) {
-                                AppLogger.w("ExtensionManager", "Skipping oversized repo body (${body.length} chars) from $fullUrl")
-                                continue
-                            }
-                            if (body.isNotBlank()) {
-                                val parsed = catalogParser.parseCatalog(body, repoUrl)
-                                if (parsed.isNotEmpty()) {
-                                    AppLogger.d("ExtensionManager", "Discovered ${parsed.size} extensions from repo endpoint")
-                                    items.addAll(parsed)
+                            } else {
+                                val body = response.bodyAsText()
+                                if (body.length > ExtensionRepoValidator.MAX_RESPONSE_BYTES) {
+                                    AppLogger.w("ExtensionManager", "Skipping oversized repo body (${body.length} chars) from $fullUrl")
+                                } else if (body.isNotBlank()) {
+                                    val parsed = catalogParser.parseCatalog(body, repoUrl)
+                                    if (parsed.isNotEmpty()) {
+                                        AppLogger.d("ExtensionManager", "Discovered ${parsed.size} extensions from repo endpoint")
+                                        items.addAll(parsed)
+                                    }
                                 }
                             }
                         }
@@ -526,74 +524,74 @@ class ExtensionManager(
                     activeSources.update { it + (manifest.id to adapter) }
                     panelRepository?.registerSource(adapter)
                 }
-                ExtensionEcosystem.CUSTOM -> {
-                    // Auto-detect based on script tokens
-                    when {
-                        manifest.script.contains("DefaultExtension") || manifest.script.contains("MProvider") -> {
-                            val numericId = manifest.id.toLongOrNull() ?: ((manifest.id.hashCode().toLong() and 0x7FFFFFFF) + 10_000L)
-                            val mManifest = MangayomiManifest(
-                                id = numericId,
-                                name = manifest.name,
-                                baseUrl = manifest.baseUrl,
-                                lang = manifest.lang,
-                                version = manifest.version,
-                                isNovel = manifest.type == ExtensionType.NOVEL,
-                                isNsfw = manifest.isNsfw,
-                                script = manifest.script,
-                                iconUrl = manifest.iconUrl
-                            )
-                            val adapter = MangayomiSourceAdapter(mManifest, enginePool, bridge)
-                            activeSources.update { it + (manifest.id to adapter) }
-                            panelRepository?.registerSource(adapter)
-                        }
-                        manifest.script.contains("module.exports") -> {
-                            val lnManifest = LNReaderManifest(
-                                id = manifest.id,
-                                name = manifest.name,
-                                site = manifest.baseUrl,
-                                lang = manifest.lang,
-                                version = manifest.version,
-                                script = manifest.script,
-                                iconUrl = manifest.iconUrl
-                            )
-                            val adapter = LNReaderSourceAdapter(lnManifest, enginePool, bridge)
-                            activeSources.update { it + (manifest.id to adapter) }
-                            panelRepository?.registerSource(adapter)
-                        }
-                        manifest.script.contains("globalThis.Sources") || manifest.script.contains("Sources[") -> {
-                            val pbManifest = PaperbackManifest(
-                                id = manifest.id,
-                                name = manifest.name,
-                                websiteBaseURL = manifest.baseUrl,
-                                language = manifest.lang,
-                                version = manifest.version,
-                                contentRating = if (manifest.isNsfw) "ADULT" else "EVERYONE",
-                                script = manifest.script,
-                                iconUrl = manifest.iconUrl
-                            )
-                            val adapter = PaperbackSourceAdapter(pbManifest, enginePool, bridge, isV9 = false)
-                            activeSources.update { it + (manifest.id to adapter) }
-                            panelRepository?.registerSource(adapter)
-                        }
-                        else -> {
-                            val engine = JsEngine()
-                            val source = JsExtensionSource(manifest = manifest, engine = engine, bridge = bridge)
-                            try {
-                                source.initialize()
-                                activeSources.update { it + (manifest.id to source) }
-                                panelRepository?.registerSource(source)
-                            } catch (e: Throwable) {
-                                source.close()
-                                throw e
-                            }
-                        }
-                    }
-                }
+                ExtensionEcosystem.CUSTOM -> registerCustomSource(manifest)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             AppLogger.w("ExtensionManager", "Failed to initialize source ${manifest.id}: ${e::class.simpleName}")
+        }
+    }
+
+    private suspend fun registerCustomSource(manifest: JsExtensionManifest) {
+        when {
+            manifest.script.contains("DefaultExtension") || manifest.script.contains("MProvider") -> {
+                val numericId = manifest.id.toLongOrNull() ?: ((manifest.id.hashCode().toLong() and 0x7FFFFFFF) + 10_000L)
+                val mManifest = MangayomiManifest(
+                    id = numericId,
+                    name = manifest.name,
+                    baseUrl = manifest.baseUrl,
+                    lang = manifest.lang,
+                    version = manifest.version,
+                    isNovel = manifest.type == ExtensionType.NOVEL,
+                    isNsfw = manifest.isNsfw,
+                    script = manifest.script,
+                    iconUrl = manifest.iconUrl
+                )
+                val adapter = MangayomiSourceAdapter(mManifest, enginePool, bridge)
+                activeSources.update { it + (manifest.id to adapter) }
+                panelRepository?.registerSource(adapter)
+            }
+            manifest.script.contains("module.exports") -> {
+                val lnManifest = LNReaderManifest(
+                    id = manifest.id,
+                    name = manifest.name,
+                    site = manifest.baseUrl,
+                    lang = manifest.lang,
+                    version = manifest.version,
+                    script = manifest.script,
+                    iconUrl = manifest.iconUrl
+                )
+                val adapter = LNReaderSourceAdapter(lnManifest, enginePool, bridge)
+                activeSources.update { it + (manifest.id to adapter) }
+                panelRepository?.registerSource(adapter)
+            }
+            manifest.script.contains("globalThis.Sources") || manifest.script.contains("Sources[") -> {
+                val pbManifest = PaperbackManifest(
+                    id = manifest.id,
+                    name = manifest.name,
+                    websiteBaseURL = manifest.baseUrl,
+                    language = manifest.lang,
+                    version = manifest.version,
+                    contentRating = if (manifest.isNsfw) "ADULT" else "EVERYONE",
+                    script = manifest.script,
+                    iconUrl = manifest.iconUrl
+                )
+                val adapter = PaperbackSourceAdapter(pbManifest, enginePool, bridge, isV9 = false)
+                activeSources.update { it + (manifest.id to adapter) }
+                panelRepository?.registerSource(adapter)
+            }
+            else -> {
+                val engine = JsEngine()
+                val source = JsExtensionSource(manifest = manifest, engine = engine, bridge = bridge)
+                runCatching {
+                    source.initialize()
+                    activeSources.update { it + (manifest.id to source) }
+                    panelRepository?.registerSource(source)
+                }.onFailure {
+                    source.close()
+                }.getOrThrow()
+            }
         }
     }
 
