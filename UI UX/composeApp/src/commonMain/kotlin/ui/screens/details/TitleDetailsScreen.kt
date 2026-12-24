@@ -306,6 +306,11 @@ data class TitleDetailsScreen(
             onBack = { runGuardedNav { navigator.pop() } },
             onReadChapter = { chapter ->
                 runGuardedNav {
+                    // Record history eagerly on click so Library/Continue Reading updates immediately
+                    // even if the user navigates back before the reader finishes loading.
+                    scope.launchSafe("TitleDetailsScreen", onError = {}) {
+                        repository.recordHistory(chapter.url)
+                    }
                     val effectiveSourceId = manga?.sourceId?.takeIf { it != 0L }?.toString()
                         ?: sourceId
                         ?: initialSourceId.takeIf { it != 0L }?.toString()

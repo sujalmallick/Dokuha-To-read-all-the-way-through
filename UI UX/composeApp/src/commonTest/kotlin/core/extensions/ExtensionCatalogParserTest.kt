@@ -194,4 +194,33 @@ class ExtensionCatalogParserTest {
         assertEquals(0, parser.parseCatalog("[]", "https://example.com").size)
         assertEquals(0, parser.parseCatalog("not a json", "https://example.com").size)
     }
+
+    @Test
+    fun testResolveExtensionIconUrl_handlesRelativeProtocolAndFaviconFallback() {
+        assertEquals(
+            "https://asuracomic.net/favicon.ico",
+            resolveExtensionIconUrl(rawIconUrl = null, baseUrl = "https://asuracomic.net/series", repoBaseUrl = "https://repo.example.com")
+        )
+        assertEquals(
+            "https://cdn.example.com/logo.png",
+            resolveExtensionIconUrl(rawIconUrl = "//cdn.example.com/logo.png", baseUrl = "https://site.example.com", repoBaseUrl = null)
+        )
+        assertEquals(
+            "https://repo.example.com/icons/asura.png",
+            resolveExtensionIconUrl(rawIconUrl = "icons/asura.png", baseUrl = "https://asuracomic.net", repoBaseUrl = "https://repo.example.com/")
+        )
+        assertEquals(
+            "https://repo.example.com/assets/asura.png",
+            resolveExtensionIconUrl(rawIconUrl = "/assets/asura.png", baseUrl = "https://asuracomic.net", repoBaseUrl = "https://repo.example.com/sub/dir")
+        )
+        // Unsafe non-HTTP schemes are rejected and fall back to site favicon.
+        assertEquals(
+            "https://asuracomic.net/favicon.ico",
+            resolveExtensionIconUrl(rawIconUrl = "javascript:alert(1)", baseUrl = "https://asuracomic.net", repoBaseUrl = null)
+        )
+        assertEquals(
+            null,
+            resolveExtensionIconUrl(rawIconUrl = "data:image/png;base64,AAAA", baseUrl = null, repoBaseUrl = null)
+        )
+    }
 }

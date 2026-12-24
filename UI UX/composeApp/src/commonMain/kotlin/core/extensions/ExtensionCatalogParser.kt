@@ -36,11 +36,12 @@ class ExtensionCatalogParser(
                 manifest.sources.map { src ->
                     val base = src.websiteBaseURL ?: src.website ?: ""
                     val scriptUrl = "${repoBaseUrl.trimEnd('/')}/${src.id}/index.js"
-                    val iconUrl = if (src.icon.startsWith("http://") || src.icon.startsWith("https://")) {
-                        src.icon
-                    } else {
-                        "${repoBaseUrl.trimEnd('/')}/${src.id}/${src.icon.trimStart('/')}"
-                    }
+                    val repoScopedBase = "${repoBaseUrl.trimEnd('/')}/${src.id}"
+                    val iconUrl = resolveExtensionIconUrl(
+                        rawIconUrl = src.icon,
+                        baseUrl = base,
+                        repoBaseUrl = repoScopedBase
+                    )
                     ExtensionCatalogItem(
                         id = src.id,
                         name = src.name,
@@ -75,7 +76,11 @@ class ExtensionCatalogParser(
                             name = item.name,
                             baseUrl = item.site,
                             pkg = item.url,
-                            iconUrl = item.iconUrl?.takeIf { it.isNotBlank() },
+                            iconUrl = resolveExtensionIconUrl(
+                                rawIconUrl = item.iconUrl,
+                                baseUrl = item.site,
+                                repoBaseUrl = repoBaseUrl
+                            ),
                             version = item.version,
                             lang = item.lang,
                             type = ExtensionType.NOVEL,
@@ -102,7 +107,11 @@ class ExtensionCatalogParser(
                                 name = item.name,
                                 baseUrl = item.baseUrl,
                                 pkg = item.sourceCodeUrl,
-                                iconUrl = item.iconUrl.takeIf { it.isNotBlank() },
+                                iconUrl = resolveExtensionIconUrl(
+                                    rawIconUrl = item.iconUrl,
+                                    baseUrl = item.baseUrl,
+                                    repoBaseUrl = repoBaseUrl
+                                ),
                                 version = item.version,
                                 lang = item.lang,
                                 type = if (isNovel) ExtensionType.NOVEL else ExtensionType.COMIC,
@@ -121,7 +130,16 @@ class ExtensionCatalogParser(
             if (first.containsKey("pkg")) {
                 return try {
                     json.decodeFromJsonElement<List<ExtensionCatalogItem>>(root)
-                        .map { it.copy(repoBaseUrl = repoBaseUrl) }
+                        .map {
+                            it.copy(
+                                repoBaseUrl = repoBaseUrl,
+                                iconUrl = resolveExtensionIconUrl(
+                                    rawIconUrl = it.iconUrl,
+                                    baseUrl = it.baseUrl,
+                                    repoBaseUrl = repoBaseUrl
+                                )
+                            )
+                        }
                 } catch (_: Exception) {
                     emptyList()
                 }
@@ -129,5 +147,62 @@ class ExtensionCatalogParser(
         }
 
         return emptyList()
+    }
+}
+
+/**
+ * Normalizes an extension icon URL across Paperback, LNReader, Mangayomi, and native catalogs.
+ * Allows only http/https schemes, resolves protocol-relative and relative paths, and falls back
+ * to `https://<host>/favicon.ico` derived from [baseUrl] when [rawIconUrl] is missing.
+ */
+fun resolveExtensionIconUrl(
+    rawIconUrl: String?,
+    baseUrl: String?,
+    repoBaseUrl: String?
+): String? {
+    val trimmed = rawIconUrl?.trim().orEmpty()
+    val resolved = when {
+        trimmed.isEmpty() -> null
+        trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+        trimmed.startsWith("//") -> "https:$trimmed"
+        trimmed.contains("://") || trimmed.contains(':') -> {
+            // Reject unsafe/non-HTTP schemes (e.g., javascript:, data:, file:).
+            null
+        }
+        else -> {
+            val anchor = repoBaseUrl?.trim()?.takeIf { it.startsWith("http", ignoreCase = true) }
+                ?: baseUrl?.trim()?.takeIf { it.startsWith("http", ignoreCase = true) }
+            if (anchor == null) {
+                null
+            } else if (trimmed.startsWith("/")) {
+                val origin = extractOrigin(anchor)
+                origin?.let { "$it$trimmed" }
+            } else {
+                "${anchor.trimEnd('/')}/${trimmed.trimStart('/')}"
+            }
+        }
+    }
+    if (resolved != null) return resolved
+    return extractOrigin(baseUrl)?.let { "$it/favicon.ico" }
+}
+
+private fun extractOrigin(rawUrl: String?): String? {
+    val trimmed = rawUrl?.trim().orEmpty()
+    val schemeEnd = trimmed.indexOf("://")
+    val scheme = if (schemeEnd > 0) trimmed.substring(0, schemeEnd).lowercase() else ""
+    val host = if (scheme == "http" || scheme == "https") {
+        trimmed.substring(schemeEnd + 3)
+            .substringBefore('/')
+            .substringBefore('?')
+            .substringBefore('#')
+            .trim()
+    } else {
+        ""
+    }
+    return if (host.isNotBlank() && host.none { it.isWhitespace() || it == '@' }) {
+        "$scheme://$host"
+    } else {
+        null
     }
 }

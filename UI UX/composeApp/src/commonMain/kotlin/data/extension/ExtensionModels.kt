@@ -51,6 +51,7 @@ data class ExtensionItem(
     val installProgress: Float = 0f, // 0.0f .. 1.0f when INSTALLING
     val updateVersion: String? = null,
     val iconColorHex: Long = 0xFF38BDF8,
+    val iconUrl: String? = null,
     val description: String = "",
     val sources: List<ExtensionSourceInfo> = emptyList(),
     val repoFingerprint: String? = null,

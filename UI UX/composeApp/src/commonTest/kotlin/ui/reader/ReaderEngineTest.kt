@@ -12,12 +12,14 @@ import ui.screens.webtoonreader.ReaderTapZone
 import ui.screens.webtoonreader.ReaderTapZones
 import ui.screens.webtoonreader.TapAction
 import ui.screens.webtoonreader.computeReaderDecodeSize
+import ui.screens.webtoonreader.computeWebtoonScrollTargetIndex
 import ui.screens.webtoonreader.computeWebtoonScrollbarMetrics
 import ui.screens.webtoonreader.formatImageLoadError
 import ui.screens.webtoonreader.isReaderChapterFinished
 import ui.screens.webtoonreader.mapReaderSliderFraction
 import ui.screens.webtoonreader.resolveReaderBottomNav
 import ui.screens.webtoonreader.shouldAutoAdvanceOnBottomScroll
+import ui.screens.webtoonreader.shouldAutoHideReaderControls
 import ui.screens.webtoonreader.shouldResetReaderScroll
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -338,6 +340,28 @@ class ReaderEngineTest {
         )
         assertEquals(1.0f, fitsAll.thumbSizeFraction)
         assertEquals(0.0f, fitsAll.thumbOffsetFraction)
+
+        // Scrollbar drag target matches scrollable range (total - visible)
+        assertEquals(0, computeWebtoonScrollTargetIndex(0.0f, visibleItemsCount = 2, totalItemsCount = 10))
+        assertEquals(4, computeWebtoonScrollTargetIndex(0.5f, visibleItemsCount = 2, totalItemsCount = 10))
+        assertEquals(8, computeWebtoonScrollTargetIndex(1.0f, visibleItemsCount = 2, totalItemsCount = 10))
+        assertEquals(0, computeWebtoonScrollTargetIndex(1.0f, visibleItemsCount = 4, totalItemsCount = 4))
+    }
+
+    @Test
+    fun testShouldAutoHideReaderControls_onlyWhenVisibleAndIdle() {
+        assertTrue(
+            shouldAutoHideReaderControls(
+                areControlsVisible = true,
+                isSettingsOpen = false,
+                isDraggingScrollbar = false,
+                isAutoscrollActive = false
+            )
+        )
+        assertFalse(shouldAutoHideReaderControls(areControlsVisible = false, isSettingsOpen = false, isDraggingScrollbar = false, isAutoscrollActive = false))
+        assertFalse(shouldAutoHideReaderControls(areControlsVisible = true, isSettingsOpen = true, isDraggingScrollbar = false, isAutoscrollActive = false))
+        assertFalse(shouldAutoHideReaderControls(areControlsVisible = true, isSettingsOpen = false, isDraggingScrollbar = true, isAutoscrollActive = false))
+        assertFalse(shouldAutoHideReaderControls(areControlsVisible = true, isSettingsOpen = false, isDraggingScrollbar = false, isAutoscrollActive = true))
     }
 
     @Test
