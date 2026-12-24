@@ -206,8 +206,7 @@ class IosDownloadStorage(
 
     override fun isChapterDownloaded(chapterUrl: String): Boolean {
         val dir = findExistingChapterDir(chapterUrl) ?: return false
-        if (fileSystem.exists(dir / "novel.json")) return true
-        return getDownloadedPages(chapterUrl) != null
+        return fileSystem.exists(dir / "novel.json") || getDownloadedPages(chapterUrl) != null
     }
 
     override fun deleteChapter(chapterUrl: String): Boolean {
