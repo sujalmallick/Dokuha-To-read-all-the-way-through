@@ -65,14 +65,18 @@ class MangayomiSourceAdapter(
             engine.callFunction("extention.getDetail", url)
         }
         val json = try {
-            Json.parseToJsonElement(result).jsonObject
+            Json.parseToJsonElement(result) as? JsonObject
         } catch (_: Exception) {
+            null
+        }
+        if (json != null && json.isNotEmpty()) {
+            cachedDetailUrl = url
+            cachedDetailJson = json
+            cachedDetailTimestamp = now
+            json
+        } else {
             buildJsonObject {}
         }
-        cachedDetailUrl = url
-        cachedDetailJson = json
-        cachedDetailTimestamp = now
-        json
     }
 
     private suspend fun initEngine(engine: core.extensions.js.JsEngine) {
@@ -103,7 +107,7 @@ class MangayomiSourceAdapter(
     override suspend fun getMangaDetails(manga: SourceManga): SourceManga {
         val json = fetchOrGetDetail(manga.url)
         return manga.copy(
-            title = json["name"]?.jsonPrimitive?.content ?: manga.title,
+            title = json["name"]?.jsonPrimitive?.contentOrNull ?: manga.title,
             thumbnailUrl = json["imageUrl"]?.jsonPrimitive?.contentOrNull ?: manga.thumbnailUrl,
             description = json["description"]?.jsonPrimitive?.contentOrNull,
             author = json["author"]?.jsonPrimitive?.contentOrNull,
@@ -115,12 +119,12 @@ class MangayomiSourceAdapter(
 
     override suspend fun getChapterList(manga: SourceManga): List<SourceChapter> {
         val json = fetchOrGetDetail(manga.url)
-        val chapters = json["chapters"]?.jsonArray ?: return emptyList()
-        return chapters.map { el ->
-            val obj = el.jsonObject
+        val chapters = json["chapters"] as? JsonArray ?: return emptyList()
+        return chapters.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
             SourceChapter(
-                url = obj["url"]?.jsonPrimitive?.content ?: "",
-                name = obj["name"]?.jsonPrimitive?.content ?: "Chapter",
+                url = obj["url"]?.jsonPrimitive?.contentOrNull ?: "",
+                name = obj["name"]?.jsonPrimitive?.contentOrNull ?: "Chapter",
                 dateUpload = obj["dateUpload"]?.jsonPrimitive?.longOrNull ?: 0L,
                 chapterNumber = obj["chapterNumber"]?.jsonPrimitive?.floatOrNull ?: -1f,
                 scanlator = obj["scanlator"]?.jsonPrimitive?.contentOrNull

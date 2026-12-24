@@ -65,7 +65,7 @@ class LNReaderSourceAdapter(
         val res = engine.evaluate(script)
         val json = Json.parseToJsonElement(res).jsonObject
         manga.copy(
-            title = json["name"]?.jsonPrimitive?.content ?: manga.title,
+            title = json["name"]?.jsonPrimitive?.contentOrNull ?: manga.title,
             thumbnailUrl = json["cover"]?.jsonPrimitive?.contentOrNull ?: manga.thumbnailUrl,
             description = json["summary"]?.jsonPrimitive?.contentOrNull,
             author = json["author"]?.jsonPrimitive?.contentOrNull,
@@ -96,7 +96,11 @@ class LNReaderSourceAdapter(
                 } catch (_: Exception) {
                     "[]"
                 }
-                val pageArr = Json.parseToJsonElement(pageRes).jsonArray
+                val pageArr = (try {
+                    Json.parseToJsonElement(pageRes) as? JsonArray
+                } catch (_: Exception) {
+                    null
+                }) ?: JsonArray(emptyList())
                 if (pageArr.isEmpty()) {
                     hasMore = false
                 } else {
@@ -111,8 +115,8 @@ class LNReaderSourceAdapter(
     }
 
     private fun parseChapterObj(obj: JsonObject): SourceChapter = SourceChapter(
-        url = obj["path"]?.jsonPrimitive?.content ?: "",
-        name = obj["name"]?.jsonPrimitive?.content ?: "Chapter",
+        url = obj["path"]?.jsonPrimitive?.contentOrNull ?: "",
+        name = obj["name"]?.jsonPrimitive?.contentOrNull ?: "Chapter",
         chapterNumber = obj["chapterNumber"]?.jsonPrimitive?.floatOrNull ?: -1f,
         scanlator = obj["scanlator"]?.jsonPrimitive?.contentOrNull
     )
@@ -120,7 +124,11 @@ class LNReaderSourceAdapter(
     override suspend fun getChapterContent(chapter: SourceChapter): NovelContent = enginePool.withEngine(id, { initEngine(it) }) { engine ->
         val script = "JSON.stringify(await globalThis.__ln_instance.parseChapter(${Json.encodeToString(chapter.url)}))"
         val res = engine.evaluate(script)
-        val html = Json.parseToJsonElement(res).jsonPrimitive.content
+        val html = try {
+            Json.parseToJsonElement(res).jsonPrimitive.contentOrNull ?: ""
+        } catch (_: Exception) {
+            ""
+        }
         NovelContent(
             chapterUrl = chapter.url,
             title = chapter.name,

@@ -3,6 +3,8 @@ package core.extensions.paperback
 import core.extensions.js.JsBridge
 import core.extensions.js.JsEnginePool
 import core.source.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
@@ -29,6 +31,8 @@ class PaperbackSourceAdapter(
     private val bridge: JsBridge,
     val isV9: Boolean = false
 ) : ComicSource {
+
+    private val chapterToMangaId = MutableStateFlow<Map<String, String>>(emptyMap())
 
     override val id: Long = (manifest.id.hashCode().toLong() and 0x7FFFFFFF) + 30_000L
     override val name: String = manifest.name
@@ -139,8 +143,11 @@ class PaperbackSourceAdapter(
         val res = engine.evaluate(script)
         val json = Json.parseToJsonElement(res).jsonObject
         val info = json["mangaInfo"]?.jsonObject ?: json
-        val titles = info["titles"]?.jsonArray
-        val primaryTitle = titles?.firstOrNull()?.jsonPrimitive?.content ?: manga.title
+        val titles = info["titles"] as? JsonArray
+        val primaryTitle = titles?.firstOrNull()?.let { el ->
+            (el as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull
+                ?: el.jsonPrimitive.contentOrNull
+        } ?: manga.title
         manga.copy(
             title = primaryTitle,
             thumbnailUrl = info["image"]?.jsonPrimitive?.contentOrNull ?: manga.thumbnailUrl,
@@ -155,25 +162,35 @@ class PaperbackSourceAdapter(
     override suspend fun getChapterList(manga: SourceManga): List<SourceChapter> = enginePool.withEngine(id, { initEngine(it) }) { engine ->
         val script = "JSON.stringify(await globalThis.__pb_instance.getChapters(${Json.encodeToString(manga.url)}))"
         val res = engine.evaluate(script)
-        val arr = Json.parseToJsonElement(res).jsonArray
-        arr.map { el ->
-            val obj = el.jsonObject
+        val arr = Json.parseToJsonElement(res) as? JsonArray ?: return@withEngine emptyList()
+        val chapters = arr.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
+            val url = obj["id"]?.jsonPrimitive?.contentOrNull
+                ?: obj["chapterId"]?.jsonPrimitive?.contentOrNull
+                ?: return@mapNotNull null
             SourceChapter(
-                url = obj["id"]?.jsonPrimitive?.content ?: obj["chapterId"]?.jsonPrimitive?.content ?: "",
-                name = obj["name"]?.jsonPrimitive?.content ?: "Chapter",
+                url = url,
+                name = obj["name"]?.jsonPrimitive?.contentOrNull ?: "Chapter",
                 chapterNumber = obj["chapNum"]?.jsonPrimitive?.floatOrNull ?: -1f,
                 scanlator = obj["group"]?.jsonPrimitive?.contentOrNull
             )
         }
+        if (chapters.isNotEmpty()) {
+            chapterToMangaId.update { current ->
+                current + chapters.associate { it.url to manga.url }
+            }
+        }
+        chapters
     }
 
     override suspend fun getPageList(chapter: SourceChapter): List<SourcePage> = enginePool.withEngine(id, { initEngine(it) }) { engine ->
-        val script = "JSON.stringify(await globalThis.__pb_instance.getChapterDetails('', ${Json.encodeToString(chapter.url)}))"
+        val mangaId = chapterToMangaId.value[chapter.url] ?: ""
+        val script = "JSON.stringify(await globalThis.__pb_instance.getChapterDetails(${Json.encodeToString(mangaId)}, ${Json.encodeToString(chapter.url)}))"
         val res = engine.evaluate(script)
-        val json = Json.parseToJsonElement(res).jsonObject
-        val pages = json["pages"]?.jsonArray ?: return@withEngine emptyList()
-        pages.mapIndexed { idx, el ->
-            val pageUrl = el.jsonPrimitive.content
+        val json = Json.parseToJsonElement(res) as? JsonObject ?: return@withEngine emptyList()
+        val pages = json["pages"] as? JsonArray ?: return@withEngine emptyList()
+        pages.mapIndexedNotNull { idx, el ->
+            val pageUrl = el.jsonPrimitive.contentOrNull ?: return@mapIndexedNotNull null
             SourcePage(index = idx, url = pageUrl, imageUrl = pageUrl)
         }
     }
@@ -208,8 +225,10 @@ class PaperbackSourceAdapter(
             val url = obj["id"]?.jsonPrimitive?.contentOrNull
                 ?: obj["mangaId"]?.jsonPrimitive?.contentOrNull
                 ?: return@mapNotNull null
-            val title = obj["title"]?.jsonPrimitive?.contentOrNull
-                ?: (obj["title"] as? JsonObject)?.get("name")?.jsonPrimitive?.contentOrNull
+            val title = (obj["title"] as? JsonObject)?.let { titleObj ->
+                titleObj["text"]?.jsonPrimitive?.contentOrNull
+                    ?: titleObj["name"]?.jsonPrimitive?.contentOrNull
+            } ?: obj["title"]?.jsonPrimitive?.contentOrNull
                 ?: "Unknown"
             val image = obj["image"]?.jsonPrimitive?.contentOrNull
             SourceManga(
