@@ -13,7 +13,8 @@ import java.util.concurrent.ConcurrentHashMap
 private data class AndroidDownloadManifest(
     val chapterUrl: String,
     val pageCount: Int,
-    val fileNames: List<String>
+    val fileNames: List<String>,
+    val complete: Boolean = true
 )
 
 @Serializable
@@ -80,17 +81,40 @@ class AndroidDownloadStorage(
             val manifest = AndroidDownloadManifest(
                 chapterUrl = chapterUrl,
                 pageCount = files.size,
-                fileNames = files.sortedBy { it.substringBefore('.').toIntOrNull() ?: 0 }
+                fileNames = files.sortedBy { it.substringBefore('.').toIntOrNull() ?: 0 },
+                complete = currentManifest?.complete ?: false
             )
-            val tmpFile = File(dir, "manifest.json.tmp")
-            tmpFile.writeText(json.encodeToString(manifest))
-            if (!tmpFile.renameTo(manifestFile)) {
-                manifestFile.writeText(json.encodeToString(manifest))
-                tmpFile.delete()
-            }
+            writeManifestAtomically(dir, manifestFile, manifest)
         }
 
         return "file://${file.absolutePath}"
+    }
+
+    override fun markChapterComplete(chapterUrl: String, expectedPageCount: Int) {
+        val dir = findExistingChapterDir(chapterUrl) ?: getChapterDir(chapterUrl)
+        val manifestFile = File(dir, "manifest.json")
+        if (!manifestFile.exists()) return
+        synchronized(chapterLock(chapterUrl)) {
+            val currentManifest = try {
+                json.decodeFromString<AndroidDownloadManifest>(manifestFile.readText())
+            } catch (_: Exception) {
+                return
+            }
+            val updated = currentManifest.copy(
+                pageCount = maxOf(expectedPageCount, currentManifest.fileNames.size),
+                complete = true
+            )
+            writeManifestAtomically(dir, manifestFile, updated)
+        }
+    }
+
+    private fun writeManifestAtomically(dir: File, manifestFile: File, manifest: AndroidDownloadManifest) {
+        val tmpFile = File(dir, "manifest.json.tmp")
+        tmpFile.writeText(json.encodeToString(manifest))
+        if (!tmpFile.renameTo(manifestFile)) {
+            manifestFile.writeText(json.encodeToString(manifest))
+            tmpFile.delete()
+        }
     }
 
     override fun saveNovelContent(chapterUrl: String, title: String, content: String): String {
@@ -107,6 +131,7 @@ class AndroidDownloadStorage(
         if (!manifestFile.exists()) return null
         return try {
             val manifest = json.decodeFromString<AndroidDownloadManifest>(manifestFile.readText())
+            if (!manifest.complete) return null
             val validPages = manifest.fileNames.mapNotNull { fileName ->
                 val file = File(dir, fileName)
                 if (!file.exists() || file.length() <= 0L) return@mapNotNull null
@@ -119,7 +144,7 @@ class AndroidDownloadStorage(
             }.mapIndexed { index, page ->
                 page.copy(index = index + 1)
             }
-            validPages.takeIf { it.isNotEmpty() }
+            if (validPages.isEmpty() || validPages.size < manifest.pageCount) null else validPages
         } catch (_: Exception) {
             null
         }
@@ -138,7 +163,8 @@ class AndroidDownloadStorage(
     }
 
     override fun isChapterDownloaded(chapterUrl: String): Boolean {
-        return findExistingChapterDir(chapterUrl) != null
+        val dir = findExistingChapterDir(chapterUrl) ?: return false
+        return File(dir, "novel.json").exists() || getDownloadedPages(chapterUrl) != null
     }
 
     override fun deleteChapter(chapterUrl: String): Boolean {

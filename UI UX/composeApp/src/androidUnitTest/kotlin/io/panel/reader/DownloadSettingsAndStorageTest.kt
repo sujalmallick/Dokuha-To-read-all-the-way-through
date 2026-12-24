@@ -229,6 +229,7 @@ class DownloadSettingsAndStorageTest {
                 }
             }
             jobs.awaitAll()
+            storage.markChapterComplete(chapterUrl, 15)
 
             val pages = storage.getDownloadedPages(chapterUrl)
             assertNotNull(pages)

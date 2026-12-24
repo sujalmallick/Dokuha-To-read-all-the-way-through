@@ -20,7 +20,8 @@ import platform.Foundation.NSUserDomainMask
 private data class IosDownloadManifest(
     val chapterUrl: String,
     val pageCount: Int,
-    val fileNames: List<String>
+    val fileNames: List<String>,
+    val complete: Boolean = true
 )
 
 @Serializable
@@ -116,7 +117,8 @@ class IosDownloadStorage(
             val manifest = IosDownloadManifest(
                 chapterUrl = chapterUrl,
                 pageCount = files.size,
-                fileNames = files.sortedBy { it.substringBefore('.').toIntOrNull() ?: 0 }
+                fileNames = files.sortedBy { it.substringBefore('.').toIntOrNull() ?: 0 },
+                complete = currentManifest?.complete ?: false
             )
             val tmpPath = dir / "manifest.json.tmp"
             fileSystem.write(tmpPath) {
@@ -128,6 +130,31 @@ class IosDownloadStorage(
         }
 
         return "file://$filePath"
+    }
+
+    override fun markChapterComplete(chapterUrl: String, expectedPageCount: Int) {
+        val dir = findExistingChapterDir(chapterUrl) ?: getChapterDir(chapterUrl)
+        val manifestPath = dir / "manifest.json"
+        if (!fileSystem.exists(manifestPath)) return
+        val lock = chapterLock(chapterUrl)
+        lock.lock()
+        try {
+            val currentManifest = runCatching {
+                val raw = fileSystem.read(manifestPath) { readUtf8() }
+                json.decodeFromString<IosDownloadManifest>(raw)
+            }.getOrNull() ?: return
+            val updated = currentManifest.copy(
+                pageCount = maxOf(expectedPageCount, currentManifest.fileNames.size),
+                complete = true
+            )
+            val tmpPath = dir / "manifest.json.tmp"
+            fileSystem.write(tmpPath) {
+                writeUtf8(json.encodeToString(updated))
+            }
+            fileSystem.atomicMove(tmpPath, manifestPath)
+        } finally {
+            lock.unlock()
+        }
     }
 
     override fun saveNovelContent(chapterUrl: String, title: String, content: String): String {
@@ -148,6 +175,7 @@ class IosDownloadStorage(
         return runCatching {
             val raw = fileSystem.read(manifestPath) { readUtf8() }
             val manifest = json.decodeFromString<IosDownloadManifest>(raw)
+            if (!manifest.complete) return null
             val validPages = manifest.fileNames.mapNotNull { fileName ->
                 val filePath = dir / fileName
                 val size = fileSystem.metadataOrNull(filePath)?.size ?: 0L
@@ -161,7 +189,7 @@ class IosDownloadStorage(
             }.mapIndexed { index, page ->
                 page.copy(index = index + 1)
             }
-            validPages.takeIf { it.isNotEmpty() }
+            if (validPages.isEmpty() || validPages.size < manifest.pageCount) null else validPages
         }.getOrNull()
     }
 
@@ -177,7 +205,8 @@ class IosDownloadStorage(
     }
 
     override fun isChapterDownloaded(chapterUrl: String): Boolean {
-        return findExistingChapterDir(chapterUrl) != null
+        val dir = findExistingChapterDir(chapterUrl) ?: return false
+        return fileSystem.exists(dir / "novel.json") || getDownloadedPages(chapterUrl) != null
     }
 
     override fun deleteChapter(chapterUrl: String): Boolean {
