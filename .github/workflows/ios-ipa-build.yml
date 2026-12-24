@@ -41,26 +41,9 @@ jobs:
         run: chmod +x gradlew
         working-directory: UI UX
 
-      - name: Build Kotlin Multiplatform iOS Framework
-        run: |
-          if [ "${{ inputs.configuration }}" = "Debug" ]; then
-            ./gradlew :composeApp:linkDebugFrameworkIosArm64 \
-              -Pcompose.kotlin.native.manageCacheKind=false \
-              -Pkotlin.native.cacheKind=none \
-              -Pkotlin.native.cacheKind.iosArm64=none \
-              --parallel --build-cache \
-              -Dorg.gradle.jvmargs="-Xmx6144M -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-              -Dkotlin.daemon.jvmargs="-Xmx4096M -XX:+UseG1GC"
-          else
-            ./gradlew :composeApp:linkReleaseFrameworkIosArm64 \
-              --parallel --build-cache \
-              -Dorg.gradle.jvmargs="-Xmx6144M -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-              -Dkotlin.daemon.jvmargs="-Xmx4096M -XX:+UseG1GC"
-          fi
-          ./gradlew --stop
-        working-directory: UI UX
-
       - name: Build and Archive iOS App via Xcode
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx6144M -XX:+UseG1GC -Dfile.encoding=UTF-8" -Dkotlin.daemon.jvmargs="-Xmx4096M -XX:+UseG1GC"
         run: |
           rm -rf ~/Library/Developer/Xcode/DerivedData/*
           xcodebuild -project iosApp/iosApp.xcodeproj \
@@ -76,6 +59,7 @@ jobs:
             MARKETING_VERSION=1.0.${{ github.run_number }} \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             archive
+          (cd "UI UX" && ./gradlew --stop) || true
 
       - name: Package dSYMs
         run: |
