@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -32,6 +33,7 @@ class AntiBotChallengeManager(
 
     private val mutex = Mutex()
     private val inFlightChallenges = mutableMapOf<String, CompletableDeferred<AntiBotResolutionResult>>()
+    private val pendingQueue = MutableStateFlow<List<AntiBotChallengeRequest>>(emptyList())
 
     private val _activeChallenge = MutableStateFlow<AntiBotChallengeRequest?>(null)
     val activeChallenge: StateFlow<AntiBotChallengeRequest?> = _activeChallenge.asStateFlow()
@@ -64,7 +66,17 @@ class AntiBotChallengeManager(
                             )
                         )
                     }
-                } catch (_: Exception) {
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (
+                    @Suppress("TooGenericExceptionCaught")
+                    e: Exception
+                ) {
+                    silentResult = HeadlessSolverResult(
+                        success = false,
+                        isInteractiveChallengeRequired = true,
+                        errorMessage = e.message ?: "Headless solver failed"
+                    )
                 }
             }
 
@@ -73,25 +85,30 @@ class AntiBotChallengeManager(
                 val isInteractiveRequired = silentResult?.isInteractiveChallengeRequired ?: true
                 if (isInteractiveRequired) {
                     val requestId = "${domain}_${currentTimeMillis()}"
-                    _activeChallenge.value = AntiBotChallengeRequest(
+                    val request = AntiBotChallengeRequest(
                         id = requestId,
                         url = url,
                         domain = domain,
                         userAgent = userAgent,
                         onCompleted = { result ->
-                            deferred.complete(result)
-                            _activeChallenge.value = null
+                            if (deferred.complete(result)) {
+                                advanceChallengeQueue(requestId)
+                            }
                         },
                         onDismiss = {
-                            deferred.complete(
-                                AntiBotResolutionResult(
-                                    success = false,
-                                    errorMessage = "Challenge dismissed by user"
+                            if (
+                                deferred.complete(
+                                    AntiBotResolutionResult(
+                                        success = false,
+                                        errorMessage = "Challenge dismissed by user"
+                                    )
                                 )
-                            )
-                            _activeChallenge.value = null
+                            ) {
+                                advanceChallengeQueue(requestId)
+                            }
                         }
                     )
+                    enqueueChallenge(request)
                 } else {
                     deferred.complete(
                         AntiBotResolutionResult(
@@ -111,6 +128,24 @@ class AntiBotChallengeManager(
                     inFlightChallenges.remove(domain)
                 }
             }
+        }
+    }
+
+    private fun enqueueChallenge(request: AntiBotChallengeRequest) {
+        pendingQueue.update { current ->
+            val updated = current + request
+            if (_activeChallenge.value == null) {
+                _activeChallenge.value = updated.firstOrNull()
+            }
+            updated
+        }
+    }
+
+    private fun advanceChallengeQueue(finishedRequestId: String) {
+        pendingQueue.update { current ->
+            val updated = current.filterNot { it.id == finishedRequestId }
+            _activeChallenge.value = updated.firstOrNull()
+            updated
         }
     }
 
