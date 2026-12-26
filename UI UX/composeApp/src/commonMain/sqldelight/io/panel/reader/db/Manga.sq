@@ -114,6 +114,7 @@ SELECT
     m.url AS manga_url,
     COUNT(c.id) AS total_chapters,
     SUM(CASE WHEN c.read = 1 THEN 1 ELSE 0 END) AS read_chapters,
+    SUM(CASE WHEN c.bookmark = 1 THEN 1 ELSE 0 END) AS bookmarked_chapters,
     MAX(c.last_modified_at) AS last_read_at,
     m.date_added AS date_added
 FROM mangas m

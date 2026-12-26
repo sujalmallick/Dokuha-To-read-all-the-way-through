@@ -40,6 +40,7 @@ data class LibraryMangaStats(
     val mangaUrl: String,
     val totalChapters: Int = 0,
     val readChapters: Int = 0,
+    val bookmarkedChapters: Int = 0,
     val lastReadAt: Long = 0L,
     val dateAdded: Long = 0L
 ) {
@@ -49,6 +50,8 @@ data class LibraryMangaStats(
         get() = readChapters > 0 && (totalChapters == 0 || readChapters < totalChapters)
     val isCompletedReading: Boolean
         get() = totalChapters > 0 && readChapters >= totalChapters
+    val hasBookmarks: Boolean
+        get() = bookmarkedChapters > 0
 }
 
 data class MockDownloadItem(

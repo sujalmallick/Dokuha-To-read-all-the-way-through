@@ -104,7 +104,9 @@ import ui.theme.PanelTheme
 import ui.theme.TextPrimary
 import ui.theme.TextSecondary
 
-class BrowseScreen : Screen {
+class BrowseScreen(
+    val initialQuery: String = ""
+) : Screen {
 
     @Composable
     override fun Content() {
@@ -126,6 +128,7 @@ class BrowseScreen : Screen {
             sources = sources,
             trending = trending,
             repository = repository,
+            initialQuery = initialQuery,
             onOpenSource = { source ->
                 if (navigator.lastItem is BrowseScreen) {
                     navigator.push(SourceDetailScreen(source.id, source.name))
@@ -174,7 +177,8 @@ fun BrowseScreenContent(
     modifier: Modifier = Modifier,
     onModalSheetVisibilityChanged: (Boolean) -> Unit = {},
     sharedGlassState: PanelGlassState? = null,
-    focusSearchTrigger: Int = 0
+    focusSearchTrigger: Int = 0,
+    initialQuery: String = ""
 ) {
     val tokens = LocalGlassTokens.current
     val glassState = sharedGlassState ?: rememberPanelGlassState()
@@ -205,7 +209,7 @@ fun BrowseScreenContent(
         )
     }
 
-    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf(initialQuery) }
     var filters by rememberSaveable(stateSaver = browseFiltersSaver) { mutableStateOf(BrowseFilters()) }
     var isFilterSheetOpen by rememberSaveable { mutableStateOf(false) }
 
