@@ -43,10 +43,12 @@ class GlassReadersAndSettingsTest {
         composeTestRule.setContent {
             PanelTheme(themeMode = ThemeMode.DARK) {
                 Box(modifier = Modifier.size(width = 411.dp, height = 820.dp)) {
+                    val fakeSettings = FakeSettingsRepository()
                     WebtoonReaderScreenContent(
                         chapterTitle = "Episode 42: Glass Horizon",
                         pages = listOf(SourcePage(0, "p0"), SourcePage(1, "p1")),
-                        settingsRepository = FakeSettingsRepository(),
+                        settingsRepository = fakeSettings,
+                        readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                         onBack = {},
                         onOpenSettings = {}
                     )
@@ -70,11 +72,13 @@ class GlassReadersAndSettingsTest {
             CompositionLocalProvider(LocalDensity provides Density(density = 2f, fontScale = 1.3f)) {
                 PanelTheme(themeMode = ThemeMode.DARK) {
                     Box(modifier = Modifier.size(width = 320.dp, height = 640.dp)) {
+                        val fakeSettings = FakeSettingsRepository()
                         NovelReaderScreenContent(
                             chapterNumber = "Chapter 12",
                             chapterTitle = "The Wind Rises",
                             novelContent = novel,
-                            settingsRepository = FakeSettingsRepository(),
+                            settingsRepository = fakeSettings,
+                            readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                             onBack = {}
                         )
                     }
@@ -95,7 +99,11 @@ class GlassReadersAndSettingsTest {
         composeTestRule.setContent {
             PanelTheme(themeMode = ThemeMode.DARK) {
                 Box(modifier = Modifier.size(width = 411.dp, height = 820.dp)) {
-                    ReaderSettingsSheetCard(settingsRepository = FakeSettingsRepository())
+                    val fakeSettings = FakeSettingsRepository()
+                    ReaderSettingsSheetCard(
+                        settingsRepository = fakeSettings,
+                        readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings)
+                    )
                 }
             }
         }

@@ -346,9 +346,9 @@ fun NovelReaderScreenContent(
     novelContent: NovelContent?,
     onBack: () -> Unit,
     chapterUrl: String = "",
-    settingsRepository: SettingsRepository? = null,
+    settingsRepository: SettingsRepository,
     titleKey: String? = null,
-    readerPrefsRepository: ReaderPrefsRepository? = null,
+    readerPrefsRepository: ReaderPrefsRepository,
     onPreviousChapter: () -> Unit = {},
     onNextChapter: () -> Unit = {},
     hasPreviousChapter: Boolean = true,
@@ -363,8 +363,8 @@ fun NovelReaderScreenContent(
     modifier: Modifier = Modifier
 ) {
     val glassState = rememberPanelGlassState()
-    val repo = settingsRepository ?: remember { FakeSettingsRepository() }
-    val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
+    val repo = settingsRepository
+    val prefsRepo = readerPrefsRepository
     val uiScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
     val chapterKey = chapterUrl.ifBlank { chapterTitle }
 
@@ -1405,10 +1405,13 @@ fun NovelEndOfChapterCard(
 @Composable
 fun NovelReaderScreenPreview() {
     PanelTheme {
+        val fakeSettings = FakeSettingsRepository()
         NovelReaderScreenContent(
             chapterNumber = "Chapter 12",
             chapterTitle = "The Wind Rises",
             novelContent = null,
+            settingsRepository = fakeSettings,
+            readerPrefsRepository = FakeReaderPrefsRepository(fakeSettings),
             onBack = {}
         )
     }

@@ -237,6 +237,7 @@ class LoggerCancellationBookmarkAndUpdateTest {
 
         composeRule.setContent {
             PanelTheme {
+                val fakeSettings = data.settings.FakeSettingsRepository()
                 NovelReaderScreenContent(
                     chapterNumber = "Chapter 1",
                     chapterTitle = "Opening",
@@ -246,6 +247,8 @@ class LoggerCancellationBookmarkAndUpdateTest {
                         htmlBody = "<p>Paragraph one.</p><p>Paragraph two.</p>",
                         plainText = "Paragraph one.\n\nParagraph two."
                     ),
+                    settingsRepository = fakeSettings,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                     onBack = {},
                     isBookmarked = isBookmarked,
                     onToggleBookmark = {
