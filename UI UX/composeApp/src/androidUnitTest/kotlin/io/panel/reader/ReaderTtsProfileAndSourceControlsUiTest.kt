@@ -91,11 +91,13 @@ class ReaderTtsProfileAndSourceControlsUiTest {
 
         composeTestRule.setContent {
             PanelTheme {
+                val fakeSettings = FakeSettingsRepository()
                 NovelReaderScreenContent(
                     chapterNumber = "Chapter 1",
                     chapterTitle = "Awakening",
                     novelContent = novel,
-                    settingsRepository = FakeSettingsRepository(),
+                    settingsRepository = fakeSettings,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                     onBack = {},
                     onProgressChange = { _, _ -> progressCalls++ }
                 )
@@ -139,11 +141,13 @@ class ReaderTtsProfileAndSourceControlsUiTest {
             CompositionLocalProvider(LocalDensity provides Density(density = 2f, fontScale = 1.3f)) {
                 PanelTheme {
                     Box(modifier = Modifier.size(width = 320.dp, height = 640.dp)) {
+                        val fakeSettings = FakeSettingsRepository()
                         NovelReaderScreenContent(
                             chapterNumber = "Chapter 1",
                             chapterTitle = "Awakening",
                             novelContent = novel,
-                            settingsRepository = FakeSettingsRepository(),
+                            settingsRepository = fakeSettings,
+                            readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                             onBack = {}
                         )
                     }

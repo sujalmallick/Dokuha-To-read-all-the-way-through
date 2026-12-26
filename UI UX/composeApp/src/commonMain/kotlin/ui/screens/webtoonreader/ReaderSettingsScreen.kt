@@ -92,9 +92,9 @@ import ui.theme.PanelTheme
 @Composable
 fun ReaderSettingsBottomSheet(
     onDismiss: () -> Unit,
-    settingsRepository: SettingsRepository? = null,
+    settingsRepository: SettingsRepository,
     titleKey: String? = null,
-    readerPrefsRepository: ReaderPrefsRepository? = null,
+    readerPrefsRepository: ReaderPrefsRepository,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
@@ -121,14 +121,14 @@ fun ReaderSettingsBottomSheet(
  */
 @Composable
 fun ReaderSettingsSheetCard(
-    settingsRepository: SettingsRepository? = null,
+    settingsRepository: SettingsRepository,
     titleKey: String? = null,
-    readerPrefsRepository: ReaderPrefsRepository? = null,
+    readerPrefsRepository: ReaderPrefsRepository,
     glassState: PanelGlassState? = null,
     modifier: Modifier = Modifier
 ) {
-    val repo = settingsRepository ?: remember { FakeSettingsRepository() }
-    val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
+    val repo = settingsRepository
+    val prefsRepo = readerPrefsRepository
     val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
 
     // Open on "All titles" by default so users don't create hidden overrides accidentally,
@@ -667,9 +667,9 @@ class ReaderSettingsScreen : Screen {
  */
 @Composable
 fun ReaderSettingsScreenContent(
-    settingsRepository: SettingsRepository? = null,
+    settingsRepository: SettingsRepository,
     titleKey: String? = null,
-    readerPrefsRepository: ReaderPrefsRepository? = null,
+    readerPrefsRepository: ReaderPrefsRepository,
     onDismiss: () -> Unit,
     onTabSelected: (PanelTab) -> Unit = {},
     modifier: Modifier = Modifier
@@ -726,7 +726,10 @@ fun ReaderSettingsScreenContent(
 @Composable
 fun ReaderSettingsScreenPreview() {
     PanelTheme {
+        val fakeSettings = FakeSettingsRepository()
         ReaderSettingsScreenContent(
+            settingsRepository = fakeSettings,
+            readerPrefsRepository = FakeReaderPrefsRepository(fakeSettings),
             onDismiss = {},
             onTabSelected = {}
         )

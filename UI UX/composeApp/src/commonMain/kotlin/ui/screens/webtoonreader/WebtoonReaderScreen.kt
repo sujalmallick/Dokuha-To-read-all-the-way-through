@@ -429,9 +429,9 @@ fun WebtoonReaderScreenContent(
     chapterTitle: String,
     pages: List<SourcePage>,
     onBack: () -> Unit,
-    settingsRepository: SettingsRepository? = null,
+    settingsRepository: SettingsRepository,
     titleKey: String? = null,
-    readerPrefsRepository: ReaderPrefsRepository? = null,
+    readerPrefsRepository: ReaderPrefsRepository,
     onOpenSettings: () -> Unit = {},
     isSettingsOpen: Boolean = false,
     isBookmarked: Boolean = false,
@@ -455,8 +455,8 @@ fun WebtoonReaderScreenContent(
     ui.glass.BindGlassScrollState(glassState, listState)
     val coroutineScope = rememberCoroutineScope()
 
-    val repo = settingsRepository ?: remember { FakeSettingsRepository() }
-    val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
+    val repo = settingsRepository
+    val prefsRepo = readerPrefsRepository
     val resolvedSettings by remember(titleKey, repo, prefsRepo) {
         val overrideFlow = if (titleKey != null) prefsRepo.observePrefs(titleKey) else flowOf(null)
         observeResolvedMangaSettings(titleKey ?: "", repo, overrideFlow)
@@ -2395,9 +2395,12 @@ private fun WebtoonVerticalScrollbar(
 @Composable
 fun WebtoonReaderScreenPreview() {
     PanelTheme {
+        val fakeSettings = FakeSettingsRepository()
         WebtoonReaderScreenContent(
             chapterTitle = "Episode 42",
             pages = emptyList(),
+            settingsRepository = fakeSettings,
+            readerPrefsRepository = FakeReaderPrefsRepository(fakeSettings),
             onBack = {}
         )
     }

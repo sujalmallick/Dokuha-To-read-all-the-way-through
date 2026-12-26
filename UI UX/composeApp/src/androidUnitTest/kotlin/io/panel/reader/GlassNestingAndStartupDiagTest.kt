@@ -274,8 +274,10 @@ class GlassNestingAndStartupDiagTest {
         composeTestRule.setContent {
             PanelTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    val settings = FakeSettingsRepository()
                     ui.screens.novelreader.NovelSettingsSheetCard(
-                        settingsRepository = FakeSettingsRepository()
+                        settingsRepository = settings,
+                        readerPrefsRepository = data.settings.FakeReaderPrefsRepository(settings)
                     )
                 }
             }
@@ -289,8 +291,10 @@ class GlassNestingAndStartupDiagTest {
         composeTestRule.setContent {
             PanelTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    val settings = FakeSettingsRepository()
                     ui.screens.webtoonreader.ReaderSettingsSheetCard(
-                        settingsRepository = FakeSettingsRepository()
+                        settingsRepository = settings,
+                        readerPrefsRepository = data.settings.FakeReaderPrefsRepository(settings)
                     )
                 }
             }

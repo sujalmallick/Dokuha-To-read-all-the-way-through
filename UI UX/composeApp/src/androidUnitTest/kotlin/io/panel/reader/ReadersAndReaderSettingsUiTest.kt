@@ -49,10 +49,13 @@ class ReadersAndReaderSettingsUiTest {
         composeTestRule.mainClock.autoAdvance = false
         composeTestRule.setContent {
             PanelTheme(themeMode = ThemeMode.DARK) {
+                val fakeSettings = FakeSettingsRepository()
                 WebtoonReaderScreenContent(
                     chapterUrl = "ch-1",
                     chapterTitle = "Chapter 1",
                     pages = pages,
+                    settingsRepository = fakeSettings,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                     hasNextChapter = false,
                     onBack = {}
                 )
@@ -111,6 +114,7 @@ class ReadersAndReaderSettingsUiTest {
                             chapterTitle = "The Wind Rises",
                             novelContent = content,
                             settingsRepository = repo,
+                            readerPrefsRepository = data.settings.FakeReaderPrefsRepository(repo),
                             onBack = {}
                         )
                     }
@@ -149,6 +153,7 @@ class ReadersAndReaderSettingsUiTest {
                         chapterTitle = "Empty Chapter",
                         novelContent = null,
                         settingsRepository = repo,
+                        readerPrefsRepository = data.settings.FakeReaderPrefsRepository(repo),
                         onBack = {},
                         onRetry = { retries++ }
                     )
@@ -167,7 +172,10 @@ class ReadersAndReaderSettingsUiTest {
     fun readerSettingsScreen_has48dpBackButton_andScreenshots() {
         composeTestRule.setContent {
             PanelTheme(themeMode = ThemeMode.DARK) {
+                val fakeSettings = FakeSettingsRepository()
                 ReaderSettingsScreenContent(
+                    settingsRepository = fakeSettings,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                     onDismiss = {}
                 )
             }

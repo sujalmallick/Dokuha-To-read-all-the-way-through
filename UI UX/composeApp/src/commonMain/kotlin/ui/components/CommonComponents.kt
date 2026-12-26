@@ -1459,7 +1459,6 @@ fun UpdateItemCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // TODO: re-enable update download once the blank-page download-integrity bug is fixed
                 if (onDownloadClick != null) {
                     PanelCircleIconButton(
                         icon = Icons.Default.FileDownload,

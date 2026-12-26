@@ -121,6 +121,7 @@ class WebtoonPreviousChapterTest {
                     chapterTitle = "Episode 1",
                     pages = emptyList(),
                     settingsRepository = settingsRepo,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(settingsRepo),
                     onBack = {}
                 )
             }

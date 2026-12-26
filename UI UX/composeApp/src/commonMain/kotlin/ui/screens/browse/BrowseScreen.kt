@@ -168,7 +168,7 @@ class BrowseScreen(
 fun BrowseScreenContent(
     sources: List<MockSourceInfo>,
     trending: List<SourceManga>,
-    repository: PanelRepository? = null,
+    repository: PanelRepository,
     onOpenSource: (MockSourceInfo) -> Unit,
     onSeeAllSources: () -> Unit,
     onOpenManga: (SourceManga) -> Unit,
@@ -186,7 +186,7 @@ fun BrowseScreenContent(
     val listState = rememberLazyListState()
     BindGlassScrollState(glassState, listState)
     BindGlassScrollState(bgGlassState, listState)
-    val repo = repository ?: remember { FakePanelRepository() }
+    val repo = repository
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(focusSearchTrigger) {
         if (focusSearchTrigger > 0) {
@@ -865,8 +865,9 @@ fun FilterTagChip(
 fun BrowseScreenPreview() {
     PanelTheme {
         BrowseScreenContent(
-            sources = FakePanelRepository().getSources().let { emptyList() },
+            sources = emptyList(),
             trending = emptyList(),
+            repository = FakePanelRepository(),
             onOpenSource = {},
             onSeeAllSources = {},
             onOpenManga = {},

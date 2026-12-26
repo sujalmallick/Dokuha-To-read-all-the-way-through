@@ -80,7 +80,6 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import core.source.SourceChapter
 import core.source.SourceManga
-import data.mock.FakePanelRepository
 import data.mock.HistoryGroup
 import data.mock.MockUpdateGroup
 import data.mock.PanelRepository
@@ -752,7 +751,7 @@ private fun ExpandableComicUpdatesCard(
 fun UpdatesScreenPreview() {
     PanelTheme {
         UpdatesScreenContent(
-            updateGroups = FakePanelRepository().getUpdates().let { emptyList() },
+            updateGroups = emptyList(),
             onOpenManga = {},
             onResumeChapter = { _, _ -> },
             onTabSelected = {}
