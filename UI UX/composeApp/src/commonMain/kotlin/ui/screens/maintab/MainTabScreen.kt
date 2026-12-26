@@ -49,12 +49,15 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import core.platform.BuildEnvironment
 import core.platform.PlatformBackHandler
+import core.platform.currentTimeMillis
+import core.util.runSuspendCatching
 import data.library.CategoryRepository
 import data.mock.PanelRepository
 import data.profile.ProfileRepository
 import data.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import ui.components.PanelBottomNavBar
@@ -85,6 +88,16 @@ import ui.theme.GlassBorderStrong
 import ui.theme.TextPrimary
 import ui.theme.TextSecondary
 import ui.theme.ThemeMode
+
+internal const val DOUBLE_TAP_TAB_WINDOW_MS = 450L
+
+internal fun isDoubleTapTab(
+    previousTab: PanelTab?,
+    newTab: PanelTab,
+    previousTapMs: Long,
+    nowMs: Long,
+    windowMs: Long = DOUBLE_TAP_TAB_WINDOW_MS
+): Boolean = previousTab == newTab && previousTapMs > 0L && (nowMs - previousTapMs) in 0..windowMs
 
 internal suspend fun triggerLaunchUpdateIfEnabled(
     settingsRepository: SettingsRepository,
@@ -128,6 +141,40 @@ class MainTabScreen(
         val safePush: (Screen) -> Unit = { target ->
             if (navigator.lastItem is MainTabScreen) {
                 navigator.push(target)
+            }
+        }
+
+        val tabCoroutineScope = rememberCoroutineScope()
+        var lastTabTapped by remember { mutableStateOf<PanelTab?>(null) }
+        var lastTabTapAtMs by remember { mutableStateOf(0L) }
+        val handleTabSelected: (PanelTab) -> Unit = { tab ->
+            val now = currentTimeMillis()
+            val shouldResumeFromDoubleTap = tab == PanelTab.UPDATES &&
+                isDoubleTapTab(
+                    previousTab = lastTabTapped,
+                    newTab = tab,
+                    previousTapMs = lastTabTapAtMs,
+                    nowMs = now
+                )
+            lastTabTapped = tab
+            lastTabTapAtMs = now
+            currentTabName = tab.name
+            if (shouldResumeFromDoubleTap) {
+                tabCoroutineScope.launch {
+                    val resumePair = runSuspendCatching {
+                        repository.getContinueReading().first()
+                            ?: repository.getRecentlyReadManga(limit = 1L).first().firstOrNull()?.let { it.manga to it.chapter }
+                    }.getOrNull()
+                    if (resumePair != null) {
+                        val (manga, chapter) = resumePair
+                        val srcId = if (manga.sourceId != 0L) manga.sourceId.toString() else null
+                        if (manga.isNovel) {
+                            safePush(NovelReaderScreen(chapter.url, "Chapter ${chapter.chapterNumber}", chapter.name, manga.url, srcId))
+                        } else {
+                            safePush(WebtoonReaderScreen(manga.url, chapter.url, chapter.name, srcId))
+                        }
+                    }
+                }
             }
         }
 
@@ -371,7 +418,7 @@ class MainTabScreen(
             ) {
                 PanelBottomNavBar(
                     selectedTab = currentTab,
-                    onTabSelected = { currentTabName = it.name },
+                    onTabSelected = handleTabSelected,
                     glassState = glassState,
                     modifier = Modifier
                         .navigationBarsPadding()

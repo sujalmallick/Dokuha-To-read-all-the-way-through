@@ -384,6 +384,51 @@ fun LibraryFilterSheet(
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
+                                // SECTION 6: Bookmarked Chapters Only
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                        .border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
+                                        .toggleable(
+                                            value = draftFilter.bookmarkedOnly,
+                                            role = androidx.compose.ui.semantics.Role.Switch,
+                                            onValueChange = {
+                                                draftFilter = draftFilter.copy(bookmarkedOnly = it)
+                                            }
+                                        )
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Bookmarked Chapters",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = TextPrimary
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "Show titles with bookmarked chapters",
+                                            fontSize = 11.sp,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                    Switch(
+                                        checked = draftFilter.bookmarkedOnly,
+                                        onCheckedChange = null,
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                            uncheckedThumbColor = tokens.subtextOnGlass,
+                                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                                        )
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
                             }
                         }
 
@@ -525,6 +570,15 @@ fun ActiveFilterPillRow(
                 ActiveFilterChip(
                     label = "Downloaded",
                     onDismiss = { onUpdateFilter(filter.copy(downloadedOnly = false)) }
+                )
+            }
+        }
+
+        if (filter.bookmarkedOnly) {
+            item(key = "filter_bookmarked") {
+                ActiveFilterChip(
+                    label = "Bookmarked",
+                    onDismiss = { onUpdateFilter(filter.copy(bookmarkedOnly = false)) }
                 )
             }
         }

@@ -36,6 +36,7 @@ data class LibraryFilter(
     val contentType: ContentTypeFilter = ContentTypeFilter.ALL,
     val readStatus: ReadStatusFilter = ReadStatusFilter.ALL,
     val downloadedOnly: Boolean = false,
+    val bookmarkedOnly: Boolean = false,
     val sortBy: LibrarySort = LibrarySort.TITLE,
     val sortAscending: Boolean = true
 ) {
@@ -44,6 +45,7 @@ data class LibraryFilter(
                 contentType != ContentTypeFilter.ALL ||
                 readStatus != ReadStatusFilter.ALL ||
                 downloadedOnly ||
+                bookmarkedOnly ||
                 sortBy != LibrarySort.TITLE ||
                 !sortAscending
 
@@ -54,6 +56,7 @@ data class LibraryFilter(
             if (contentType != ContentTypeFilter.ALL) count++
             if (readStatus != ReadStatusFilter.ALL) count++
             if (downloadedOnly) count++
+            if (bookmarkedOnly) count++
             if (sortBy != LibrarySort.TITLE || !sortAscending) count++
             return count
         }
@@ -102,6 +105,10 @@ fun filterAndSortLibrary(
         .filter { manga ->
             if (!filter.downloadedOnly) true
             else isDownloaded?.invoke(manga) ?: false
+        }
+        .filter { manga ->
+            if (!filter.bookmarkedOnly) true
+            else stats[manga.url]?.hasBookmarks ?: false
         }
         .toList()
         .let { list ->

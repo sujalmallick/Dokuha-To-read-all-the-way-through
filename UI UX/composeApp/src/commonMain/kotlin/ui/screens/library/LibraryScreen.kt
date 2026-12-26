@@ -314,7 +314,8 @@ fun LibraryScreenContent(
                     it.readStatus.name,
                     it.downloadedOnly,
                     it.sortBy.name,
-                    it.sortAscending
+                    it.sortAscending,
+                    it.bookmarkedOnly
                 )
             },
             restore = { saved ->
@@ -324,7 +325,8 @@ fun LibraryScreenContent(
                     readStatus = ReadStatusFilter.entries.firstOrNull { e -> e.name == saved.getOrNull(2) } ?: ReadStatusFilter.ALL,
                     downloadedOnly = (saved.getOrNull(3) as? Boolean) ?: false,
                     sortBy = LibrarySort.entries.firstOrNull { e -> e.name == saved.getOrNull(4) } ?: LibrarySort.TITLE,
-                    sortAscending = (saved.getOrNull(5) as? Boolean) ?: true
+                    sortAscending = (saved.getOrNull(5) as? Boolean) ?: true,
+                    bookmarkedOnly = (saved.getOrNull(6) as? Boolean) ?: false
                 )
             }
         )

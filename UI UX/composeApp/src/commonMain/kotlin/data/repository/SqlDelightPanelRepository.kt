@@ -181,6 +181,7 @@ class SqlDelightPanelRepository(
                         mangaUrl = row.manga_url,
                         totalChapters = row.total_chapters.toInt(),
                         readChapters = (row.read_chapters ?: 0L).toInt(),
+                        bookmarkedChapters = (row.bookmarked_chapters ?: 0L).toInt(),
                         lastReadAt = row.last_read_at ?: 0L,
                         dateAdded = row.date_added
                     )

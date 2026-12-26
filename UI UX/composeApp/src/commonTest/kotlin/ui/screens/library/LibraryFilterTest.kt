@@ -187,4 +187,21 @@ class LibraryFilterTest {
         assertEquals(2, result.size)
         assertTrue(result.all { it.url in downloadedUrls })
     }
+
+    @Test
+    fun testBookmarkedOnlyFilter() {
+        val bookmarkedStats = sampleStats.mapValues { (url, stat) ->
+            if (url == "manga/one-piece" || url == "novel/shadow-slave") {
+                stat.copy(bookmarkedChapters = 2)
+            } else {
+                stat
+            }
+        }
+        val filter = LibraryFilter(bookmarkedOnly = true)
+        assertTrue(filter.isActive)
+        assertEquals(1, filter.activeFilterCount)
+
+        val result = filterAndSortLibrary(sampleMangas, filter, bookmarkedStats)
+        assertEquals(setOf("manga/one-piece", "novel/shadow-slave"), result.map { it.url }.toSet())
+    }
 }

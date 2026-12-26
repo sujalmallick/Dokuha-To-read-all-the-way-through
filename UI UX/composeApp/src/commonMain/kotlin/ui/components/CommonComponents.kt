@@ -1578,7 +1578,7 @@ fun HistoryItemCard(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClick = onClick
+                onClick = onResume
             )
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
@@ -1609,7 +1609,8 @@ fun HistoryItemCard(
                                 )
                             ),
                             shape = coverShape
-                        ),
+                        )
+                        .clickable(role = Role.Button, onClick = onClick),
                     contentAlignment = Alignment.Center
                 ) {
                     val remoteUrl = safeRemoteImageUrl(thumbnailUrl)

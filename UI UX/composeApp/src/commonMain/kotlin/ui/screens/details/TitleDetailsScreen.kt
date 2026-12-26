@@ -333,6 +333,14 @@ data class TitleDetailsScreen(
                     )
                 }
             },
+            onSearchTitle = { query ->
+                val trimmed = query.trim()
+                if (trimmed.isNotEmpty()) {
+                    runGuardedNav {
+                        navigator.push(ui.screens.browse.BrowseScreen(initialQuery = trimmed))
+                    }
+                }
+            },
             onDownloadChapter = { chapter ->
                 val targetManga = manga ?: SourceManga(
                     url = mangaUrl,
@@ -383,6 +391,7 @@ fun TitleDetailsScreenContent(
     onBack: () -> Unit,
     onReadChapter: (SourceChapter) -> Unit,
     onOpenAdaptation: (SourceManga) -> Unit = {},
+    onSearchTitle: (String) -> Unit = {},
     onDownloadChapter: (SourceChapter) -> Unit = {},
     onDownloadAll: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -520,13 +529,19 @@ fun TitleDetailsScreenContent(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                 ) {
-                    // Title
+                    // Title (tap to search alternate sources globally)
                     Text(
                         text = displayManga.title,
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 26.sp
+                        fontSize = 26.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Search title across sources"
+                            ) { onSearchTitle(displayManga.title) }
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
