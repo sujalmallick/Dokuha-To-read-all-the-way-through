@@ -68,6 +68,8 @@ import panelreader.composeapp.generated.resources.Res
 import panelreader.composeapp.generated.resources.reader_auto_mark_read_subtitle
 import panelreader.composeapp.generated.resources.reader_auto_mark_read_title
 import panelreader.composeapp.generated.resources.reader_global_settings_section
+import panelreader.composeapp.generated.resources.reader_preload_wifi_only_subtitle
+import panelreader.composeapp.generated.resources.reader_preload_wifi_only_title
 import panelreader.composeapp.generated.resources.reader_settings_title
 import ui.components.AdaptiveReaderOptionSelector
 import ui.components.PanelCircleIconButton
@@ -169,6 +171,7 @@ fun ReaderSettingsSheetCard(
     val autoDownloadNextChapter = resolved.autoDownloadNextChapter
     val volumeKeyNavigation = resolved.volumeKeyNavigation
     val readerPreloadPages = resolved.readerPreloadPages
+    val preloadOnlyOnWifi = resolved.preloadOnlyOnWifi
 
     val isTitleScope = titleKey != null && scope == ReaderSettingsScope.THIS_TITLE
 
@@ -549,6 +552,35 @@ fun ReaderSettingsSheetCard(
                 onItemSelected = { repo.setReaderPreloadPages(preloadOptions[it]) },
                 labelProvider = { "$it pgs" }
             )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Preload Only on Wi-Fi Toggle Switch (Global)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = stringResource(Res.string.reader_preload_wifi_only_title),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(Res.string.reader_preload_wifi_only_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                }
+                PanelSwitch(
+                    checked = preloadOnlyOnWifi,
+                    onCheckedChange = { repo.setPreloadOnlyOnWifi(it) }
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

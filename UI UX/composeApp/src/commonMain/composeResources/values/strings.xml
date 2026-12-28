@@ -54,6 +54,8 @@
     <string name="library_toggle_view_grid_a11y">Switch to grid view</string>
     <string name="reader_auto_mark_read_title">Mark as read when finished</string>
     <string name="reader_auto_mark_read_subtitle">Automatically mark chapters read when you reach the end</string>
+    <string name="reader_preload_wifi_only_title">Preload only on Wi-Fi</string>
+    <string name="reader_preload_wifi_only_subtitle">Wait for unmetered Wi-Fi before prefetching pages and chapters</string>
     <string name="appearance_haptics_title">Haptics</string>
     <string name="appearance_haptics_subtitle">Tactile feedback on long-press actions</string>
 </resources>

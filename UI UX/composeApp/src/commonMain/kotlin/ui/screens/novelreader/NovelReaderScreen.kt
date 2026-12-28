@@ -83,6 +83,9 @@ import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import core.download.DownloadManager
+import core.platform.NetworkConnectivityProvider
+import core.reader.ChapterPrefetchCoordinator
 import core.source.NovelContent
 import data.mock.PanelRepository
 import data.settings.FakeReaderPrefsRepository
@@ -99,6 +102,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -191,6 +195,10 @@ data class NovelReaderScreen(
         val keepScreenOn by settingsRepository.keepScreenOn.collectAsState()
         core.platform.KeepScreenOnEffect(keepScreenOn)
         val readerPrefsRepository: ReaderPrefsRepository = koinInject()
+        val downloadManager: DownloadManager = koinInject()
+        val networkProvider: NetworkConnectivityProvider = koinInject()
+        val prefetchCoordinator: ChapterPrefetchCoordinator = koinInject()
+        val preloadOnlyOnWifi by settingsRepository.preloadOnlyOnWifi.collectAsState()
         val volumeKeyState = ui.volume.LocalVolumeKeyState.current
 
         androidx.compose.runtime.DisposableEffect(volumeKeyState) {
@@ -233,10 +241,27 @@ data class NovelReaderScreen(
             }
         }.collectAsState(initial = null)
 
-        LaunchedEffect(currentChapterUrl, refreshTrigger, novelContent) {
-            if (novelContent == null && isLoading) {
+        var prefetchedNovelContent by remember(currentChapterUrl) { mutableStateOf<NovelContent?>(null) }
+        LaunchedEffect(currentChapterUrl, prefetchCoordinator) {
+            val cached = prefetchCoordinator.getCachedNovelContent(currentChapterUrl)
+            if (cached != null) {
+                prefetchedNovelContent = cached
+                isLoading = false
+            }
+        }
+        val effectiveNovelContent = novelContent ?: prefetchedNovelContent
+
+        LaunchedEffect(currentChapterUrl, novelContent, prefetchCoordinator) {
+            val loaded = novelContent
+            if (loaded != null) {
+                prefetchCoordinator.cacheNovelContent(currentChapterUrl, loaded)
+            }
+        }
+
+        LaunchedEffect(currentChapterUrl, refreshTrigger, effectiveNovelContent) {
+            if (effectiveNovelContent == null && isLoading) {
                 kotlinx.coroutines.delay(10_000L)
-                if (novelContent == null) {
+                if (effectiveNovelContent == null) {
                     isLoading = false
                     loadingTimedOut = true
                 }
@@ -250,6 +275,21 @@ data class NovelReaderScreen(
         val hasNext = if (chapters.isNotEmpty() && currentChapterIndex >= 0) {
             currentChapterIndex > 0
         } else false
+
+        val nextChapterUrl = if (chapters.isNotEmpty() && currentChapterIndex > 0) {
+            chapters[currentChapterIndex - 1].url
+        } else null
+        LaunchedEffect(currentChapterUrl, nextChapterUrl, preloadOnlyOnWifi, sourceId) {
+            val targetNext = nextChapterUrl ?: return@LaunchedEffect
+            prefetchCoordinator.prefetchNovelChapter(
+                chapterUrl = targetNext,
+                preloadOnlyOnWifi = preloadOnlyOnWifi,
+                isUnmeteredWifi = networkProvider.isUnmeteredWifi(),
+                isChapterDownloaded = downloadManager.isChapterDownloaded(targetMangaUrl, targetNext)
+            ) {
+                repository.getNovelContent(targetNext, sourceId).firstOrNull()
+            }
+        }
 
         val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         var savedParagraphForChapter by remember(currentChapterUrl) { mutableIntStateOf(0) }
@@ -273,7 +313,7 @@ data class NovelReaderScreen(
             chapterUrl = currentChapterUrl,
             chapterNumber = currentChapterNumber,
             chapterTitle = currentChapterTitle,
-            novelContent = novelContent,
+            novelContent = effectiveNovelContent,
             settingsRepository = settingsRepository,
             titleKey = resolvedTitleKey,
             readerPrefsRepository = readerPrefsRepository,
@@ -300,7 +340,7 @@ data class NovelReaderScreen(
             onNextChapter = {
                 if (chapters.isNotEmpty() && currentChapterIndex > 0) {
                     val finishingUrl = currentChapterUrl
-                    val finishingParagraph = novelContent?.plainText
+                    val finishingParagraph = effectiveNovelContent?.plainText
                         ?.split("\n\n", "\n")
                         ?.count { it.isNotBlank() }
                         ?.coerceAtLeast(1)
@@ -319,7 +359,7 @@ data class NovelReaderScreen(
             },
             hasPreviousChapter = hasPrevious,
             hasNextChapter = hasNext,
-            isLoading = isLoading && !loadingTimedOut,
+            isLoading = isLoading && !loadingTimedOut && effectiveNovelContent == null,
             initialParagraphIndex = savedParagraphForChapter,
             initialPositionReady = savedParagraphLoaded,
             onProgressChange = { paragraphIndex, isCompleted ->

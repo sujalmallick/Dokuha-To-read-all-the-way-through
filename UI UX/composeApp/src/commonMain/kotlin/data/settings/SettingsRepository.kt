@@ -115,6 +115,7 @@ interface SettingsRepository {
     val dualPageOffset: StateFlow<Boolean>
     val readerColorFilter: StateFlow<ReaderColorFilter>
     val readerPreloadPages: StateFlow<Int>
+    val preloadOnlyOnWifi: StateFlow<Boolean>
     val readerTapZonesEnabled: StateFlow<Boolean>
     val readerCutoutPadding: StateFlow<Boolean>
     val autoMarkReadOnFinish: StateFlow<Boolean>
@@ -128,6 +129,7 @@ interface SettingsRepository {
     fun setDualPageOffset(enabled: Boolean)
     fun setReaderColorFilter(filter: ReaderColorFilter)
     fun setReaderPreloadPages(count: Int)
+    fun setPreloadOnlyOnWifi(enabled: Boolean)
     fun setReaderTapZonesEnabled(enabled: Boolean)
     fun setReaderCutoutPadding(enabled: Boolean)
     fun setAutoMarkReadOnFinish(enabled: Boolean)
@@ -290,6 +292,9 @@ class FakeSettingsRepository : SettingsRepository {
     private val _readerPreloadPages = MutableStateFlow(6)
     override val readerPreloadPages: StateFlow<Int> = _readerPreloadPages.asStateFlow()
 
+    private val _preloadOnlyOnWifi = MutableStateFlow(true)
+    override val preloadOnlyOnWifi: StateFlow<Boolean> = _preloadOnlyOnWifi.asStateFlow()
+
     private val _readerTapZonesEnabled = MutableStateFlow(true)
     override val readerTapZonesEnabled: StateFlow<Boolean> = _readerTapZonesEnabled.asStateFlow()
 
@@ -333,6 +338,10 @@ class FakeSettingsRepository : SettingsRepository {
 
     override fun setReaderPreloadPages(count: Int) {
         _readerPreloadPages.value = count.coerceIn(0, 20)
+    }
+
+    override fun setPreloadOnlyOnWifi(enabled: Boolean) {
+        _preloadOnlyOnWifi.value = enabled
     }
 
     override fun setReaderTapZonesEnabled(enabled: Boolean) {
