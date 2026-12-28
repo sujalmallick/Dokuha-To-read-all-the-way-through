@@ -977,6 +977,7 @@ class LibrarySettingsScreen : Screen {
         val defaultCategory by repo.defaultCategory.collectAsState()
         val categories by categoryRepo.categories.collectAsState()
         val showUnreadCount by repo.showUnreadCount.collectAsState()
+        val detailFabOnLeft by repo.detailFabOnLeft.collectAsState()
         val updateOnAppLaunch by repo.updateOnAppLaunch.collectAsState()
         val updateInterval by repo.updateInterval.collectAsState()
 
@@ -1022,6 +1023,12 @@ class LibrarySettingsScreen : Screen {
                                     subtitle = "Displays numeric unread chapter count on covers",
                                     checked = showUnreadCount,
                                     onCheckedChange = { repo.setShowUnreadCount(it) }
+                                )
+                                SettingsRow.Toggle(
+                                    title = "Dock Read button on left",
+                                    subtitle = "Places the floating Resume/Read button on the left side for one-handed use",
+                                    checked = detailFabOnLeft,
+                                    onCheckedChange = { repo.setDetailFabOnLeft(it) }
                                 )
                             }
                         }

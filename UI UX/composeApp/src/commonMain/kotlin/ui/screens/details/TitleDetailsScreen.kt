@@ -1,9 +1,13 @@
 package ui.screens.details
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -54,6 +59,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -80,7 +86,9 @@ import ui.theme.GlassBorder
 import ui.theme.GlassBorderStrong
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,12 +104,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -156,6 +168,7 @@ data class TitleDetailsScreen(
         val trackerRepository: data.tracker.TrackerRepository = koinInject()
         val settingsRepository: data.settings.SettingsRepository = koinInject()
         val isIncognito by settingsRepository.incognitoMode.collectAsState()
+        val detailFabOnLeft by settingsRepository.detailFabOnLeft.collectAsState()
         val scope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         val snackbarHostState = remember { SnackbarHostState() }
         var lastNavMs by remember { mutableLongStateOf(0L) }
@@ -222,6 +235,7 @@ data class TitleDetailsScreen(
             isInLibrary = isInLibrary,
             isFavorite = isFavorite,
             isIncognito = isIncognito,
+            detailFabOnLeft = detailFabOnLeft,
             trackerRepository = trackerRepository,
             onRefresh = { refreshTrigger++ },
             onMarkChaptersRead = { urls, isRead ->
@@ -383,6 +397,7 @@ fun TitleDetailsScreenContent(
     isInLibrary: Boolean = false,
     isFavorite: Boolean = false,
     isIncognito: Boolean = false,
+    detailFabOnLeft: Boolean = false,
     onRefresh: () -> Unit = {},
     onMarkChaptersRead: (List<String>, Boolean) -> Unit = { _, _ -> },
     onBookmarkChapter: (String, Boolean) -> Unit = { _, _ -> },
@@ -410,6 +425,7 @@ fun TitleDetailsScreenContent(
     var showBatchDownloadSheet by rememberSaveable { mutableStateOf(false) }
     var showCatchUpSheet by rememberSaveable { mutableStateOf(false) }
     var showTrackSheet by rememberSaveable { mutableStateOf(false) }
+    var showPanoramaCover by rememberSaveable { mutableStateOf(false) }
     var chapterToDeleteDownload by remember { mutableStateOf<SourceChapter?>(null) }
     var showDeleteAllDownloadsDialog by remember { mutableStateOf(false) }
     var downloadMutationTick by remember { mutableIntStateOf(0) }
@@ -420,10 +436,12 @@ fun TitleDetailsScreenContent(
     val hasAnyModalOpen = showBatchDownloadSheet ||
         showCatchUpSheet ||
         showTrackSheet ||
+        showPanoramaCover ||
         chapterToDeleteDownload != null ||
         showDeleteAllDownloadsDialog
     PlatformBackHandler(enabled = hasAnyModalOpen) {
         when {
+            showPanoramaCover -> showPanoramaCover = false
             chapterToDeleteDownload != null -> chapterToDeleteDownload = null
             showDeleteAllDownloadsDialog -> showDeleteAllDownloadsDialog = false
             showTrackSheet -> showTrackSheet = false
@@ -498,6 +516,11 @@ fun TitleDetailsScreenContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(340.dp)
+                        .clickable(
+                            enabled = !displayManga.thumbnailUrl.isNullOrBlank(),
+                            role = Role.Button,
+                            onClickLabel = "Expand cover artwork"
+                        ) { showPanoramaCover = true }
                 ) {
                     TitleHeroArtwork(
                         thumbnailUrl = displayManga.thumbnailUrl,
@@ -1290,12 +1313,135 @@ fun TitleDetailsScreenContent(
             }
         }
 
+        // Dockable Floating Read / Resume FAB when scrolled past the header (Komikku style)
+        val showFloatingCta by remember(lazyListState) {
+            derivedStateOf {
+                lazyListState.firstVisibleItemIndex > 1 ||
+                    (lazyListState.firstVisibleItemIndex == 1 && lazyListState.firstVisibleItemScrollOffset > 180)
+            }
+        }
+        val floatingCtaLabel = when {
+            ctaTargetChapter == null -> ""
+            lastReadChronoIndex >= 0 -> {
+                val chLabel = if (ctaTargetChapter.chapterNumber > 0f) {
+                    "Ch. ${ctaTargetChapter.chapterNumber.toString().removeSuffix(".0")}"
+                } else {
+                    "Resume"
+                }
+                "Resume $chLabel"
+            }
+            else -> "Start Reading"
+        }
+        AnimatedVisibility(
+            visible = showFloatingCta && ctaTargetChapter != null && !hasAnyModalOpen,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(resolveDetailFabAlignment(detailFabOnLeft))
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 20.dp)
+        ) {
+            PanelButton(
+                text = floatingCtaLabel,
+                icon = Icons.Default.PlayArrow,
+                variant = ButtonVariant.PRIMARY,
+                onClick = { ctaTargetChapter?.let(onReadChapter) },
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            )
+        }
+
+        // Expandable Full-Screen Panorama Cover Viewer with swipe-to-dismiss (Aidoku / Komikku style)
+        val panoramaCoverUrl = displayManga.thumbnailUrl?.trim()?.takeIf { it.isNotEmpty() }
+        if (showPanoramaCover && panoramaCoverUrl != null) {
+            PanoramaCoverOverlay(
+                imageUrl = panoramaCoverUrl,
+                title = displayManga.title,
+                onDismiss = { showPanoramaCover = false }
+            )
+        }
+
         GlassSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = if (showFloatingCta && ctaTargetChapter != null) 80.dp else 16.dp,
+                    top = 16.dp
+                )
+        )
+    }
+}
+
+internal const val PANORAMA_DISMISS_THRESHOLD_PX = 180f
+
+internal fun shouldDismissPanoramaCover(dragOffsetY: Float): Boolean =
+    abs(dragOffsetY) >= PANORAMA_DISMISS_THRESHOLD_PX
+
+internal fun resolveDetailFabAlignment(dockOnLeft: Boolean): Alignment =
+    if (dockOnLeft) Alignment.BottomStart else Alignment.BottomEnd
+
+@Composable
+private fun PanoramaCoverOverlay(
+    imageUrl: String,
+    title: String,
+    onDismiss: () -> Unit
+) {
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val backdropAlpha = (0.94f - (abs(dragOffsetY) / 900f)).coerceIn(0.35f, 0.94f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = backdropAlpha))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (shouldDismissPanoramaCover(dragOffsetY)) {
+                            onDismiss()
+                        } else {
+                            dragOffsetY = 0f
+                        }
+                    },
+                    onDragCancel = { dragOffsetY = 0f },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        dragOffsetY += dragAmount
+                    }
+                )
+            }
+    ) {
+        AsyncImage(
+            model = rememberCoverImageRequest(imageUrl, widthPx = 1080, heightPx = 1620),
+            contentDescription = title,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 72.dp)
+                .offset { IntOffset(0, dragOffsetY.roundToInt()) }
+        )
+        PanelCircleIconButton(
+            icon = Icons.Default.Close,
+            contentDescription = "Close cover view",
+            size = 48.dp,
+            iconSize = 22.dp,
+            tint = Color.White,
+            glassState = null,
+            backgroundColor = Color.Black.copy(alpha = 0.5f),
+            borderColor = Color.White.copy(alpha = 0.25f),
+            onClick = onDismiss,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(16.dp)
         )
     }
 }

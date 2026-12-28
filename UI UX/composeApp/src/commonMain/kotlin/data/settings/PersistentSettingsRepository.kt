@@ -56,6 +56,7 @@ class PersistentSettingsRepository(
         private const val KEY_UPDATE_ON_APP_LAUNCH = "setting_update_on_app_launch"
         private const val KEY_UPDATE_INTERVAL = "setting_update_interval"
         private const val KEY_INCOGNITO_MODE = "setting_incognito_mode"
+        private const val KEY_DETAIL_FAB_ON_LEFT = "setting_detail_fab_on_left"
 
         private const val KEY_DOWNLOAD_WIFI_ONLY = "setting_download_wifi_only"
         private const val KEY_DELETE_AFTER_READING = "setting_delete_after_reading"
@@ -386,6 +387,11 @@ class PersistentSettingsRepository(
     )
     override val incognitoMode: StateFlow<Boolean> = _incognitoMode.asStateFlow()
 
+    private val _detailFabOnLeft = MutableStateFlow(
+        storage.getBoolean(KEY_DETAIL_FAB_ON_LEFT, false)
+    )
+    override val detailFabOnLeft: StateFlow<Boolean> = _detailFabOnLeft.asStateFlow()
+
     override fun setDefaultCategory(category: String) {
         _defaultCategory.value = category
         storage.putString(KEY_DEFAULT_CATEGORY, category)
@@ -409,6 +415,11 @@ class PersistentSettingsRepository(
     override fun setIncognitoMode(enabled: Boolean) {
         _incognitoMode.value = enabled
         storage.putBoolean(KEY_INCOGNITO_MODE, enabled)
+    }
+
+    override fun setDetailFabOnLeft(enabled: Boolean) {
+        _detailFabOnLeft.value = enabled
+        storage.putBoolean(KEY_DETAIL_FAB_ON_LEFT, enabled)
     }
 
     // Downloads

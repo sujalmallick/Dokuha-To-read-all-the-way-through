@@ -149,12 +149,14 @@ interface SettingsRepository {
     val updateOnAppLaunch: StateFlow<Boolean>
     val updateInterval: StateFlow<UpdateInterval>
     val incognitoMode: StateFlow<Boolean>
+    val detailFabOnLeft: StateFlow<Boolean>
 
     fun setDefaultCategory(category: String)
     fun setShowUnreadCount(enabled: Boolean)
     fun setUpdateOnAppLaunch(enabled: Boolean)
     fun setUpdateInterval(interval: UpdateInterval)
     fun setIncognitoMode(enabled: Boolean)
+    fun setDetailFabOnLeft(enabled: Boolean)
 
     // Downloads
     val downloadOnlyOnWifi: StateFlow<Boolean>
@@ -390,6 +392,9 @@ class FakeSettingsRepository : SettingsRepository {
     private val _incognitoMode = MutableStateFlow(false)
     override val incognitoMode: StateFlow<Boolean> = _incognitoMode.asStateFlow()
 
+    private val _detailFabOnLeft = MutableStateFlow(false)
+    override val detailFabOnLeft: StateFlow<Boolean> = _detailFabOnLeft.asStateFlow()
+
     override fun setDefaultCategory(category: String) {
         _defaultCategory.value = category
     }
@@ -408,6 +413,10 @@ class FakeSettingsRepository : SettingsRepository {
 
     override fun setIncognitoMode(enabled: Boolean) {
         _incognitoMode.value = enabled
+    }
+
+    override fun setDetailFabOnLeft(enabled: Boolean) {
+        _detailFabOnLeft.value = enabled
     }
 
     // Downloads
