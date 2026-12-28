@@ -42,6 +42,7 @@ class PersistentSettingsRepository(
         private const val KEY_DUAL_PAGE_OFFSET = "setting_dual_page_offset"
         private const val KEY_READER_COLOR_FILTER = "setting_reader_color_filter"
         private const val KEY_READER_PRELOAD_PAGES = "setting_reader_preload_pages"
+        private const val KEY_PRELOAD_ONLY_ON_WIFI = "setting_preload_only_on_wifi"
         private const val KEY_READER_TAP_ZONES_ENABLED = "setting_reader_tap_zones_enabled"
         private const val KEY_READER_CUTOUT_PADDING = "setting_reader_cutout_padding"
         private const val KEY_AUTO_MARK_READ_ON_FINISH = "setting_auto_mark_read_on_finish"
@@ -234,6 +235,11 @@ class PersistentSettingsRepository(
     )
     override val readerPreloadPages: StateFlow<Int> = _readerPreloadPages.asStateFlow()
 
+    private val _preloadOnlyOnWifi = MutableStateFlow(
+        storage.getBoolean(KEY_PRELOAD_ONLY_ON_WIFI, true)
+    )
+    override val preloadOnlyOnWifi: StateFlow<Boolean> = _preloadOnlyOnWifi.asStateFlow()
+
     private val _readerTapZonesEnabled = MutableStateFlow(
         storage.getBoolean(KEY_READER_TAP_ZONES_ENABLED, true)
     )
@@ -295,6 +301,11 @@ class PersistentSettingsRepository(
         val clamped = count.coerceIn(0, 20)
         _readerPreloadPages.value = clamped
         storage.putInt(KEY_READER_PRELOAD_PAGES, clamped)
+    }
+
+    override fun setPreloadOnlyOnWifi(enabled: Boolean) {
+        _preloadOnlyOnWifi.value = enabled
+        storage.putBoolean(KEY_PRELOAD_ONLY_ON_WIFI, enabled)
     }
 
     override fun setReaderTapZonesEnabled(enabled: Boolean) {

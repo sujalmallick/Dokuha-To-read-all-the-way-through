@@ -1,6 +1,7 @@
 package core.di
 
 import core.download.DownloadManager
+import core.reader.ChapterPrefetchCoordinator
 import core.storage.platformStorageModule
 import data.download.CoreBackedDownloadManager
 import data.download.DownloadManager as DataDownloadManager
@@ -73,6 +74,7 @@ val appModule = module {
             networkProvider = getOrNull()
         )
     }
+    single { ChapterPrefetchCoordinator() }
     single { AntiBotChallengeManager(headlessSolver = getOrNull()) }
     single<AntiBotResolver> { get<AntiBotChallengeManager>() }
     single<PanelRepository> {

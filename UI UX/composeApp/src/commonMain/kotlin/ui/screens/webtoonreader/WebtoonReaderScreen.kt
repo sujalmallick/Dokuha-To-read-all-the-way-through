@@ -119,6 +119,10 @@ import core.source.SourcePage
 import core.source.SourceManga
 import ui.volume.LocalVolumeKeyState
 import core.download.DownloadManager
+import core.platform.NetworkConnectivityProvider
+import core.reader.ChapterPrefetchCoordinator
+import core.reader.PrefetchDecision
+import core.reader.PrefetchPolicy
 import data.mock.PanelRepository
 import data.reader.DualPageEngine
 import data.reader.DualPageSpread
@@ -184,6 +188,8 @@ data class WebtoonReaderScreen(
         core.platform.KeepScreenOnEffect(keepScreenOn)
         val readerPrefsRepository: ReaderPrefsRepository = koinInject()
         val downloadManager: DownloadManager = koinInject()
+        val networkProvider: NetworkConnectivityProvider = koinInject()
+        val prefetchCoordinator: ChapterPrefetchCoordinator = koinInject()
         val volumeKeyState = ui.volume.LocalVolumeKeyState.current
 
         androidx.compose.runtime.DisposableEffect(volumeKeyState) {
@@ -224,45 +230,54 @@ data class WebtoonReaderScreen(
             chapters[currentChapterIndex - 1].name
         } else ""
 
-        // Seamlessly preload next & previous chapter pages so chapter transitions don't stall
+        // Seamlessly preload next & previous chapter pages with Wi-Fi gate, offline skip, dedup & cancellation
         val preloadContext = coil3.compose.LocalPlatformContext.current
         val preloadUa = remember { CloudflareChallengeHeuristics.defaultReaderUserAgent() }
-        LaunchedEffect(currentChapterUrl, chapters.size) {
-            if (chapters.isEmpty() || currentChapterIndex < 0) return@LaunchedEffect
+        val preloadPagesSetting by settingsRepository.readerPreloadPages.collectAsState()
+        val preloadOnlyOnWifi by settingsRepository.preloadOnlyOnWifi.collectAsState()
+        val nextChapterUrl = if (chapters.isNotEmpty() && currentChapterIndex > 0) {
+            chapters[currentChapterIndex - 1].url
+        } else null
+        val prevChapterUrl = if (chapters.isNotEmpty() && currentChapterIndex in 0 until chapters.lastIndex) {
+            chapters[currentChapterIndex + 1].url
+        } else null
+        LaunchedEffect(currentChapterUrl, nextChapterUrl, prevChapterUrl, preloadPagesSetting, preloadOnlyOnWifi) {
+            if (preloadPagesSetting <= 0 || (nextChapterUrl == null && prevChapterUrl == null)) return@LaunchedEffect
             val imageLoader = coil3.SingletonImageLoader.get(preloadContext)
-            if (currentChapterIndex > 0) {
-                val nextCh = chapters[currentChapterIndex - 1]
-                val nextPages = runSuspendCatching { repository.getPages(nextCh.url, sourceId).firstOrNull() }.getOrNull().orEmpty()
-                nextPages.take(3).forEach { p ->
-                    val url = p.imageUrl ?: p.url
-                    if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
-                        imageLoader.enqueue(
-                            buildReaderImageRequest(
-                                context = preloadContext,
-                                imageUrl = url,
-                                headers = p.headers,
-                                defaultUserAgent = preloadUa,
-                                memoryCachePolicy = coil3.request.CachePolicy.DISABLED
+            val isUnmetered = networkProvider.isUnmeteredWifi()
+            val targets = listOfNotNull(
+                nextChapterUrl?.let { it to false },
+                prevChapterUrl?.let { it to true }
+            )
+            for ((targetUrl, takeFromEnd) in targets) {
+                val decision = PrefetchPolicy.evaluateImagePrefetch(
+                    preloadPages = preloadPagesSetting,
+                    preloadOnlyOnWifi = preloadOnlyOnWifi,
+                    isUnmeteredWifi = isUnmetered,
+                    isChapterDownloaded = downloadManager.isChapterDownloaded(mangaUrl, targetUrl)
+                )
+                if (decision == PrefetchDecision.ALLOW) {
+                    val targetPages = runSuspendCatching {
+                        repository.getPages(targetUrl, sourceId).firstOrNull()
+                    }.getOrNull().orEmpty()
+                    val slice = if (takeFromEnd) targetPages.takeLast(3) else targetPages.take(3)
+                    val pagesByUrl = slice.mapNotNull { page ->
+                        val url = (page.imageUrl ?: page.url)?.trim()
+                        if (PrefetchPolicy.isSafeHttpUrl(url) && url != null) url to page else null
+                    }.toMap()
+                    if (pagesByUrl.isNotEmpty()) {
+                        prefetchCoordinator.prefetchImages(pagesByUrl.keys.toList()) { url ->
+                            val page = pagesByUrl[url]
+                            imageLoader.execute(
+                                buildReaderImageRequest(
+                                    context = preloadContext,
+                                    imageUrl = url,
+                                    headers = page?.headers,
+                                    defaultUserAgent = preloadUa,
+                                    memoryCachePolicy = coil3.request.CachePolicy.DISABLED
+                                )
                             )
-                        )
-                    }
-                }
-            }
-            if (currentChapterIndex < chapters.lastIndex) {
-                val prevCh = chapters[currentChapterIndex + 1]
-                val prevPages = runSuspendCatching { repository.getPages(prevCh.url, sourceId).firstOrNull() }.getOrNull().orEmpty()
-                prevPages.takeLast(3).forEach { p ->
-                    val url = p.imageUrl ?: p.url
-                    if (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)) {
-                        imageLoader.enqueue(
-                            buildReaderImageRequest(
-                                context = preloadContext,
-                                imageUrl = url,
-                                headers = p.headers,
-                                defaultUserAgent = preloadUa,
-                                memoryCachePolicy = coil3.request.CachePolicy.DISABLED
-                            )
-                        )
+                        }
                     }
                 }
             }
@@ -328,6 +343,8 @@ data class WebtoonReaderScreen(
                 },
                 onRetryPages = { pagesRefreshTrigger++ },
                 isOfflineCached = isDownloaded,
+                networkProvider = networkProvider,
+                prefetchCoordinator = prefetchCoordinator,
                 onProgressChange = { page, isCompleted ->
                     val targetChapterUrl = currentChapterUrl
                     val pagesSnapshot = pages
@@ -448,6 +465,8 @@ fun WebtoonReaderScreenContent(
     startAtEndOnLoad: Boolean = false,
     initialPage: Int = 0,
     initialPageReady: Boolean = true,
+    networkProvider: NetworkConnectivityProvider? = null,
+    prefetchCoordinator: ChapterPrefetchCoordinator? = null,
     modifier: Modifier = Modifier
 ) {
     val glassState = rememberPanelGlassState()
@@ -472,6 +491,7 @@ fun WebtoonReaderScreenContent(
     val readerColorFilter = resolvedSettings.colorFilter
     val autoMarkReadOnFinish by repo.autoMarkReadOnFinish.collectAsState()
     val readerPreloadPages = resolvedSettings.readerPreloadPages
+    val preloadOnlyOnWifi = resolvedSettings.preloadOnlyOnWifi
     val tapZonesEnabled by repo.readerTapZonesEnabled.collectAsState()
     val cutoutPadding by repo.readerCutoutPadding.collectAsState()
 
@@ -827,13 +847,30 @@ fun WebtoonReaderScreenContent(
             }
         }
 
-        // Smart Background Preloader: Proactively buffers ahead next pages into cache without re-enqueuing seen pages
+        // Smart Background Preloader: Proactively buffers ahead next pages with Wi-Fi gate, offline skip & dedup
         val platformContext = LocalPlatformContext.current
         val defaultReaderUa = remember { CloudflareChallengeHeuristics.defaultReaderUserAgent() }
         val cropVerticalBorders = readingMode != DefaultReadingMode.WEBTOON
+        val effectivePrefetchCoordinator = prefetchCoordinator ?: remember { ChapterPrefetchCoordinator() }
         var lastPreloadedEnd by remember(displayPages, readerPreloadPages, cropBorders, cropVerticalBorders) { mutableIntStateOf(0) }
-        LaunchedEffect(currentPageIndex, displayPages, readerPreloadPages, defaultReaderUa, cropBorders, cropVerticalBorders) {
-            if (displayPages.isEmpty() || readerPreloadPages <= 0) return@LaunchedEffect
+        LaunchedEffect(
+            currentPageIndex,
+            displayPages,
+            readerPreloadPages,
+            preloadOnlyOnWifi,
+            isOfflineCached,
+            defaultReaderUa,
+            cropBorders,
+            cropVerticalBorders
+        ) {
+            if (displayPages.isEmpty()) return@LaunchedEffect
+            val decision = PrefetchPolicy.evaluateImagePrefetch(
+                preloadPages = readerPreloadPages,
+                preloadOnlyOnWifi = preloadOnlyOnWifi,
+                isUnmeteredWifi = networkProvider?.isUnmeteredWifi() ?: true,
+                isChapterDownloaded = isOfflineCached
+            )
+            if (decision != PrefetchDecision.ALLOW) return@LaunchedEffect
             val imageLoader = coil3.SingletonImageLoader.get(platformContext)
             val window = computePreloadIndices(
                 currentPageIndex = currentPageIndex,
@@ -841,23 +878,26 @@ fun WebtoonReaderScreenContent(
                 totalPages = displayPages.size,
                 alreadyPreloadedEnd = lastPreloadedEnd
             )
-            for (i in window) {
-                val p = displayPages[i]
-                val url = p.imageUrl ?: p.url
-                if (!url.isNullOrBlank() && (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true))) {
+            if (window.isEmpty()) return@LaunchedEffect
+            val pagesByUrl = window.mapNotNull { i ->
+                val page = displayPages[i]
+                val url = (page.imageUrl ?: page.url)?.trim()
+                if (PrefetchPolicy.isSafeHttpUrl(url) && url != null) url to page else null
+            }.toMap()
+            lastPreloadedEnd = window.last + 1
+            if (pagesByUrl.isNotEmpty()) {
+                effectivePrefetchCoordinator.prefetchImages(pagesByUrl.keys.toList()) { url ->
+                    val page = pagesByUrl[url]
                     val request = buildReaderImageRequest(
                         context = platformContext,
                         imageUrl = url,
-                        headers = p.headers,
+                        headers = page?.headers,
                         defaultUserAgent = defaultReaderUa,
                         cropBorders = cropBorders,
                         cropVerticalBorders = cropVerticalBorders
                     )
-                    imageLoader.enqueue(request)
+                    imageLoader.execute(request)
                 }
-            }
-            if (!window.isEmpty()) {
-                lastPreloadedEnd = window.last + 1
             }
         }
 
