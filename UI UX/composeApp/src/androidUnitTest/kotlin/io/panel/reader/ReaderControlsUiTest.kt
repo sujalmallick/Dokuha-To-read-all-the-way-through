@@ -46,6 +46,7 @@ class ReaderControlsUiTest {
                     onPreviousChapter = { prevClicks++ },
                     onNextChapter = { nextClicks++ },
                     settingsRepository = settingsRepo,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(settingsRepo),
                     hasPreviousChapter = true,
                     hasNextChapter = true
                 )
@@ -83,6 +84,7 @@ class ReaderControlsUiTest {
                     onPreviousChapter = { prevClicks++ },
                     onNextChapter = { nextClicks++ },
                     settingsRepository = settingsRepo,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(settingsRepo),
                     hasPreviousChapter = false,
                     hasNextChapter = true
                 )

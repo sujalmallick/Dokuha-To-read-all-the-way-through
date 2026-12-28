@@ -37,8 +37,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import data.settings.FakeReaderPrefsRepository
-import data.settings.FakeSettingsRepository
 import data.settings.NovelFont
 import core.logging.AppCoroutineExceptionHandler
 import core.logging.launchSafe
@@ -69,9 +67,9 @@ import kotlin.math.roundToInt
 @Composable
 fun NovelSettingsBottomSheet(
     onDismiss: () -> Unit,
-    settingsRepository: SettingsRepository? = null,
+    settingsRepository: SettingsRepository,
     titleKey: String? = null,
-    readerPrefsRepository: ReaderPrefsRepository? = null,
+    readerPrefsRepository: ReaderPrefsRepository,
     scope: ReaderSettingsScope,
     onScopeChanged: (ReaderSettingsScope) -> Unit,
     modifier: Modifier = Modifier,
@@ -98,16 +96,16 @@ fun NovelSettingsBottomSheet(
 
 @Composable
 fun NovelSettingsSheetCard(
-    settingsRepository: SettingsRepository? = null,
+    settingsRepository: SettingsRepository,
     titleKey: String? = null,
-    readerPrefsRepository: ReaderPrefsRepository? = null,
+    readerPrefsRepository: ReaderPrefsRepository,
     scope: ReaderSettingsScope = ReaderSettingsScope.ALL_TITLES,
     onScopeChanged: (ReaderSettingsScope) -> Unit = {},
     glassState: PanelGlassState? = null,
     modifier: Modifier = Modifier
 ) {
-    val repo = settingsRepository ?: remember { FakeSettingsRepository() }
-    val prefsRepo = readerPrefsRepository ?: remember { FakeReaderPrefsRepository(repo) }
+    val repo = settingsRepository
+    val prefsRepo = readerPrefsRepository
     val coroutineScope = rememberCoroutineScope { AppCoroutineExceptionHandler }
 
     var pendingResetConfirm by rememberSaveable(titleKey) { mutableStateOf(false) }
@@ -362,9 +360,9 @@ fun NovelSettingsSheetCard(
 
 @Composable
 fun NovelSettingsSheetContent(
-    settingsRepository: SettingsRepository? = null,
+    settingsRepository: SettingsRepository,
     titleKey: String? = null,
-    readerPrefsRepository: ReaderPrefsRepository? = null,
+    readerPrefsRepository: ReaderPrefsRepository,
     scope: ReaderSettingsScope = ReaderSettingsScope.ALL_TITLES,
     modifier: Modifier = Modifier
 ) {

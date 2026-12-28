@@ -65,6 +65,7 @@ class ReaderRecoveryUiTest {
                     chapterTitle = "Episode 42",
                     pages = pages,
                     settingsRepository = settingsRepo,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(settingsRepo),
                     hasNextChapter = true,
                     nextChapterTitle = "Episode 43",
                     onNextChapter = { nextChapterClicks++ },
@@ -137,6 +138,7 @@ class ReaderRecoveryUiTest {
                             chapterTitle = "Chapter 142: The Sovereign of Eternal Shadows and Crimson Stars",
                             pages = pages,
                             settingsRepository = settingsRepo,
+                            readerPrefsRepository = data.settings.FakeReaderPrefsRepository(settingsRepo),
                             onBack = {}
                         )
                     }

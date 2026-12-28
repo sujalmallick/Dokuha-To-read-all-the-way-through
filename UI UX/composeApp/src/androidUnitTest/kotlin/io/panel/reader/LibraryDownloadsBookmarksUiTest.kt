@@ -267,10 +267,13 @@ class LibraryDownloadsBookmarksUiTest {
                         onBookmarkClick = { rowBookmarks++ }
                     )
                     Box(modifier = Modifier.weight(1f)) {
+                        val fakeSettings = data.settings.FakeSettingsRepository()
                         NovelReaderScreenContent(
                             chapterNumber = "Chapter 1",
                             chapterTitle = "Prologue",
                             novelContent = NovelContent("ch-1", "Prologue", "<p>Paragraph one.</p>", "Paragraph one."),
+                            settingsRepository = fakeSettings,
+                            readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                             onBack = {},
                             isBookmarked = false,
                             onToggleBookmark = { novelBookmarks++ }

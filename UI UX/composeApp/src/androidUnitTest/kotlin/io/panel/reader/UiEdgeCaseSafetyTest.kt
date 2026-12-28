@@ -63,9 +63,12 @@ class UiEdgeCaseSafetyTest {
 
         composeTestRule.setContent {
             PanelTheme {
+                val fakeSettings = data.settings.FakeSettingsRepository()
                 WebtoonReaderScreenContent(
                     chapterTitle = "Episode 42",
                     pages = emptyList(),
+                    settingsRepository = fakeSettings,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                     onBack = {}
                 )
             }

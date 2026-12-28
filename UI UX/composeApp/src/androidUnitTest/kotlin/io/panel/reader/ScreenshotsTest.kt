@@ -167,6 +167,7 @@ class ScreenshotsTest {
                     chapterTitle = "Chapter 42: Awakening",
                     pages = pages,
                     settingsRepository = mangaSettingsRepo,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(mangaSettingsRepo),
                     isOfflineCached = true,
                     onBack = {}
                 )
@@ -179,7 +180,10 @@ class ScreenshotsTest {
     fun capture_05_reader_settings_screen() {
         composeTestRule.setContent {
             PanelTheme {
+                val fakeSettings = FakeSettingsRepository()
                 ReaderSettingsScreenContent(
+                    settingsRepository = fakeSettings,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                     onDismiss = {},
                     onTabSelected = {}
                 )
@@ -194,10 +198,13 @@ class ScreenshotsTest {
 
         composeTestRule.setContent {
             PanelTheme {
+                val fakeSettings = FakeSettingsRepository()
                 NovelReaderScreenContent(
                     chapterNumber = "Chapter 12",
                     chapterTitle = "The Wind Rises",
                     novelContent = novelContent,
+                    settingsRepository = fakeSettings,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(fakeSettings),
                     onBack = {}
                 )
             }
@@ -215,6 +222,7 @@ class ScreenshotsTest {
                 BrowseScreenContent(
                     sources = sources,
                     trending = trending,
+                    repository = repository,
                     onOpenSource = {},
                     onSeeAllSources = {},
                     onOpenManga = {},
@@ -483,6 +491,7 @@ class ScreenshotsTest {
                     chapterTitle = "Chapter 42: Awakening",
                     pages = pages,
                     settingsRepository = tabletSettingsRepo,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(tabletSettingsRepo),
                     isOfflineCached = true,
                     onBack = {}
                 )
@@ -771,6 +780,7 @@ class ScreenshotsTest {
                     chapterTitle = "Chapter 142: The Sovereign of Eternal Shadows and Crimson Stars",
                     pages = pages,
                     settingsRepository = mangaSettingsRepo,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(mangaSettingsRepo),
                     isOfflineCached = true,
                     onBack = {}
                 )
@@ -793,6 +803,7 @@ class ScreenshotsTest {
                     chapterTitle = "Chapter 142: Tablet Dual-Page RTL",
                     pages = pages,
                     settingsRepository = mangaSettingsRepo,
+                    readerPrefsRepository = data.settings.FakeReaderPrefsRepository(mangaSettingsRepo),
                     hasPreviousChapter = true,
                     hasNextChapter = true,
                     onBack = {}
@@ -820,6 +831,7 @@ class ScreenshotsTest {
                         chapterTitle = "Chapter 142: The Sovereign of Eternal Shadows",
                         pages = pages,
                         settingsRepository = mangaSettingsRepo,
+                        readerPrefsRepository = data.settings.FakeReaderPrefsRepository(mangaSettingsRepo),
                         hasPreviousChapter = false,
                         hasNextChapter = true,
                         onBack = {}
