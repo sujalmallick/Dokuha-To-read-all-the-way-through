@@ -1315,44 +1315,41 @@ fun WebtoonReaderScreenContent(
             )
         }
 
-        // LAYER 2: Minimal Glass Top Control Bar (Back, 1-line Title, Settings)
+        // LAYER 2: Minimal Floating Pill Reader Top Bar (Aidoku iOS 26 style)
         AnimatedVisibility(
             visible = areControlsVisible,
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut() + slideOutVertically { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            val tokens = LocalGlassTokens.current
             val barContent = Color(0xFFF8FAFC)
-            GlassSurface(
+            Row(
                 modifier = Modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = 680.dp)
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                shape = tokens.shapeMd,
-                style = GlassStyle.READER_HIGH_CONTRAST,
-                context = GlassSurfaceContext.READER_OVERLAY
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                GlassSurface(
+                    shape = CircleShape,
+                    style = GlassStyle.READER_HIGH_CONTRAST,
+                    context = GlassSurfaceContext.READER_OVERLAY
                 ) {
-                PanelCircleIconButton(
-                    icon = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                    tint = barContent,
-                    glassState = null,
-                    backgroundColor = Color.Transparent,
-                    borderColor = Color.Transparent,
-                    modifier = Modifier.requiredSize(48.dp),
-                    onClick = onBack
-                )
+                    PanelCircleIconButton(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        size = 48.dp,
+                        iconSize = 22.dp,
+                        tint = barContent,
+                        glassState = null,
+                        backgroundColor = Color.Transparent,
+                        borderColor = Color.Transparent,
+                        modifier = Modifier.requiredSize(48.dp),
+                        onClick = onBack
+                    )
+                }
 
                 Text(
                     text = chapterTitle,
@@ -1361,56 +1358,77 @@ fun WebtoonReaderScreenContent(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        shadow = androidx.compose.ui.graphics.Shadow(
+                            color = Color.Black.copy(alpha = 0.72f),
+                            offset = androidx.compose.ui.geometry.Offset(0f, 1f),
+                            blurRadius = 6f
+                        )
+                    ),
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 8.dp)
+                        .padding(horizontal = 4.dp)
                 )
 
-                if (readingMode == DefaultReadingMode.WEBTOON) {
-                    PanelCircleIconButton(
-                        icon = if (isAutoscrollActive && !isAutoscrollPausedByTouch) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isAutoscrollActive) "Stop Autoscroll" else "Start Autoscroll",
-                        size = 48.dp,
-                        iconSize = 20.dp,
-                        tint = if (isAutoscrollActive) MaterialTheme.colorScheme.primary else barContent,
-                        glassState = null,
-                        backgroundColor = Color.Transparent,
-                        borderColor = Color.Transparent,
-                        modifier = Modifier.requiredSize(48.dp),
-                        onClick = {
-                            isAutoscrollActive = !isAutoscrollActive
-                            isAutoscrollPausedByTouch = false
+                GlassSurface(
+                    shape = CapsuleShape,
+                    style = GlassStyle.READER_HIGH_CONTRAST,
+                    context = GlassSurfaceContext.READER_OVERLAY
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 2.dp)
+                    ) {
+                        if (readingMode == DefaultReadingMode.WEBTOON) {
+                            PanelCircleIconButton(
+                                icon = if (isAutoscrollActive && !isAutoscrollPausedByTouch) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (isAutoscrollActive) "Stop Autoscroll" else "Start Autoscroll",
+                                size = 48.dp,
+                                iconSize = 20.dp,
+                                tint = if (isAutoscrollActive) MaterialTheme.colorScheme.primary else barContent,
+                                glassState = null,
+                                backgroundColor = Color.Transparent,
+                                borderColor = Color.Transparent,
+                                modifier = Modifier.requiredSize(48.dp),
+                                onClick = {
+                                    controlsInteractionTick++
+                                    isAutoscrollActive = !isAutoscrollActive
+                                    isAutoscrollPausedByTouch = false
+                                }
+                            )
                         }
-                    )
-                }
 
-                if (onToggleBookmark != null) {
-                    PanelCircleIconButton(
-                        icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                        contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
-                        size = 32.dp,
-                        iconSize = 18.dp,
-                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else barContent,
-                        glassState = null,
-                        backgroundColor = Color.Transparent,
-                        borderColor = Color.Transparent,
-                        modifier = Modifier.requiredSize(48.dp),
-                        onClick = onToggleBookmark
-                    )
-                }
+                        if (onToggleBookmark != null) {
+                            PanelCircleIconButton(
+                                icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
+                                size = 48.dp,
+                                iconSize = 19.dp,
+                                tint = if (isBookmarked) MaterialTheme.colorScheme.primary else barContent,
+                                glassState = null,
+                                backgroundColor = Color.Transparent,
+                                borderColor = Color.Transparent,
+                                modifier = Modifier.requiredSize(48.dp),
+                                onClick = {
+                                    controlsInteractionTick++
+                                    onToggleBookmark()
+                                }
+                            )
+                        }
 
-                PanelCircleIconButton(
-                    icon = Icons.Default.Tune,
-                    contentDescription = "Reader Settings",
-                    size = 48.dp,
-                    iconSize = 20.dp,
-                    tint = barContent,
-                    glassState = null,
-                    backgroundColor = Color.Transparent,
-                    borderColor = Color.Transparent,
-                    modifier = Modifier.requiredSize(48.dp),
-                    onClick = onOpenSettings
-                )
+                        PanelCircleIconButton(
+                            icon = Icons.Default.Tune,
+                            contentDescription = "Reader Settings",
+                            size = 48.dp,
+                            iconSize = 20.dp,
+                            tint = barContent,
+                            glassState = null,
+                            backgroundColor = Color.Transparent,
+                            borderColor = Color.Transparent,
+                            modifier = Modifier.requiredSize(48.dp),
+                            onClick = onOpenSettings
+                        )
+                    }
                 }
             }
         }

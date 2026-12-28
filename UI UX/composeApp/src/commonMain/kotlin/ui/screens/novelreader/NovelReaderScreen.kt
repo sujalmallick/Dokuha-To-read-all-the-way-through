@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
@@ -743,14 +744,15 @@ fun NovelReaderScreenContent(
             }
         }
 
-        // LAYER 2: Floating Top Bar (BALANCED High-Contrast Reader Glass)
+        // LAYER 2: Minimal Floating Pill Top Bar (Aidoku iOS 26 style)
         Row(
             modifier = Modifier
+                .widthIn(max = 680.dp)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
                 .align(Alignment.TopCenter),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             GlassIconButton(
@@ -762,23 +764,50 @@ fun NovelReaderScreenContent(
                 onClick = onBack
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassIconButton(
-                    icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                    contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
-                    tint = if (isBookmarked) MaterialTheme.colorScheme.primary else Color(0xFFF8FAFC),
-                    style = GlassStyle.READER_HIGH_CONTRAST,
-                    context = GlassSurfaceContext.READER_OVERLAY,
-                    onClick = onToggleBookmark
-                )
-                GlassIconButton(
-                    icon = Icons.Default.MoreVert,
-                    contentDescription = "Novel settings",
-                    tint = Color(0xFFF8FAFC),
-                    style = GlassStyle.READER_HIGH_CONTRAST,
-                    context = GlassSurfaceContext.READER_OVERLAY,
-                    onClick = { isSettingsOpen = true }
-                )
+            Text(
+                text = chapterTitle,
+                color = themeColors.textColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp)
+            )
+
+            GlassSurface(
+                shape = CapsuleShape,
+                style = GlassStyle.READER_HIGH_CONTRAST,
+                context = GlassSurfaceContext.READER_OVERLAY
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                ) {
+                    PanelCircleIconButton(
+                        icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
+                        size = 48.dp,
+                        iconSize = 19.dp,
+                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else Color(0xFFF8FAFC),
+                        glassState = null,
+                        backgroundColor = Color.Transparent,
+                        borderColor = Color.Transparent,
+                        onClick = onToggleBookmark
+                    )
+                    PanelCircleIconButton(
+                        icon = Icons.Default.MoreVert,
+                        contentDescription = "Novel settings",
+                        size = 48.dp,
+                        iconSize = 20.dp,
+                        tint = Color(0xFFF8FAFC),
+                        glassState = null,
+                        backgroundColor = Color.Transparent,
+                        borderColor = Color.Transparent,
+                        onClick = { isSettingsOpen = true }
+                    )
+                }
             }
         }
 
