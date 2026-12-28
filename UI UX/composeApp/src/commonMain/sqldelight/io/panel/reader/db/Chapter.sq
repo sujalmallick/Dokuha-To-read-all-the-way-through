@@ -134,3 +134,8 @@ JOIN mangas m ON c.manga_id = m.id
 WHERE m.favorite = 1 AND c.is_update = 1
 ORDER BY c.date_fetch DESC, c.chapter_number DESC
 LIMIT :limit;
+
+clearAllUpdates:
+UPDATE chapters
+SET is_update = 0
+WHERE is_update = 1;

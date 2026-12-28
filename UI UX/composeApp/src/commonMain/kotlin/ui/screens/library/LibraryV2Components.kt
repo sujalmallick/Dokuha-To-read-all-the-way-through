@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -323,6 +324,7 @@ internal fun LibraryV2GreetingRow(
     onOpenFilter: () -> Unit,
     onEnterSelection: () -> Unit,
     onToggleSearch: () -> Unit,
+    onUpdateFiltered: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     glassState: PanelGlassState? = null
 ) {
@@ -400,6 +402,16 @@ internal fun LibraryV2GreetingRow(
                                 onToggleSearch()
                             }
                         )
+                        if (onUpdateFiltered != null) {
+                            DropdownMenuItem(
+                                text = { Text("Update filtered") },
+                                leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                                onClick = {
+                                    overflowExpanded = false
+                                    onUpdateFiltered()
+                                }
+                            )
+                        }
                     }
                 }
             } else {
@@ -438,6 +450,14 @@ internal fun LibraryV2GreetingRow(
                         glassState = glassState,
                         onClick = onToggleSearch
                     )
+                    if (onUpdateFiltered != null && (hasActiveFilter || isSearchActive)) {
+                        LibraryRoundedIconButton(
+                            icon = Icons.Default.Refresh,
+                            contentDescription = "Update filtered titles",
+                            glassState = glassState,
+                            onClick = onUpdateFiltered
+                        )
+                    }
                 }
             }
         }

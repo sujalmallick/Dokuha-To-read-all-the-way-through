@@ -29,6 +29,8 @@ import data.mock.MockSourceInfo
 import data.mock.MockUpdateGroup
 import data.mock.MockUpdateItem
 import data.mock.PanelRepository
+import data.updates.SmartUpdateCoordinator
+import data.updates.UpdateErrorEntry
 import data.backup.BackupEngine
 import io.panel.reader.db.Chapters
 import kotlinx.coroutines.flow.emitAll
@@ -80,6 +82,7 @@ class SqlDelightPanelRepository(
     val dynamicSources: StateFlow<Map<Long, ContentSource>> = _dynamicSources.asStateFlow()
 
     private val _extensionInfoFlow = MutableStateFlow<Flow<List<InstalledExtensionInfo>>?>(null)
+    private val _updateErrors = MutableStateFlow<List<UpdateErrorEntry>>(emptyList())
 
     /**
      * Post-construction binder to wire domain [InstalledExtensionInfo] emissions without
@@ -599,49 +602,108 @@ class SqlDelightPanelRepository(
             }
     }
 
-    override suspend fun refreshLibraryUpdates(): Int {
+    override fun getUpdateErrors(): Flow<List<UpdateErrorEntry>> = _updateErrors.asStateFlow()
+
+    override suspend fun clearUpdateErrors() {
+        _updateErrors.value = emptyList()
+    }
+
+    override suspend fun clearLibraryUpdates() {
+        withContext(Dispatchers.Default) {
+            database.chapterQueries.clearAllUpdates()
+        }
+    }
+
+    override suspend fun refreshLibraryUpdates(): Int = refreshLibraryUpdatesInternal(targetMangaUrls = null)
+
+    override suspend fun refreshFilteredLibraryUpdates(targetMangaUrls: Set<String>): Int =
+        refreshLibraryUpdatesInternal(targetMangaUrls = targetMangaUrls)
+
+    private suspend fun refreshLibraryUpdatesInternal(targetMangaUrls: Set<String>?): Int {
         return withContext(Dispatchers.Default) {
-            val libraryMangas = database.mangaQueries.getLibrary().executeAsList()
+            val allLibraryRows = database.mangaQueries.getLibrary().executeAsList()
+            val rowByUrl = allLibraryRows.associateBy { it.url }
+            val filteredMangas = SmartUpdateCoordinator.filterLibraryForUpdate(
+                mangas = allLibraryRows.map { it.toSourceManga() },
+                targetMangaUrls = targetMangaUrls
+            )
+            val orderedMangas = SmartUpdateCoordinator.orderLibraryForSmartUpdates(filteredMangas)
             var newCount = 0
             val now = currentTimeMillis()
+            val succeededUrls = mutableSetOf<String>()
+            val newErrors = mutableListOf<UpdateErrorEntry>()
 
-            for (mangaRow in libraryMangas) {
-                val source = findMatchingDynamicSource(mangaRow.url, mangaRow.source_id.toString()) ?: continue
-                val fetched = runSuspendCatching {
-                    source.getChapterList(mangaRow.toSourceManga())
-                }.getOrNull() ?: continue
-
-                val hadExistingChapters = database.chapterQueries
-                    .getChaptersByMangaId(mangaRow.id)
-                    .executeAsList()
-                    .isNotEmpty()
-
-                database.transaction {
-                    for ((idx, ch) in fetched.withIndex()) {
-                        val existingCh = database.chapterQueries.getChapterByMangaIdAndUrl(mangaRow.id, ch.url).executeAsOneOrNull()
-                        if (existingCh == null) {
-                            newCount++
-                        }
-                        database.chapterQueries.insertOrUpdateChapter(
-                            id = existingCh?.id,
-                            mangaId = mangaRow.id,
-                            url = ch.url,
-                            name = ch.name,
-                            scanlator = ch.scanlator,
-                            read = existingCh?.read ?: 0L,
-                            bookmark = existingCh?.bookmark ?: 0L,
-                            lastPageRead = existingCh?.last_page_read ?: 0L,
-                            chapterNumber = ch.chapterNumber.toDouble(),
-                            sourceOrder = idx.toLong(),
-                            dateFetch = existingCh?.date_fetch?.takeIf { it > 0L } ?: now,
-                            dateUpload = ch.dateUpload,
-                            lastModifiedAt = now,
-                            isUpdate = existingCh?.is_update ?: if (hadExistingChapters) 1L else 0L
+            for (manga in orderedMangas) {
+                val mangaRow = rowByUrl[manga.url]
+                val source = if (mangaRow != null) {
+                    findMatchingDynamicSource(mangaRow.url, mangaRow.source_id.toString())
+                } else {
+                    null
+                }
+                if (mangaRow == null || source == null) {
+                    newErrors.add(
+                        UpdateErrorEntry(
+                            manga = manga,
+                            reason = "Source not installed or unavailable",
+                            failedAtMs = now
                         )
+                    )
+                } else {
+                    val fetchResult = runSuspendCatching {
+                        source.getChapterList(manga)
+                    }
+                    val fetched = fetchResult.getOrNull()
+                    if (fetched == null) {
+                        newErrors.add(
+                            UpdateErrorEntry(
+                                manga = manga,
+                                reason = SmartUpdateCoordinator.sanitizeErrorReason(fetchResult.exceptionOrNull()),
+                                failedAtMs = now
+                            )
+                        )
+                    } else {
+                        succeededUrls.add(manga.url)
+                        val hadExistingChapters = database.chapterQueries
+                            .getChaptersByMangaId(mangaRow.id)
+                            .executeAsList()
+                            .isNotEmpty()
+
+                        database.transaction {
+                            for ((idx, ch) in fetched.withIndex()) {
+                                val existingCh = database.chapterQueries
+                                    .getChapterByMangaIdAndUrl(mangaRow.id, ch.url)
+                                    .executeAsOneOrNull()
+                                if (existingCh == null) {
+                                    newCount++
+                                }
+                                database.chapterQueries.insertOrUpdateChapter(
+                                    id = existingCh?.id,
+                                    mangaId = mangaRow.id,
+                                    url = ch.url,
+                                    name = ch.name,
+                                    scanlator = ch.scanlator,
+                                    read = existingCh?.read ?: 0L,
+                                    bookmark = existingCh?.bookmark ?: 0L,
+                                    lastPageRead = existingCh?.last_page_read ?: 0L,
+                                    chapterNumber = ch.chapterNumber.toDouble(),
+                                    sourceOrder = idx.toLong(),
+                                    dateFetch = existingCh?.date_fetch?.takeIf { it > 0L } ?: now,
+                                    dateUpload = ch.dateUpload,
+                                    lastModifiedAt = now,
+                                    isUpdate = existingCh?.is_update ?: if (hadExistingChapters) 1L else 0L
+                                )
+                            }
+                        }
+                        kotlinx.coroutines.delay(150L)
                     }
                 }
-                kotlinx.coroutines.delay(150L)
             }
+
+            _updateErrors.value = SmartUpdateCoordinator.mergeUpdateErrors(
+                existingErrors = _updateErrors.value,
+                succeededUrls = succeededUrls,
+                newErrors = newErrors
+            )
             newCount
         }
     }
