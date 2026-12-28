@@ -635,7 +635,29 @@ fun LibraryScreenContent(
                                 } else {
                                     isSearchActive = true
                                 }
-                            }
+                            },
+                            onUpdateFiltered = if (filteredLibraryItems.isNotEmpty()) {
+                                {
+                                    val targets = filteredLibraryItems.map { it.url }.toSet()
+                                    coroutineScope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar("Updating ${targets.size} title${if (targets.size == 1) "" else "s"}…")
+                                        try {
+                                            val newChapters = repository.refreshFilteredLibraryUpdates(targets)
+                                            val msg = if (newChapters > 0) {
+                                                "Found $newChapters new chapter${if (newChapters == 1) "" else "s"}"
+                                            } else {
+                                                "Filtered titles are up to date"
+                                            }
+                                            snackbarHostState.showSnackbar(msg)
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Throwable) {
+                                            snackbarHostState.showSnackbar("Failed to update filtered titles")
+                                        }
+                                    }
+                                }
+                            } else null
                         )
 
                         AnimatedVisibility(visible = isSearchActive) {

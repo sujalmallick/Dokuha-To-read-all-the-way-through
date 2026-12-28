@@ -252,11 +252,13 @@ class MainTabScreen(
                     PanelTab.UPDATES -> {
                         val updateGroups by repository.getUpdates().collectAsState(initial = emptyList())
                         val historyGroups by repository.getHistory().collectAsState(initial = emptyList())
+                        val updateErrors by repository.getUpdateErrors().collectAsState(initial = emptyList())
                         val updatesDownloadManager: core.download.DownloadManager = koinInject()
                         var isRefreshingUpdates by remember { mutableStateOf(false) }
                         UpdatesScreenContent(
                             updateGroups = updateGroups,
                             historyGroups = historyGroups,
+                            updateErrors = updateErrors,
                             isRefreshingUpdates = isRefreshingUpdates,
                             onRefreshUpdates = {
                                 if (!isRefreshingUpdates) {
@@ -280,10 +282,43 @@ class MainTabScreen(
                                     }
                                 }
                             },
+                            onRetryUpdateError = { manga ->
+                                coroutineScope.launch {
+                                    try {
+                                        val found = repository.refreshFilteredLibraryUpdates(setOf(manga.url))
+                                        val msg = if (found > 0) "Found $found new for ${manga.title}" else "Retried ${manga.title}"
+                                        updatesSnackbarHostState.showSnackbar(msg)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Throwable) {
+                                        updatesSnackbarHostState.showSnackbar("Retry failed for ${manga.title}")
+                                    }
+                                }
+                            },
+                            onClearUpdateErrors = {
+                                coroutineScope.launch { repository.clearUpdateErrors() }
+                            },
+                            onClearUpdates = {
+                                coroutineScope.launch {
+                                    try {
+                                        repository.clearLibraryUpdates()
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Throwable) {
+                                        updatesSnackbarHostState.showSnackbar("Failed to clear updates")
+                                    }
+                                }
+                            },
                             onDownloadUpdate = { manga, chapter ->
                                 updatesDownloadManager.enqueue(manga, listOf(chapter))
                                 coroutineScope.launch {
                                     updatesSnackbarHostState.showSnackbar("Queued ${chapter.name}")
+                                }
+                            },
+                            onDownloadChapters = { manga, chapters ->
+                                updatesDownloadManager.enqueue(manga, chapters)
+                                coroutineScope.launch {
+                                    updatesSnackbarHostState.showSnackbar("Queued ${chapters.size} chapters")
                                 }
                             },
                             onOpenManga = { manga ->

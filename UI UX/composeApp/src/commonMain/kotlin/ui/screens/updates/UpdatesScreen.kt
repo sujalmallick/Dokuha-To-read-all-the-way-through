@@ -42,6 +42,7 @@ import ui.glass.BindGlassScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
@@ -83,6 +84,7 @@ import core.source.SourceManga
 import data.mock.HistoryGroup
 import data.mock.MockUpdateGroup
 import data.mock.PanelRepository
+import data.updates.UpdateErrorEntry
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
@@ -122,11 +124,13 @@ class UpdatesScreen : Screen {
 
         val updateGroups by repository.getUpdates().collectAsState(initial = emptyList())
         val historyGroups by repository.getHistory().collectAsState(initial = emptyList())
+        val updateErrors by repository.getUpdateErrors().collectAsState(initial = emptyList())
         var isRefreshingUpdates by remember { mutableStateOf(false) }
 
         UpdatesScreenContent(
             updateGroups = updateGroups,
             historyGroups = historyGroups,
+            updateErrors = updateErrors,
             isRefreshingUpdates = isRefreshingUpdates,
             onRefreshUpdates = {
                 if (!isRefreshingUpdates) {
@@ -150,10 +154,47 @@ class UpdatesScreen : Screen {
                     }
                 }
             },
+            onRetryUpdateError = { manga ->
+                coroutineScope.launchSafe(
+                    tag = "UpdatesScreen",
+                    onError = {
+                        coroutineScope.launchSafe("UpdatesScreen", onError = {}) {
+                            snackbarHostState.showSnackbar("Retry failed for ${manga.title}")
+                        }
+                    }
+                ) {
+                    val found = repository.refreshFilteredLibraryUpdates(setOf(manga.url))
+                    val msg = if (found > 0) "Found $found new for ${manga.title}" else "Retried ${manga.title}"
+                    snackbarHostState.showSnackbar(msg)
+                }
+            },
+            onClearUpdateErrors = {
+                coroutineScope.launchSafe("UpdatesScreen", onError = {}) {
+                    repository.clearUpdateErrors()
+                }
+            },
+            onClearUpdates = {
+                coroutineScope.launchSafe(
+                    tag = "UpdatesScreen",
+                    onError = {
+                        coroutineScope.launchSafe("UpdatesScreen", onError = {}) {
+                            snackbarHostState.showSnackbar("Could not clear updates. Please try again.")
+                        }
+                    }
+                ) {
+                    repository.clearLibraryUpdates()
+                }
+            },
             onDownloadUpdate = { manga, chapter ->
                 downloadManager.enqueue(manga, listOf(chapter))
                 coroutineScope.launch {
                     snackbarHostState.showSnackbar("Queued ${chapter.name}")
+                }
+            },
+            onDownloadChapters = { manga, chapters ->
+                downloadManager.enqueue(manga, chapters)
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Queued ${chapters.size} chapters")
                 }
             },
             onOpenManga = { manga ->
@@ -216,9 +257,14 @@ class UpdatesScreen : Screen {
 fun UpdatesScreenContent(
     updateGroups: List<MockUpdateGroup>,
     historyGroups: List<HistoryGroup> = emptyList(),
+    updateErrors: List<UpdateErrorEntry> = emptyList(),
     isRefreshingUpdates: Boolean = false,
     onRefreshUpdates: () -> Unit = {},
+    onRetryUpdateError: ((SourceManga) -> Unit)? = null,
+    onClearUpdateErrors: (() -> Unit)? = null,
+    onClearUpdates: (() -> Unit)? = null,
     onDownloadUpdate: ((SourceManga, SourceChapter) -> Unit)? = null,
+    onDownloadChapters: ((SourceManga, List<SourceChapter>) -> Unit)? = null,
     onOpenManga: (SourceManga) -> Unit,
     onResumeChapter: (SourceManga, SourceChapter) -> Unit,
     onDeleteHistoryItem: (Long) -> Unit = {},
@@ -238,6 +284,91 @@ fun UpdatesScreenContent(
     var selectedTab by rememberSaveable { mutableStateOf("Updates") }
     val tabs = listOf("Updates", "History")
     var showClearHistoryDialog by remember { mutableStateOf(false) }
+    var showClearUpdatesDialog by remember { mutableStateOf(false) }
+    var showUpdateErrorsDialog by remember { mutableStateOf(false) }
+
+    if (showClearUpdatesDialog) {
+        GlassDialog(
+            title = "Clear Updates?",
+            onDismissRequest = { showClearUpdatesDialog = false },
+            confirmText = "Clear",
+            isDestructive = true,
+            onConfirm = {
+                showClearUpdatesDialog = false
+                onClearUpdates?.invoke()
+            }
+        ) {
+            Text(
+                text = "This removes items from the Updates feed without deleting chapters or reading progress.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.subtextOnGlass
+            )
+        }
+    }
+
+    if (showUpdateErrorsDialog) {
+        GlassDialog(
+            title = "Update Errors (${updateErrors.size})",
+            onDismissRequest = { showUpdateErrorsDialog = false },
+            confirmText = if (onClearUpdateErrors != null) "Dismiss All" else "Close",
+            onConfirm = {
+                showUpdateErrorsDialog = false
+                onClearUpdateErrors?.invoke()
+            }
+        ) {
+            if (updateErrors.isEmpty()) {
+                Text(
+                    text = "No update errors.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.subtextOnGlass
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    updateErrors.take(10).forEach { entry ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(tokens.clearTint)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = entry.manga.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = entry.reason,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
+                            if (onRetryUpdateError != null) {
+                                TextButton(onClick = { onRetryUpdateError(entry.manga) }) {
+                                    Text("Retry")
+                                }
+                            }
+                        }
+                    }
+                    if (updateErrors.size > 10) {
+                        Text(
+                            text = "And ${updateErrors.size - 10} more failed titles.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.subtextOnGlass
+                        )
+                    }
+                }
+            }
+        }
+    }
 
     if (showClearHistoryDialog) {
         val tokens = LocalGlassTokens.current
@@ -315,27 +446,72 @@ fun UpdatesScreenContent(
                         )
 
                         if (selectedTab == "Updates") {
-                            val infiniteTransition = rememberInfiniteTransition(label = "updates_refresh_spin")
-                            val spinAngle by infiniteTransition.animateFloat(
-                                initialValue = 0f,
-                                targetValue = 360f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(durationMillis = 850, easing = LinearEasing),
-                                    repeatMode = RepeatMode.Restart
-                                ),
-                                label = "refresh_rotation"
-                            )
-                            ui.components.PanelCircleIconButton(
-                                icon = Icons.Default.Refresh,
-                                contentDescription = "Refresh updates",
-                                size = 48.dp,
-                                iconSize = 20.dp,
-                                glassState = bgGlassState,
-                                modifier = Modifier.graphicsLayer {
-                                    rotationZ = if (isRefreshingUpdates) spinAngle else 0f
-                                },
-                                onClick = onRefreshUpdates
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (updateErrors.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .clip(RoundedCornerShape(tokens.radiusSm))
+                                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.14f))
+                                            .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f), RoundedCornerShape(tokens.radiusSm))
+                                            .clickable(role = Role.Button) { showUpdateErrorsDialog = true }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.ErrorOutline,
+                                                contentDescription = "Update errors",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "${updateErrors.size}",
+                                                color = MaterialTheme.colorScheme.error,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                                if (updateGroups.isNotEmpty() && onClearUpdates != null) {
+                                    ui.components.PanelCircleIconButton(
+                                        icon = Icons.Default.DeleteOutline,
+                                        contentDescription = "Clear updates",
+                                        size = 48.dp,
+                                        iconSize = 20.dp,
+                                        glassState = bgGlassState,
+                                        onClick = { showClearUpdatesDialog = true }
+                                    )
+                                }
+                                val infiniteTransition = rememberInfiniteTransition(label = "updates_refresh_spin")
+                                val spinAngle by infiniteTransition.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 360f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(durationMillis = 850, easing = LinearEasing),
+                                        repeatMode = RepeatMode.Restart
+                                    ),
+                                    label = "refresh_rotation"
+                                )
+                                ui.components.PanelCircleIconButton(
+                                    icon = Icons.Default.Refresh,
+                                    contentDescription = "Refresh updates",
+                                    size = 48.dp,
+                                    iconSize = 20.dp,
+                                    glassState = bgGlassState,
+                                    modifier = Modifier.graphicsLayer {
+                                        rotationZ = if (isRefreshingUpdates) spinAngle else 0f
+                                    },
+                                    onClick = onRefreshUpdates
+                                )
+                            }
                         } else if (selectedTab == "History" && historyGroups.isNotEmpty()) {
                             Box(
                                 modifier = Modifier
@@ -463,6 +639,7 @@ fun UpdatesScreenContent(
                                     onOpenManga = { onOpenManga(itemsForManga.first().manga) },
                                     onResumeChapter = { ch -> onResumeChapter(itemsForManga.first().manga, ch) },
                                     onDownloadChapter = onDownloadUpdate?.let { cb -> { ch -> cb(itemsForManga.first().manga, ch) } },
+                                    onDownloadAll = onDownloadChapters?.let { cb -> { chs -> cb(itemsForManga.first().manga, chs) } },
                                     modifier = Modifier.widthIn(max = 720.dp)
                                 )
                             }
@@ -590,6 +767,7 @@ private fun ExpandableComicUpdatesCard(
     onOpenManga: () -> Unit,
     onResumeChapter: (SourceChapter) -> Unit,
     onDownloadChapter: ((SourceChapter) -> Unit)?,
+    onDownloadAll: ((List<SourceChapter>) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalGlassTokens.current
@@ -684,6 +862,40 @@ private fun ExpandableComicUpdatesCard(
                     .padding(top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (onDownloadAll != null && chapters.size > 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                .clickable(role = Role.Button) { onDownloadAll(chapters) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Download,
+                                    contentDescription = "Download all chapters",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Download all (${chapters.size})",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
                 chapters.forEach { chapter ->
                     Row(
                         modifier = Modifier

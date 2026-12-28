@@ -6,6 +6,7 @@ import core.source.NovelContent
 import core.source.SourceChapter
 import core.source.SourceManga
 import core.source.SourcePage
+import data.updates.UpdateErrorEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -128,6 +129,10 @@ interface PanelRepository {
         readAt: Long? = null
     ) {}
     suspend fun refreshLibraryUpdates(): Int = 0
+    suspend fun refreshFilteredLibraryUpdates(targetMangaUrls: Set<String>): Int = refreshLibraryUpdates()
+    fun getUpdateErrors(): Flow<List<UpdateErrorEntry>> = flowOf(emptyList())
+    suspend fun clearUpdateErrors() {}
+    suspend fun clearLibraryUpdates() {}
 
     fun enqueueDownload(manga: SourceManga, chapter: SourceChapter) {}
     fun toggleDownloadPause(chapterUrl: String) {}
