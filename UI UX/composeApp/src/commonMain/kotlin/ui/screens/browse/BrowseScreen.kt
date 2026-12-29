@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -772,21 +773,11 @@ fun BrowseScreenContent(
                             color = TextPrimary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(tokens.regularTint)
-                                .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
-                                .padding(20.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No trending titles available from installed sources",
-                                fontSize = 13.sp,
-                                color = TextSecondary
-                            )
-                        }
+                        ui.components.PanelEmptyState(
+                            icon = Icons.Default.Explore,
+                            title = "No trending titles yet",
+                            message = "No trending titles available from installed sources right now."
+                        )
                     }
                 }
             }

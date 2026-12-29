@@ -807,20 +807,16 @@ fun ExtensionsScreenContent(
                         }
                         }
                     } else {
-                        Box(
+                        ui.components.PanelEmptyState(
+                            icon = Icons.Default.Search,
+                            title = if (searchQuery.isNotEmpty()) "No matching extensions"
+                            else "No extensions here",
+                            message = if (searchQuery.isNotEmpty()) "No extensions match \"$searchQuery\"."
+                            else "Try switching tabs or adding a repository.",
                             modifier = Modifier
                                 .widthIn(max = 720.dp)
-                                .fillMaxWidth()
-                                .padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (searchQuery.isNotEmpty()) "No extensions match \"$searchQuery\""
-                                else "No extensions found in this section",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                                .padding(vertical = 24.dp)
+                        )
                     }
                 }
             } else {

@@ -1229,54 +1229,8 @@ internal fun LibraryItemOverflowMenu(
 
 @Composable
 internal fun LibraryV2SkeletonCard(modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(18.dp)
-    GlassSurface(
-        shape = shape,
-        style = GlassStyle.REGULAR,
-        context = GlassSurfaceContext.STANDARD,
-        forcedQuality = GlassQuality.BALANCED,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column {
-            repeat(3) { idx ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.55f)
-                                .height(14.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f))
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.32f)
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                        )
-                    }
-                }
-                if (idx < 2) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                        thickness = 0.5.dp
-                    )
-                }
-            }
-        }
-    }
+    ui.components.PanelSkeletonCard(
+        modifier = modifier,
+        rowCount = 3
+    )
 }
