@@ -498,7 +498,7 @@ fun ExtensionsScreenContent(
                             Text(
                                 text = "Extension restore warning: $initError",
                                 color = MaterialTheme.colorScheme.error,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
                     }
@@ -560,7 +560,7 @@ fun ExtensionsScreenContent(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Sideload",
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -590,7 +590,7 @@ fun ExtensionsScreenContent(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Repo",
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -647,7 +647,7 @@ fun ExtensionsScreenContent(
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -697,7 +697,7 @@ fun ExtensionsScreenContent(
                             ) {
                                 Text(
                                     text = lang,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1025,7 +1025,7 @@ private fun ExtensionCardItem(
                         ) {
                             Text(
                                 text = extension.lang,
-                                fontSize = 9.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -1037,8 +1037,7 @@ private fun ExtensionCardItem(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "v${extension.versionName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
@@ -1049,7 +1048,7 @@ private fun ExtensionCardItem(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = "Official",
-                                    tint = Color(0xFF00DC64),
+                                    tint = ui.theme.StatusOngoingGreen,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
@@ -1057,7 +1056,7 @@ private fun ExtensionCardItem(
                                 Icon(
                                     imageVector = Icons.Default.Shield,
                                     contentDescription = "Community",
-                                    tint = Color(0xFF38BDF8),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
@@ -1065,7 +1064,7 @@ private fun ExtensionCardItem(
                                 Icon(
                                     imageVector = Icons.Default.Security,
                                     contentDescription = "Untrusted",
-                                    tint = Color(0xFFEF4444),
+                                    tint = ui.theme.BadgeRed,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
@@ -1137,7 +1136,7 @@ private fun ExtensionCardActionButtons(
                         Text(
                             text = "Update",
                             color = MaterialTheme.colorScheme.primary,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -1162,7 +1161,7 @@ private fun ExtensionCardActionButtons(
                         Text(
                             text = "Install",
                             color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1179,7 +1178,7 @@ private fun ExtensionCardActionButtons(
                         Text(
                             text = "${(extension.installProgress * 100).toInt()}%",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -1209,7 +1208,7 @@ private fun ExtensionCardActionButtons(
                             Text(
                                 text = "Browse",
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1234,7 +1233,7 @@ private fun ExtensionCardActionButtons(
                     Text(
                         text = "Removing...",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1350,7 +1349,7 @@ private fun RepoVariantRow(
                 Text(
                     text = "Install",
                     color = MaterialTheme.colorScheme.onPrimary,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
             }

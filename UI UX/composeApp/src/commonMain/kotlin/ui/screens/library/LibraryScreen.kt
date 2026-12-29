@@ -668,7 +668,7 @@ fun LibraryScreenContent(
                                     Text(
                                         text = "Search library by title or author...",
                                         color = TextSecondary,
-                                        fontSize = 14.sp
+                                        style = MaterialTheme.typography.bodyMedium
                                     )
                                 },
                                 singleLine = true,
@@ -1299,7 +1299,7 @@ private fun BatchActionButton(
         Text(
             text = label,
             color = color,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -1346,11 +1346,18 @@ fun ContinueReadingCard(
                     .clip(RoundedCornerShape(10.dp))
                     .background(
                         brush = Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF3B1D28),
-                                Color(0xFF1E1018),
-                                Color(0xFF0F0A10)
-                            )
+                            if (tokens.isDark) {
+                                listOf(
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    MaterialTheme.colorScheme.surface
+                                )
+                            } else {
+                                listOf(
+                                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            }
                         )
                     )
                     .border(1.dp, GlassBorderStrong, RoundedCornerShape(10.dp)),
@@ -1367,8 +1374,8 @@ fun ContinueReadingCard(
                 } else {
                     Text(
                         text = manga.title.take(1),
-                        color = Color.White.copy(alpha = 0.25f),
-                        fontSize = 24.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1409,7 +1416,7 @@ fun ContinueReadingCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = progressText,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium,
                         color = TextSecondary
                     )
@@ -1436,7 +1443,7 @@ fun ContinueReadingCard(
                 Text(
                     text = "Resume",
                     color = MaterialTheme.colorScheme.onPrimary,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
