@@ -1823,17 +1823,15 @@ fun WebtoonAutoscrollPill(
         style = GlassStyle.READER_HIGH_CONTRAST,
         context = GlassSurfaceContext.READER_OVERLAY
     ) {
-        Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            // Play/Pause icon button
+            // Play/Pause icon button (48dp touch target, 32dp visual circle)
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(if (isPlaying && !isPausedByTouch) primaryAccent else Color.White.copy(alpha = 0.12f))
+                    .size(48.dp)
                     .clickable(
                         interactionSource = playInteraction,
                         indication = null,
@@ -1841,12 +1839,20 @@ fun WebtoonAutoscrollPill(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (isPlaying && !isPausedByTouch) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying && !isPausedByTouch) "Pause Autoscroll" else "Start Autoscroll",
-                    tint = if (isPlaying && !isPausedByTouch) Color.Black else Color.White,
-                    modifier = Modifier.size(16.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(if (isPlaying && !isPausedByTouch) primaryAccent else Color.White.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying && !isPausedByTouch) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying && !isPausedByTouch) "Pause Autoscroll" else "Start Autoscroll",
+                        tint = if (isPlaying && !isPausedByTouch) Color.Black else Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
             // Speed selector badge
@@ -1882,12 +1888,10 @@ fun WebtoonAutoscrollPill(
                 )
             }
 
-            // Close button
+            // Close button (48dp touch target, 28dp visual circle)
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.06f))
+                    .size(48.dp)
                     .clickable(
                         interactionSource = closeInteraction,
                         indication = null,
@@ -1895,12 +1899,20 @@ fun WebtoonAutoscrollPill(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Exit Autoscroll",
-                    tint = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.size(14.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.06f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Exit Autoscroll",
+                        tint = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
         }
         }

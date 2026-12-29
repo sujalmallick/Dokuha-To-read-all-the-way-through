@@ -605,7 +605,7 @@ fun BrowseScreenContent(
                     // 3 in a row grid for search results
                     items(
                         items = displayedSearchResults.chunked(3),
-                        key = { row -> row.joinToString("|") { it.url } }
+                        key = { row -> row.joinToString("|") { "${it.sourceId}:${it.url}" } }
                     ) { rowMangas ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),

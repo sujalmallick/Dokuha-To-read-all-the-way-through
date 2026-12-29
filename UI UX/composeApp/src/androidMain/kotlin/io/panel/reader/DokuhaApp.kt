@@ -1,5 +1,6 @@
 package io.panel.reader
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.util.Log
@@ -16,14 +17,7 @@ class DokuhaApp : Application() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             Log.e("DokuhaApp", "Fatal uncaught exception on thread ${thread.name}: ${throwable.message}", throwable)
-            try {
-                val sw = java.io.StringWriter()
-                val pw = java.io.PrintWriter(sw)
-                throwable.printStackTrace(pw)
-                val prefs = getSharedPreferences("dokuha_crash", Context.MODE_PRIVATE)
-                prefs.edit().putString("last_crash", sw.toString()).commit()
-            } catch (_: Throwable) {
-            }
+            persistCrashLog(throwable)
             defaultHandler?.uncaughtException(thread, throwable)
         }
 
@@ -52,6 +46,18 @@ class DokuhaApp : Application() {
             }
         } catch (e: Throwable) {
             Log.w("DokuhaApp", "Failed to schedule library updates on startup", e)
+        }
+    }
+
+    @SuppressLint("ApplySharedPref")
+    private fun persistCrashLog(throwable: Throwable) {
+        try {
+            val sw = java.io.StringWriter()
+            val pw = java.io.PrintWriter(sw)
+            throwable.printStackTrace(pw)
+            val prefs = getSharedPreferences("dokuha_crash", Context.MODE_PRIVATE)
+            prefs.edit().putString("last_crash", sw.toString()).commit()
+        } catch (_: Throwable) {
         }
     }
 

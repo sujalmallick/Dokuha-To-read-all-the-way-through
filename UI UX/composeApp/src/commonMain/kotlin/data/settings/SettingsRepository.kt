@@ -179,11 +179,13 @@ interface SettingsRepository {
     val extensionRepos: StateFlow<List<ExtensionRepo>>
     val languageFilters: StateFlow<Set<String>>
     val showNsfw: StateFlow<Boolean>
+    val customUserAgent: StateFlow<String>
 
     fun addExtensionRepo(name: String, url: String): Result<Unit>
     fun removeExtensionRepo(id: String)
     fun toggleLanguageFilter(lang: String)
     fun setShowNsfw(enabled: Boolean)
+    fun setCustomUserAgent(userAgent: String)
 
     // Backup & Restore
     val lastBackupTimestamp: StateFlow<String>
@@ -524,6 +526,15 @@ class FakeSettingsRepository : SettingsRepository {
 
     override fun setShowNsfw(enabled: Boolean) {
         _showNsfw.value = enabled
+    }
+
+    private val _customUserAgent = MutableStateFlow("")
+    override val customUserAgent: StateFlow<String> = _customUserAgent.asStateFlow()
+
+    override fun setCustomUserAgent(userAgent: String) {
+        val cleaned = userAgent.trim()
+        _customUserAgent.value = cleaned
+        core.extensions.js.CloudflareChallengeHeuristics.setCustomUserAgent(cleaned)
     }
 
     // Backup & Restore
