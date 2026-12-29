@@ -84,7 +84,10 @@ import core.source.SourceManga
 import data.mock.HistoryGroup
 import data.mock.MockUpdateGroup
 import data.mock.PanelRepository
+import data.updates.ReleaseSchedulePredictor
+import data.updates.UpcomingRelease
 import data.updates.UpdateErrorEntry
+import core.platform.currentTimeMillis
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
@@ -125,12 +128,14 @@ class UpdatesScreen : Screen {
         val updateGroups by repository.getUpdates().collectAsState(initial = emptyList())
         val historyGroups by repository.getHistory().collectAsState(initial = emptyList())
         val updateErrors by repository.getUpdateErrors().collectAsState(initial = emptyList())
+        val upcomingReleases by repository.getUpcomingReleases().collectAsState(initial = emptyList())
         var isRefreshingUpdates by remember { mutableStateOf(false) }
 
         UpdatesScreenContent(
             updateGroups = updateGroups,
             historyGroups = historyGroups,
             updateErrors = updateErrors,
+            upcomingReleases = upcomingReleases,
             isRefreshingUpdates = isRefreshingUpdates,
             onRefreshUpdates = {
                 if (!isRefreshingUpdates) {
@@ -258,6 +263,7 @@ fun UpdatesScreenContent(
     updateGroups: List<MockUpdateGroup>,
     historyGroups: List<HistoryGroup> = emptyList(),
     updateErrors: List<UpdateErrorEntry> = emptyList(),
+    upcomingReleases: List<UpcomingRelease> = emptyList(),
     isRefreshingUpdates: Boolean = false,
     onRefreshUpdates: () -> Unit = {},
     onRetryUpdateError: ((SourceManga) -> Unit)? = null,
@@ -282,7 +288,7 @@ fun UpdatesScreenContent(
     BindGlassScrollState(glassState, listState)
     BindGlassScrollState(bgGlassState, listState)
     var selectedTab by rememberSaveable { mutableStateOf("Updates") }
-    val tabs = listOf("Updates", "History")
+    val tabs = listOf("Updates", "Upcoming", "History")
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     var showClearUpdatesDialog by remember { mutableStateOf(false) }
     var showUpdateErrorsDialog by remember { mutableStateOf(false) }
@@ -438,7 +444,7 @@ fun UpdatesScreenContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (selectedTab == "Updates") "Updates" else "History",
+                            text = selectedTab,
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onBackground,
@@ -647,6 +653,81 @@ fun UpdatesScreenContent(
                         }
 
                         item(key = "updates_spacer_${group.title}_$groupIndex") {
+                            Spacer(modifier = Modifier.height(14.dp))
+                        }
+                    }
+                }
+            } else if (selectedTab == "Upcoming") {
+                val nowMs = currentTimeMillis()
+                val upcomingGroups = ReleaseSchedulePredictor.groupUpcomingReleases(upcomingReleases, nowMs)
+                if (upcomingGroups.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .widthIn(max = 720.dp)
+                                .fillMaxWidth()
+                                .padding(top = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ui.components.glass.GlassSurface(
+                                shape = RoundedCornerShape(20.dp),
+                                style = ui.components.glass.GlassStyle.CLEAR,
+                                glassState = bgGlassState,
+                                isHoveredOrFocused = true,
+                                forcedQuality = ui.glass.GlassQuality.FULL,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "No upcoming predictions yet",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Text(
+                                        text = "Ongoing library titles with at least 3 dated chapter drops will appear here.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    upcomingGroups.forEachIndexed { groupIndex, group ->
+                        item(key = "upcoming_header_${group.title}_$groupIndex") {
+                            Text(
+                                text = group.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier
+                                    .widthIn(max = 720.dp)
+                                    .fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+
+                        itemsIndexed(
+                            items = group.items,
+                            key = { _, entry -> "upcoming_${group.title}_${entry.manga.url}" }
+                        ) { _, entry ->
+                            UpcomingReleaseCard(
+                                entry = entry,
+                                nowMs = nowMs,
+                                onClick = { onOpenManga(entry.manga) },
+                                modifier = Modifier.widthIn(max = 720.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+
+                        item(key = "upcoming_spacer_${group.title}_$groupIndex") {
                             Spacer(modifier = Modifier.height(14.dp))
                         }
                     }
@@ -954,6 +1035,106 @@ private fun ExpandableComicUpdatesCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun UpcomingReleaseCard(
+    entry: UpcomingRelease,
+    nowMs: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalGlassTokens.current
+    val shape = RoundedCornerShape(18.dp)
+    val etaLabel = ReleaseSchedulePredictor.formatEstimatedReleaseLabel(
+        estimatedReleaseAtMs = entry.prediction.estimatedReleaseAtMs,
+        nowMs = nowMs
+    )
+    val cadenceLabel = ReleaseSchedulePredictor.formatCadenceLabel(entry.prediction.medianIntervalDays)
+    val isOverdue = entry.prediction.estimatedReleaseAtMs < nowMs
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 68.dp)
+            .clip(shape)
+            .background(tokens.regularTint)
+            .border(width = 0.75.dp, color = tokens.borderMid, shape = shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 44.dp, height = 58.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            val thumbUrl = entry.manga.thumbnailUrl?.trim()
+            val isRemote = !thumbUrl.isNullOrBlank() &&
+                (thumbUrl.startsWith("http://", ignoreCase = true) ||
+                    thumbUrl.startsWith("https://", ignoreCase = true))
+            if (isRemote) {
+                coil3.compose.AsyncImage(
+                    model = rememberCoverImageRequest(thumbUrl, widthPx = 180, heightPx = 240),
+                    contentDescription = entry.manga.title,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = entry.manga.title.take(1),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                text = entry.manga.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = "$cadenceLabel · based on ${entry.prediction.sampleCount} drops",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .clip(CapsuleShape)
+                .background(
+                    if (isOverdue) {
+                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    }
+                )
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = etaLabel,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isOverdue) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                maxLines = 1
+            )
         }
     }
 }
