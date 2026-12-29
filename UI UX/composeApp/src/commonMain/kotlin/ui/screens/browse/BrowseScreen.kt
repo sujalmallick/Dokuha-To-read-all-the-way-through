@@ -719,6 +719,7 @@ fun BrowseScreenContent(
                             type = source.type,
                             languages = source.languages,
                             avatarColor = avatarColor,
+                            iconUrl = source.iconUrl,
                             glassState = bgGlassState,
                             onClick = { onOpenSource(source) }
                         )

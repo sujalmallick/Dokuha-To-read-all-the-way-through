@@ -2,6 +2,8 @@ package ui.screens.maintab
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,6 +11,13 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -60,11 +69,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import ui.components.BottomNavScrollBehavior
 import ui.components.PanelBottomNavBar
 import ui.components.PanelTab
 import ui.glass.glassSource
 import ui.glass.rememberPanelGlassState
+import ui.motion.rememberBottomNavScrollSpring
 import ui.theme.LocalGlassTokens
+import ui.theme.LocalReduceMotion
 import ui.screens.browse.BrowseScreenContent
 import ui.screens.browse.SourceDetailScreen
 import ui.screens.details.TitleDetailsScreen
@@ -138,6 +150,48 @@ class MainTabScreen(
         var incognitoSplashState by remember { mutableStateOf<Boolean?>(null) }
         var incognitoSplashTrigger by remember { mutableStateOf(0) }
 
+        val scrollBehavior = BottomNavScrollBehavior.MINIMIZE
+        var isNavMinimized by rememberSaveable { mutableStateOf(false) }
+        var isNavHidden by rememberSaveable { mutableStateOf(false) }
+        val reduceMotion = LocalReduceMotion.current
+        val density = LocalDensity.current
+        val hideThresholdPx = with(density) { 6.dp.toPx() }
+        val expandThresholdPx = with(density) { 2.dp.toPx() }
+        val scrollAccumRef = remember { floatArrayOf(0f) }
+
+        val navScrollConnection = remember(scrollBehavior, hideThresholdPx, expandThresholdPx) {
+            object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource
+                ): Offset {
+                    if (scrollBehavior == BottomNavScrollBehavior.NONE) return Offset.Zero
+                    // Use consumed.y (not available.y) so iOS rubber-band overscroll cannot flicker the bar
+                    val dy = consumed.y
+                    if (dy == 0f) return Offset.Zero
+
+                    if (dy < 0f) {
+                        // Scrolling down content
+                        scrollAccumRef[0] = (scrollAccumRef[0] - dy).coerceAtLeast(0f)
+                        if (scrollAccumRef[0] >= hideThresholdPx) {
+                            when (scrollBehavior) {
+                                BottomNavScrollBehavior.MINIMIZE -> isNavMinimized = true
+                                BottomNavScrollBehavior.HIDE -> isNavHidden = true
+                                BottomNavScrollBehavior.NONE -> Unit
+                            }
+                        }
+                    } else if (dy > expandThresholdPx) {
+                        // Scrolling up content
+                        scrollAccumRef[0] = 0f
+                        isNavMinimized = false
+                        isNavHidden = false
+                    }
+                    return Offset.Zero
+                }
+            }
+        }
+
         val safePush: (Screen) -> Unit = { target ->
             if (navigator.lastItem is MainTabScreen) {
                 navigator.push(target)
@@ -158,6 +212,12 @@ class MainTabScreen(
                 )
             lastTabTapped = tab
             lastTabTapAtMs = now
+            // Tapping while minimized expands the bar and switches tabs in one simultaneous move
+            if (isNavMinimized || isNavHidden) {
+                isNavMinimized = false
+                isNavHidden = false
+                scrollAccumRef[0] = 0f
+            }
             currentTabName = tab.name
             if (shouldResumeFromDoubleTap) {
                 tabCoroutineScope.launch {
@@ -198,7 +258,9 @@ class MainTabScreen(
         }
 
         Box(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(navScrollConnection)
         ) {
             // Smooth seamless tab content switching with preserved per-tab scroll state.
             // Ambient background sits inside glassSource so the dock samples a consistent base even on empty areas.
@@ -445,19 +507,45 @@ class MainTabScreen(
             }
 
             // Single, persistent bottom nav bar dock across all tabs (auto-hides when modal sheets/filter sheets are open)
+            val hideScrollSpec = rememberBottomNavScrollSpring<Float>(visibilityThreshold = 0.002f)
+            val hideProgress by animateFloatAsState(
+                targetValue = if (scrollBehavior == BottomNavScrollBehavior.HIDE && isNavHidden) 1f else 0f,
+                animationSpec = if (reduceMotion) snap() else hideScrollSpec,
+                label = "bottomNavHideProgress"
+            )
+            val hideOffsetPx = with(density) { 104.dp.toPx() }
+
             AnimatedVisibility(
                 visible = !isModalSheetOpen,
                 enter = slideInVertically(initialOffsetY = { it * 2 }) + fadeIn(tween(180)),
                 exit = slideOutVertically(targetOffsetY = { it * 2 }) + fadeOut(tween(180)),
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .graphicsLayer {
+                        if (reduceMotion) {
+                            translationY = 0f
+                            alpha = 1f - hideProgress
+                        } else {
+                            translationY = hideProgress * hideOffsetPx
+                            alpha = 1f
+                        }
+                    }
             ) {
                 PanelBottomNavBar(
                     selectedTab = currentTab,
                     onTabSelected = handleTabSelected,
                     glassState = glassState,
+                    isMinimized = scrollBehavior == BottomNavScrollBehavior.MINIMIZE && isNavMinimized,
+                    useAnimateUiMotion = true,
+                    onAccessoryClick = {
+                        // Leaves the bar minimized on accessory tap (matching Animate UI)
+                        browseSearchFocusTrigger++
+                        currentTabName = PanelTab.BROWSE.name
+                    },
+                    accessoryContentDescription = "Search",
                     modifier = Modifier
                         .navigationBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 )
             }
 
