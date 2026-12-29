@@ -85,13 +85,7 @@ import core.extensions.isNewerVersion
 import core.extensions.js.JsExtensionManifest
 import core.extensions.model.ExtensionEcosystem
 import core.extensions.resolveExtensionIconUrl
-import core.extensions.js.CloudflareChallengeHeuristics
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
-import coil3.request.ImageRequest
-import coil3.request.crossfade
+import ui.components.PanelSourceAvatar
 import data.extension.DefaultExtensionRepository
 import data.extension.ExtensionItem
 import data.extension.ExtensionRepository
@@ -1000,63 +994,16 @@ private fun ExtensionCardItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Extension icon avatar in liquid glass frame
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    brandColor.copy(alpha = 0.22f),
-                                    brandColor.copy(alpha = 0.08f)
-                                )
-                            )
-                        )
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    LocalGlassTokens.current.borderHighlightTopLeft,
-                                    brandColor.copy(alpha = 0.30f)
-                                )
-                            ),
-                            RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = extension.name.take(2).uppercase(),
-                        color = brandColor,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val resolvedIcon = extension.iconUrl
-                    if (!resolvedIcon.isNullOrBlank()) {
-                        val context = LocalPlatformContext.current
-                        val refererBase = extension.sources.firstOrNull()?.baseUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
-                        val iconRequest = remember(context, resolvedIcon, refererBase) {
-                            ImageRequest.Builder(context)
-                                .data(resolvedIcon)
-                                .crossfade(true)
-                                .apply {
-                                    val headers = NetworkHeaders.Builder().apply {
-                                        add("User-Agent", CloudflareChallengeHeuristics.defaultReaderUserAgent())
-                                        if (refererBase != null) {
-                                            add("Referer", refererBase)
-                                        }
-                                    }.build()
-                                    httpHeaders(headers)
-                                }
-                                .build()
-                        }
-                        AsyncImage(
-                            model = iconRequest,
-                            contentDescription = "${extension.name} icon",
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
+                PanelSourceAvatar(
+                    name = extension.name,
+                    iconUrl = extension.iconUrl,
+                    accentColor = brandColor,
+                    baseUrl = extension.sources.firstOrNull()?.baseUrl,
+                    size = 44.dp,
+                    monogramChars = 2,
+                    uppercaseMonogram = true,
+                    useThemeTopBorderHighlight = true
+                )
 
                 Spacer(modifier = Modifier.width(14.dp))
 
