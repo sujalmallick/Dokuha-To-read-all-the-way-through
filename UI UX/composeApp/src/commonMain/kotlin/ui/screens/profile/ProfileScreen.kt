@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,7 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.core.screen.Screen
@@ -48,6 +52,7 @@ import data.profile.DayReadingActivity
 import data.profile.LibrarySummary
 import data.profile.ProfileRepository
 import data.profile.ProfileStatsCalculator
+import data.profile.ReadingInsights
 import data.profile.ReadingStats
 import data.profile.TrackerAccount
 import data.profile.UserProfile
@@ -108,6 +113,13 @@ class ProfileScreen : Screen {
                 repoWeekly
             }
         }
+        val computedInsights = remember(historyGroups) {
+            if (historyGroups.isNotEmpty()) {
+                ProfileStatsCalculator.computeReadingInsights(historyGroups, currentTimeMillis())
+            } else {
+                null
+            }
+        }
 
         ProfileScreenContent(
             profile = profile,
@@ -115,6 +127,7 @@ class ProfileScreen : Screen {
             weeklyActivity = computedWeekly,
             trackers = trackers,
             librarySummary = computedSummary,
+            readingInsights = computedInsights,
             onBack = { navigator.pop() },
             onUpdateProfile = { name, colorHex ->
                 repository.updateProfile(name, colorHex)
@@ -140,6 +153,7 @@ fun ProfileScreenContent(
     onUpdateProfile: (String, Long) -> Unit,
     onToggleTracker: (data.profile.TrackerService) -> Unit,
     modifier: Modifier = Modifier,
+    readingInsights: ReadingInsights? = null,
     onUpdateProfileWithAvatar: ((String, Long, String) -> Unit)? = null
 ) {
     val scrollState = rememberLazyListState()
@@ -251,6 +265,25 @@ fun ProfileScreenContent(
                                 weeklyActivity = weeklyActivity,
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
+                        }
+                    }
+                }
+
+                // Reading Insights (Streaks, 35-day Heatmap, Cross-Source Top Titles)
+                if (readingInsights != null && readingInsights.activeDaysCount > 0) {
+                    item {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        GlassSurface(
+                            shape = RoundedCornerShape(18.dp),
+                            style = GlassStyle.REGULAR,
+                            context = GlassSurfaceContext.STANDARD,
+                            forcedQuality = GlassQuality.BALANCED,
+                            modifier = Modifier
+                                .widthIn(max = 680.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                        ) {
+                            ReadingInsightsCard(insights = readingInsights)
                         }
                     }
                 }
@@ -371,6 +404,116 @@ fun ProfileScreenContent(
                 onDismiss = { isEditSheetVisible = false },
                 onSaveWithAvatar = onUpdateProfileWithAvatar
             )
+        }
+    }
+}
+
+@Composable
+private fun ReadingInsightsCard(
+    insights: ReadingInsights,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val emptyCell = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "READING INSIGHTS",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "${insights.currentStreakDays}d streak · Best ${insights.longestStreakDays}d",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = primary
+            )
+        }
+
+        if (insights.heatmap.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                insights.heatmap.chunked(7).forEach { weekRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        weekRow.forEach { day ->
+                            val cellColor = when (day.level) {
+                                0 -> emptyCell
+                                1 -> primary.copy(alpha = 0.28f)
+                                2 -> primary.copy(alpha = 0.50f)
+                                3 -> primary.copy(alpha = 0.74f)
+                                else -> primary
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(cellColor)
+                                    .semantics {
+                                        contentDescription = "${day.daysAgo} days ago: ${day.minutes} minutes"
+                                    }
+                            )
+                        }
+                        repeat(7 - weekRow.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (insights.topTitles.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "Most Read",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                insights.topTitles.forEach { title ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = title.displayTitle,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 10.dp)
+                        )
+                        val meta = if (title.sourceCount > 1) {
+                            "${title.minutes}m · ${title.sourceCount} src"
+                        } else {
+                            "${title.minutes}m"
+                        }
+                        Text(
+                            text = meta,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 }
