@@ -253,12 +253,14 @@ class MainTabScreen(
                         val updateGroups by repository.getUpdates().collectAsState(initial = emptyList())
                         val historyGroups by repository.getHistory().collectAsState(initial = emptyList())
                         val updateErrors by repository.getUpdateErrors().collectAsState(initial = emptyList())
+                        val upcomingReleases by repository.getUpcomingReleases().collectAsState(initial = emptyList())
                         val updatesDownloadManager: core.download.DownloadManager = koinInject()
                         var isRefreshingUpdates by remember { mutableStateOf(false) }
                         UpdatesScreenContent(
                             updateGroups = updateGroups,
                             historyGroups = historyGroups,
                             updateErrors = updateErrors,
+                            upcomingReleases = upcomingReleases,
                             isRefreshingUpdates = isRefreshingUpdates,
                             onRefreshUpdates = {
                                 if (!isRefreshingUpdates) {

@@ -29,7 +29,9 @@ import data.mock.MockSourceInfo
 import data.mock.MockUpdateGroup
 import data.mock.MockUpdateItem
 import data.mock.PanelRepository
+import data.updates.ReleaseSchedulePredictor
 import data.updates.SmartUpdateCoordinator
+import data.updates.UpcomingRelease
 import data.updates.UpdateErrorEntry
 import data.backup.BackupEngine
 import io.panel.reader.db.Chapters
@@ -623,6 +625,37 @@ class SqlDelightPanelRepository(
     }
 
     override fun getUpdateErrors(): Flow<List<UpdateErrorEntry>> = _updateErrors.asStateFlow()
+
+    override fun getUpcomingReleases(): Flow<List<UpcomingRelease>> {
+        return database.chapterQueries.getLibraryReleaseTimestamps()
+            .asFlow()
+            .mapToList(Dispatchers.Default)
+            .map { rows ->
+                if (rows.isEmpty()) return@map emptyList()
+                val now = currentTimeMillis()
+                rows.groupBy { it.manga_url }.values.mapNotNull { group ->
+                    val first = group.first()
+                    val status = runCatching { MangaStatus.valueOf(first.manga_status) }.getOrDefault(MangaStatus.UNKNOWN)
+                    val prediction = ReleaseSchedulePredictor.predictNextRelease(
+                        uploadTimestampsMs = group.map { it.date_upload },
+                        nowMs = now,
+                        status = status
+                    ) ?: return@mapNotNull null
+                    val manga = SourceManga(
+                        url = first.manga_url,
+                        title = first.manga_title,
+                        thumbnailUrl = first.manga_thumbnail,
+                        status = status,
+                        isNovel = first.manga_is_novel == 1L,
+                        sourceId = first.manga_source_id
+                    )
+                    UpcomingRelease(manga = manga, prediction = prediction)
+                }.sortedWith(
+                    compareBy<UpcomingRelease> { it.prediction.estimatedReleaseAtMs }
+                        .thenBy { it.manga.title.lowercase() }
+                )
+            }
+    }
 
     override suspend fun clearUpdateErrors() {
         _updateErrors.value = emptyList()

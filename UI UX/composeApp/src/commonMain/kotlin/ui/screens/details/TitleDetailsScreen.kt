@@ -125,6 +125,7 @@ import core.download.DownloadStatus
 import core.platform.PlatformBackHandler
 import core.platform.currentTimeMillis
 import data.mock.PanelRepository
+import data.updates.ReleaseSchedulePredictor
 import kotlinx.coroutines.flow.onEach
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.koinInject
@@ -579,12 +580,47 @@ fun TitleDetailsScreenContent(
                         MangaStatus.ON_HIATUS -> "On Hiatus"
                         MangaStatus.UNKNOWN -> "Unknown Status"
                     }
-                    Text(
-                        text = statusText,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    val releasePrediction = remember(chapters, displayManga.status) {
+                        ReleaseSchedulePredictor.predictNextRelease(
+                            uploadTimestampsMs = chapters.map { it.dateUpload },
+                            nowMs = currentTimeMillis(),
+                            status = displayManga.status
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = statusText,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (releasePrediction != null) {
+                            val etaLabel = ReleaseSchedulePredictor.formatEstimatedReleaseLabel(
+                                estimatedReleaseAtMs = releasePrediction.estimatedReleaseAtMs,
+                                nowMs = currentTimeMillis()
+                            )
+                            val cadenceLabel = ReleaseSchedulePredictor.formatCadenceLabel(
+                                releasePrediction.medianIntervalDays
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(CapsuleShape)
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "$cadenceLabel · $etaLabel",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(6.dp))
 
