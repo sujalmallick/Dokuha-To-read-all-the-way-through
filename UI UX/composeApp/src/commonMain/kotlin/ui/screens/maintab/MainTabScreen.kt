@@ -166,10 +166,9 @@ class MainTabScreen(
                     available: Offset,
                     source: NestedScrollSource
                 ): Offset {
-                    if (scrollBehavior == BottomNavScrollBehavior.NONE) return Offset.Zero
                     // Use consumed.y (not available.y) so iOS rubber-band overscroll cannot flicker the bar
                     val dy = consumed.y
-                    if (dy == 0f) return Offset.Zero
+                    if (scrollBehavior == BottomNavScrollBehavior.NONE || dy == 0f) return Offset.Zero
 
                     if (dy < 0f) {
                         // Scrolling down content
