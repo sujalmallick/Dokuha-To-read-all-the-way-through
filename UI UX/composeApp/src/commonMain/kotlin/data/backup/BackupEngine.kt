@@ -1,5 +1,6 @@
 package data.backup
 
+import core.source.MangaStatus
 import core.source.SourceManga
 import data.library.CategoryRepository
 import data.mock.HistoryItem
@@ -34,7 +35,8 @@ data class BackupManga(
     val thumbnailUrl: String? = null,
     val genres: List<String> = emptyList(),
     @SerialName("source_id") val sourceId: Long = 0L,
-    @SerialName("is_novel") val isNovel: Boolean = false
+    @SerialName("is_novel") val isNovel: Boolean = false,
+    val status: String? = null
 )
 
 @Serializable
@@ -128,7 +130,8 @@ object BackupEngine {
                 thumbnailUrl = m.thumbnailUrl,
                 genres = m.genres,
                 sourceId = m.sourceId,
-                isNovel = m.isNovel
+                isNovel = m.isNovel,
+                status = m.status.name
             )
         }
 
@@ -220,7 +223,8 @@ object BackupEngine {
                     thumbnailUrl = entry.thumbnailUrl,
                     genres = entry.genres,
                     sourceId = entry.sourceId,
-                    isNovel = entry.isNovel
+                    isNovel = entry.isNovel,
+                    status = safeEnumValueOf<MangaStatus>(entry.status) ?: MangaStatus.UNKNOWN
                 )
                 repository.toggleFavorite(manga, isFavorite = true)
             }

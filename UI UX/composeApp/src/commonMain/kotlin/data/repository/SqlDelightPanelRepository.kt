@@ -166,12 +166,32 @@ class SqlDelightPanelRepository(
         return database.mangaQueries.getMangaBySourceAndUrl(sourceId, manga.url).executeAsOneOrNull()?.id ?: 0L
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun getLibrary(category: String): Flow<List<SourceManga>> {
-        return database.mangaQueries.getLibrary()
+        val isAll = category.isBlank() ||
+            category.equals("All", ignoreCase = true) ||
+            category == data.library.DefaultCategories.ALL
+        if (isAll) {
+            return database.mangaQueries.getLibrary()
+                .asFlow()
+                .onStart { purgeJob.join() }
+                .mapToList(Dispatchers.Default)
+                .map { list -> list.map { it.toSourceManga() } }
+        }
+        return database.categoryQueries.getCategoryBySlug(category)
             .asFlow()
             .onStart { purgeJob.join() }
-            .mapToList(Dispatchers.Default)
-            .map { list -> list.map { it.toSourceManga() } }
+            .mapToOneOrNull(Dispatchers.Default)
+            .flatMapLatest { categoryRow ->
+                if (categoryRow == null) {
+                    flowOf(emptyList())
+                } else {
+                    database.mangaQueries.getLibraryByCategory(categoryRow.id)
+                        .asFlow()
+                        .mapToList(Dispatchers.Default)
+                        .map { list -> list.map { it.toSourceManga() } }
+                }
+            }
     }
 
     override fun getLibraryStats(): Flow<Map<String, LibraryMangaStats>> {

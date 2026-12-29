@@ -69,6 +69,7 @@ class PersistentSettingsRepository(
         private const val KEY_EXTENSION_REPOS = "setting_extension_repos"
         private const val KEY_LANGUAGE_FILTERS = "setting_language_filters"
         private const val KEY_SHOW_NSFW = "setting_show_nsfw"
+        private const val KEY_CUSTOM_USER_AGENT = "setting_custom_user_agent"
 
         private const val KEY_LAST_BACKUP = "setting_last_backup_timestamp"
         private const val KEY_CACHE_SIZE = "setting_cache_size"
@@ -576,6 +577,20 @@ class PersistentSettingsRepository(
     override fun setShowNsfw(enabled: Boolean) {
         _showNsfw.value = enabled
         storage.putBoolean(KEY_SHOW_NSFW, enabled)
+    }
+
+    private val _customUserAgent = MutableStateFlow(
+        storage.getString(KEY_CUSTOM_USER_AGENT, "").trim().also {
+            core.extensions.js.CloudflareChallengeHeuristics.setCustomUserAgent(it)
+        }
+    )
+    override val customUserAgent: StateFlow<String> = _customUserAgent.asStateFlow()
+
+    override fun setCustomUserAgent(userAgent: String) {
+        val cleaned = userAgent.trim()
+        _customUserAgent.value = cleaned
+        storage.putString(KEY_CUSTOM_USER_AGENT, cleaned)
+        core.extensions.js.CloudflareChallengeHeuristics.setCustomUserAgent(cleaned)
     }
 
     // Backup & Restore

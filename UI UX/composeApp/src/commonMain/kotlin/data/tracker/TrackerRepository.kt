@@ -46,13 +46,14 @@ class TrackerAuthExpiredException(
 enum class TrackReadingStatus(
     val label: String,
     val anilistValue: String,
-    val malValue: String
+    val malValue: String,
+    val kitsuValue: String
 ) {
-    READING("Reading", "CURRENT", "reading"),
-    COMPLETED("Completed", "COMPLETED", "completed"),
-    ON_HOLD("On Hold", "PAUSED", "on_hold"),
-    DROPPED("Dropped", "DROPPED", "dropped"),
-    PLAN_TO_READ("Plan to Read", "PLANNING", "plan_to_read")
+    READING("Reading", "CURRENT", "reading", "current"),
+    COMPLETED("Completed", "COMPLETED", "completed", "completed"),
+    ON_HOLD("On Hold", "PAUSED", "on_hold", "on_hold"),
+    DROPPED("Dropped", "DROPPED", "dropped", "dropped"),
+    PLAN_TO_READ("Plan to Read", "PLANNING", "plan_to_read", "planned")
 }
 
 @Serializable
@@ -163,6 +164,7 @@ class ProductionTrackerRepository(
         mutatedServices.add(service)
         secureStorage?.removeSecret(tokenKey(service))
         keyValueStorage?.putString(usernameKey(service), "")
+        keyValueStorage?.putString(userIdKey(service), "")
 
         _trackers.value = _trackers.value.map { account ->
             if (account.service == service) {
@@ -181,6 +183,7 @@ class ProductionTrackerRepository(
         val client = httpClient ?: return Result.failure(IllegalStateException("Network client unavailable"))
 
         return runSuspendCatching {
+            var kitsuUserId: String? = null
             val username = when (service) {
                 TrackerService.ANILIST -> {
                     val body = buildJsonObject {
@@ -208,11 +211,29 @@ class ProductionTrackerRepository(
                     val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
                     root["name"]?.jsonPrimitive?.content ?: error("Invalid MyAnimeList user response")
                 }
-                TrackerService.KITSU -> error("Kitsu token sync is not enabled yet")
+                TrackerService.KITSU -> {
+                    val response = client.get("https://kitsu.io/api/edge/users") {
+                        header(HttpHeaders.Authorization, "Bearer $cleanToken")
+                        header(HttpHeaders.Accept, "application/vnd.api+json")
+                        parameter("filter[self]", "true")
+                    }
+                    if (!response.status.isSuccess()) {
+                        failForHttpStatus(service, response.status, "Kitsu authentication failed")
+                    }
+                    val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+                    val firstUser = root["data"]?.jsonArray?.firstOrNull()?.jsonObject
+                        ?: error("Invalid Kitsu user response")
+                    kitsuUserId = firstUser["id"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                    val attrs = firstUser["attributes"]?.jsonObject
+                    attrs?.get("name")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                        ?: attrs?.get("slug")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                        ?: error("Invalid Kitsu user profile")
+                }
             }
 
             secureStorage?.putSecret(tokenKey(service), cleanToken)
             keyValueStorage?.putString(usernameKey(service), username)
+            kitsuUserId?.let { keyValueStorage?.putString(userIdKey(service), it) }
             val connectedAccount = TrackerAccount(service = service, isConnected = true, username = username)
             _trackers.value = _trackers.value.map { if (it.service == service) connectedAccount else it }
             connectedAccount
@@ -300,7 +321,39 @@ class ProductionTrackerRepository(
                         )
                     }
                 }
-                TrackerService.KITSU -> emptyList()
+                TrackerService.KITSU -> {
+                    val response = client.get("https://kitsu.io/api/edge/manga") {
+                        header(HttpHeaders.Accept, "application/vnd.api+json")
+                        secureStorage?.getSecret(tokenKey(service))?.takeIf { it.isNotBlank() }?.let {
+                            header(HttpHeaders.Authorization, "Bearer $it")
+                        }
+                        parameter("filter[text]", cleanQuery)
+                        parameter("page[limit]", 10)
+                    }
+                    if (!response.status.isSuccess()) {
+                        failForHttpStatus(service, response.status, "Kitsu search failed")
+                    }
+                    val root = json.parseToJsonElement(response.bodyAsText()).jsonObject
+                    val data = root["data"]?.jsonArray ?: JsonArray(emptyList())
+                    data.mapNotNull { elem ->
+                        val obj = elem.jsonObject
+                        val id = obj["id"]?.jsonPrimitive?.content?.toLongOrNull() ?: return@mapNotNull null
+                        val attrs = obj["attributes"]?.jsonObject ?: return@mapNotNull null
+                        val title = attrs["canonicalTitle"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                            ?: return@mapNotNull null
+                        val poster = attrs["posterImage"]?.jsonObject
+                        val coverUrl = poster?.get("small")?.jsonPrimitive?.content
+                            ?: poster?.get("medium")?.jsonPrimitive?.content
+                            ?: poster?.get("tiny")?.jsonPrimitive?.content
+                        TrackSearchResult(
+                            remoteId = id,
+                            title = title,
+                            totalChapters = attrs["chapterCount"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 },
+                            coverUrl = coverUrl,
+                            service = TrackerService.KITSU
+                        )
+                    }
+                }
             }
         }
     }
@@ -355,7 +408,91 @@ class ProductionTrackerRepository(
                         failForHttpStatus(binding.service, response.status, "MAL sync failed")
                     }
                 }
-                TrackerService.KITSU -> error("Kitsu sync not enabled")
+                TrackerService.KITSU -> {
+                    val userId = keyValueStorage?.getString(userIdKey(binding.service), "")?.takeIf { it.isNotBlank() }
+                        ?: run {
+                            val meResp = client.get("https://kitsu.io/api/edge/users") {
+                                header(HttpHeaders.Authorization, "Bearer $token")
+                                header(HttpHeaders.Accept, "application/vnd.api+json")
+                                parameter("filter[self]", "true")
+                            }
+                            if (!meResp.status.isSuccess()) {
+                                failForHttpStatus(binding.service, meResp.status, "Kitsu user lookup failed")
+                            }
+                            val meRoot = json.parseToJsonElement(meResp.bodyAsText()).jsonObject
+                            val id = meRoot["data"]?.jsonArray?.firstOrNull()?.jsonObject
+                                ?.get("id")?.jsonPrimitive?.content
+                                ?: error("Unable to resolve Kitsu user id")
+                            keyValueStorage?.putString(userIdKey(binding.service), id)
+                            id
+                        }
+
+                    val existingResp = client.get("https://kitsu.io/api/edge/library-entries") {
+                        header(HttpHeaders.Authorization, "Bearer $token")
+                        header(HttpHeaders.Accept, "application/vnd.api+json")
+                        parameter("filter[userId]", userId)
+                        parameter("filter[mangaId]", binding.remoteId.toString())
+                    }
+                    if (!existingResp.status.isSuccess()) {
+                        failForHttpStatus(binding.service, existingResp.status, "Kitsu entry lookup failed")
+                    }
+                    val existingId = json.parseToJsonElement(existingResp.bodyAsText()).jsonObject
+                        .get("data")?.jsonArray?.firstOrNull()?.jsonObject
+                        ?.get("id")?.jsonPrimitive?.content
+
+                    val jsonApiContentType = ContentType("application", "vnd.api+json")
+                    val response = if (!existingId.isNullOrBlank()) {
+                        val payload = buildJsonObject {
+                            put("data", buildJsonObject {
+                                put("id", existingId)
+                                put("type", "libraryEntries")
+                                put("attributes", buildJsonObject {
+                                    put("status", binding.status.kitsuValue)
+                                    put("progress", binding.lastChapterRead)
+                                })
+                            })
+                        }.toString()
+                        client.patch("https://kitsu.io/api/edge/library-entries/$existingId") {
+                            header(HttpHeaders.Authorization, "Bearer $token")
+                            header(HttpHeaders.Accept, "application/vnd.api+json")
+                            contentType(jsonApiContentType)
+                            setBody(payload)
+                        }
+                    } else {
+                        val payload = buildJsonObject {
+                            put("data", buildJsonObject {
+                                put("type", "libraryEntries")
+                                put("attributes", buildJsonObject {
+                                    put("status", binding.status.kitsuValue)
+                                    put("progress", binding.lastChapterRead)
+                                })
+                                put("relationships", buildJsonObject {
+                                    put("user", buildJsonObject {
+                                        put("data", buildJsonObject {
+                                            put("id", userId)
+                                            put("type", "users")
+                                        })
+                                    })
+                                    put("manga", buildJsonObject {
+                                        put("data", buildJsonObject {
+                                            put("id", binding.remoteId.toString())
+                                            put("type", "manga")
+                                        })
+                                    })
+                                })
+                            })
+                        }.toString()
+                        client.post("https://kitsu.io/api/edge/library-entries") {
+                            header(HttpHeaders.Authorization, "Bearer $token")
+                            header(HttpHeaders.Accept, "application/vnd.api+json")
+                            contentType(jsonApiContentType)
+                            setBody(payload)
+                        }
+                    }
+                    if (!response.status.isSuccess()) {
+                        failForHttpStatus(binding.service, response.status, "Kitsu sync failed")
+                    }
+                }
             }
             saveBinding(binding)
             binding
@@ -383,6 +520,7 @@ class ProductionTrackerRepository(
         if (status == HttpStatusCode.Unauthorized) {
             secureStorage?.removeSecret(tokenKey(service))
             keyValueStorage?.putString(usernameKey(service), "")
+            keyValueStorage?.putString(userIdKey(service), "")
             _trackers.value = _trackers.value.map {
                 if (it.service == service) TrackerAccount(service = service, isConnected = false, username = null) else it
             }
@@ -402,6 +540,7 @@ class ProductionTrackerRepository(
 
     private fun tokenKey(service: TrackerService) = "tracker_token_${service.name.lowercase()}"
     private fun usernameKey(service: TrackerService) = "tracker_username_${service.name.lowercase()}"
+    private fun userIdKey(service: TrackerService) = "tracker_userid_${service.name.lowercase()}"
     private fun bindingKey(mangaUrl: String, service: TrackerService): String {
         val hash = (mangaUrl.hashCode() and 0x7FFFFFFF).toString(16)
         return "tracker_binding_${service.name.lowercase()}_$hash"

@@ -1272,8 +1272,11 @@ class SourcesSettingsScreen : Screen {
         val extensionRepos by repo.extensionRepos.collectAsState()
         val languageFilters by repo.languageFilters.collectAsState()
         val showNsfw by repo.showNsfw.collectAsState()
+        val customUserAgent by repo.customUserAgent.collectAsState()
 
         var isAddRepoVisible by rememberSaveable { mutableStateOf(false) }
+        var isUserAgentSheetVisible by rememberSaveable { mutableStateOf(false) }
+        var draftUserAgent by rememberSaveable { mutableStateOf("") }
         var newRepoName by rememberSaveable { mutableStateOf("") }
         var newRepoUrl by rememberSaveable { mutableStateOf("") }
         var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1283,6 +1286,9 @@ class SourcesSettingsScreen : Screen {
 
         PlatformBackHandler(enabled = isAddRepoVisible) {
             isAddRepoVisible = false
+        }
+        PlatformBackHandler(enabled = isUserAgentSheetVisible) {
+            isUserAgentSheetVisible = false
         }
         PlatformBackHandler(enabled = repoToRemove != null) {
             repoToRemove = null
@@ -1422,6 +1428,21 @@ class SourcesSettingsScreen : Screen {
                                     subtitle = "Off by default • 18+ content filters",
                                     checked = showNsfw,
                                     onCheckedChange = { repo.setShowNsfw(it) }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+                        SectionHeader(text = "Network")
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            SettingsGroup {
+                                SettingsRow.Navigation(
+                                    title = "Default User-Agent",
+                                    subtitle = customUserAgent.ifBlank { "Default (Chrome 131)" },
+                                    onClick = {
+                                        draftUserAgent = customUserAgent
+                                        isUserAgentSheetVisible = true
+                                    }
                                 )
                             }
                         }
@@ -1599,6 +1620,115 @@ class SourcesSettingsScreen : Screen {
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (canAdd) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                 )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+                }
+            }
+
+            if (isUserAgentSheetVisible) {
+                ModalBottomSheet(
+                    onDismissRequest = { isUserAgentSheetVisible = false },
+                    sheetState = rememberModalBottomSheetState(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = BottomSheetShape
+                ) {
+                    val primaryColor = MaterialTheme.colorScheme.primary
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .imePadding()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 24.dp, vertical = 16.dp)
+                    ) {
+                        Text(
+                            text = "Default User-Agent",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Leave blank to use the platform default. Applies to image loading, catalog fetches, and extension requests.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 16.sp
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedTextField(
+                            value = draftUserAgent,
+                            onValueChange = { draftUserAgent = it },
+                            label = { Text("User-Agent") },
+                            placeholder = { Text(core.extensions.js.CloudflareChallengeHeuristics.platformDefaultUserAgent()) },
+                            maxLines = 4,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                focusedBorderColor = primaryColor,
+                                unfocusedBorderColor = tokens.borderMid
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button) {
+                                        repo.setCustomUserAgent("")
+                                        draftUserAgent = ""
+                                        isUserAgentSheetVisible = false
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Reset",
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row {
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(role = Role.Button) { isUserAgentSheetVisible = false }
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Cancel",
+                                        fontSize = 14.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(role = Role.Button) {
+                                            repo.setCustomUserAgent(draftUserAgent)
+                                            isUserAgentSheetVisible = false
+                                        }
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Save",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = primaryColor
+                                    )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(16.dp))

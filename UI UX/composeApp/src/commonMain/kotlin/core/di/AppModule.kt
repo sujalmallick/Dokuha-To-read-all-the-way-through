@@ -52,7 +52,7 @@ internal fun HttpClientConfig<*>.configureAppHttpClient() {
         exponentialDelay(base = 2.0, maxDelayMs = 4_000L, respectRetryAfterHeader = true)
     }
     defaultRequest {
-        header(HttpHeaders.UserAgent, "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
+        header(HttpHeaders.UserAgent, core.extensions.js.CloudflareChallengeHeuristics.defaultReaderUserAgent())
     }
 }
 

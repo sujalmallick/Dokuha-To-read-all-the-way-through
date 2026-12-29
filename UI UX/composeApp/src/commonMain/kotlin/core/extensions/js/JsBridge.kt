@@ -59,7 +59,7 @@ class JsBridge(
     val domainCooldowns: Map<String, Long> get() = _domainCooldowns.value
     @Volatile
     private var currentUserAgent: String =
-        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+        CloudflareChallengeHeuristics.defaultReaderUserAgent()
     private val noRedirectClient: HttpClient? by lazy {
         httpClient?.config {
             followRedirects = false

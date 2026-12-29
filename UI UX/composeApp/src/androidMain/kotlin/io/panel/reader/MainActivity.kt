@@ -61,11 +61,11 @@ class MainActivity : ComponentActivity() {
         ) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_VOLUME_UP -> {
-                    volumeUpEvents.value++
+                    volumeUpEvents.intValue++
                     return true   // consume — suppress system volume UI
                 }
                 KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                    volumeDownEvents.value++
+                    volumeDownEvents.intValue++
                     return true
                 }
             }
