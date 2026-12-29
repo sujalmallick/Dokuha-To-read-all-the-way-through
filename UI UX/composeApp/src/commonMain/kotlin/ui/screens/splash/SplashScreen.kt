@@ -67,6 +67,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -111,6 +113,20 @@ internal val SplashFormats = listOf(
     "comic",
     "novel"
 )
+
+/**
+ * Computes the splash halo ring radius relative to the rendered logo box size so the ring
+ * frames the logo cleanly on portrait, landscape, compact, and tablet screens without
+ * clipping through the wordmark.
+ */
+internal fun computeSplashHaloRadius(
+    logoSizePx: Float,
+    minViewportDimPx: Float
+): Float {
+    val proportional = logoSizePx * 0.54f
+    val maxAllowed = minViewportDimPx * 0.34f
+    return minOf(proportional, maxAllowed).coerceAtLeast(1f)
+}
 
 class SplashScreen(
     private val motionStyle: SplashMotionStyle? = null,
@@ -230,8 +246,8 @@ fun SplashScreenContent(
 
     // Typography animatables
     val wordmarkAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
-    val wordmarkOffsetY = remember { Animatable(if (reduceMotion) 0f else 22f) }
-    val wordmarkSpacing = remember { Animatable(if (reduceMotion) 11f else 4f) }
+    val wordmarkOffsetYDp = remember { Animatable(if (reduceMotion) 0f else 16f) }
+    val wordmarkSpacing = remember { Animatable(if (reduceMotion) 9f else 3.5f) }
     val kanjiAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
     val formatAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
     var formatIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -267,11 +283,11 @@ fun SplashScreenContent(
         label = "logo_pulse"
     )
 
-    // Rotate manhua -> manhwa -> manga -> comic -> novel (~550ms per word, ends on novel)
+    // Rotate manhua -> manhwa -> manga -> comic -> novel (~360ms per word, ends on novel)
     LaunchedEffect(autoFinish) {
         if (autoFinish) {
             while (formatIndex < SplashFormats.lastIndex && !hasFinished) {
-                delay(550L)
+                delay(360L)
                 if (!hasFinished && formatIndex < SplashFormats.lastIndex) {
                     formatIndex++
                 }
@@ -294,20 +310,20 @@ fun SplashScreenContent(
         if (hasStartedTimeline) {
             logoAlpha.snapTo(1f)
             logoScale.snapTo(1f)
-            glowIntensity.snapTo(0.28f)
+            glowIntensity.snapTo(0.32f)
             wordmarkAlpha.snapTo(1f)
-            wordmarkOffsetY.snapTo(0f)
-            wordmarkSpacing.snapTo(11f)
+            wordmarkOffsetYDp.snapTo(0f)
+            wordmarkSpacing.snapTo(9f)
             kanjiAlpha.snapTo(1f)
             formatAlpha.snapTo(1f)
             if (autoFinish && !hasFinished) {
                 var waitedMs = 0L
-                while (formatIndex < SplashFormats.lastIndex && !hasFinished && waitedMs < 4_000L) {
-                    delay(50L)
-                    waitedMs += 50L
+                while (formatIndex < SplashFormats.lastIndex && !hasFinished && waitedMs < 3_000L) {
+                    delay(40L)
+                    waitedMs += 40L
                 }
-                if (!hasFinished && waitedMs < 3_500L) {
-                    delay(450L)
+                if (!hasFinished && waitedMs < 2_600L) {
+                    delay(320L)
                 }
                 safeFinish()
             }
@@ -321,26 +337,26 @@ fun SplashScreenContent(
             glowIntensity.snapTo(0.35f)
             glowScale.snapTo(1f)
             wordmarkAlpha.snapTo(1f)
-            wordmarkOffsetY.snapTo(0f)
-            wordmarkSpacing.snapTo(11f)
+            wordmarkOffsetYDp.snapTo(0f)
+            wordmarkSpacing.snapTo(9f)
             kanjiAlpha.snapTo(1f)
             formatAlpha.snapTo(1f)
             if (autoFinish) {
-                delay(900)
+                delay(750L)
                 safeFinish()
             }
             return@LaunchedEffect
         }
 
-        // Brief pause so entrance plays visibly after iOS native launch fade
-        delay(80)
+        // Brief settle so entrance plays visibly after native OS launch fade
+        delay(40)
 
         // 1. Logo entrance with smooth scale settle
         launch {
-            logoAlpha.animateTo(1f, animationSpec = tween(700, easing = FastOutSlowInEasing))
+            logoAlpha.animateTo(1f, animationSpec = tween(520, easing = FastOutSlowInEasing))
         }
         launch {
-            logoScale.animateTo(1f, animationSpec = tween(950, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+            logoScale.animateTo(1f, animationSpec = tween(720, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
         }
 
         when (initialMotion) {
@@ -417,47 +433,54 @@ fun SplashScreenContent(
             }
         }
 
-        // 2. Wordmark reveal with expanding letter spacing
+        // 2. Wordmark reveal with expanding letter spacing (dp-scaled vertical settle)
         launch {
-            delay(450)
+            delay(260)
             launch {
-                wordmarkAlpha.animateTo(1f, animationSpec = tween(600, easing = FastOutSlowInEasing))
+                wordmarkAlpha.animateTo(1f, animationSpec = tween(460, easing = FastOutSlowInEasing))
             }
             launch {
-                wordmarkOffsetY.animateTo(0f, animationSpec = tween(600, easing = FastOutSlowInEasing))
+                wordmarkOffsetYDp.animateTo(0f, animationSpec = tween(460, easing = FastOutSlowInEasing))
             }
             launch {
-                wordmarkSpacing.animateTo(11f, animationSpec = tween(720, easing = FastOutSlowInEasing))
+                wordmarkSpacing.animateTo(9f, animationSpec = tween(560, easing = FastOutSlowInEasing))
             }
         }
 
         // 3. Kanji + rotating format label reveal (format label visible immediately for all 5 words)
         launch {
-            delay(700)
-            kanjiAlpha.animateTo(1f, animationSpec = tween(550, easing = FastOutSlowInEasing))
+            delay(420)
+            kanjiAlpha.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
         }
         launch {
-            formatAlpha.animateTo(1f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+            formatAlpha.animateTo(1f, animationSpec = tween(240, easing = FastOutSlowInEasing))
         }
 
         // 4. Auto-transition only after all 5 words complete and settle (bounded by hard timeout)
         if (autoFinish) {
             var waitedMs = 0L
-            while (formatIndex < SplashFormats.lastIndex && !hasFinished && waitedMs < 4_000L) {
-                delay(50L)
-                waitedMs += 50L
+            while (formatIndex < SplashFormats.lastIndex && !hasFinished && waitedMs < 3_000L) {
+                delay(40L)
+                waitedMs += 40L
             }
-            if (!hasFinished && waitedMs < 3_500L) {
-                delay(450L)
+            if (!hasFinished && waitedMs < 2_600L) {
+                delay(320L)
             }
             safeFinish()
         }
     }
 
+    var rootPosInRoot by remember { mutableStateOf(Offset.Zero) }
+    var measuredLogoCenter by remember { mutableStateOf<Offset?>(null) }
+    var measuredLogoSizePx by remember { mutableStateOf(0f) }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(SplashBackground)
+            .onGloballyPositioned { coords ->
+                rootPosInRoot = coords.positionInRoot()
+            }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -466,11 +489,12 @@ fun SplashScreenContent(
     ) {
         val isCompact = maxHeight < 420.dp
         val logoSize = if (isCompact) {
-            (maxHeight * 0.36f).coerceIn(52.dp, 82.dp)
+            (maxHeight * 0.34f).coerceIn(52.dp, 88.dp)
         } else {
-            188.dp
+            156.dp
         }
-        val wordmarkGap = if (isCompact) 10.dp else 24.dp
+        val logoSizeFallbackPx = with(LocalDensity.current) { logoSize.toPx() }
+        val wordmarkGap = if (isCompact) 20.dp else 32.dp
         val kanjiGap = if (isCompact) 4.dp else 8.dp
         val wordmarkFontSize = if (isCompact) 13.sp else 20.sp
         val kanjiFontSize = if (isCompact) 9.sp else 11.sp
@@ -481,29 +505,30 @@ fun SplashScreenContent(
         }
         val kanjiLetterSpacingSp = if (isCompact) 3.sp else 4.sp
 
-        // Canvas background rendering based on active concept
+        // Canvas background rendering anchored directly to the measured logo center across all orientations
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val center = Offset(w * 0.5f, h * if (isCompact) 0.41f else 0.45f)
+            val center = measuredLogoCenter ?: Offset(w * 0.5f, h * if (isCompact) 0.36f else 0.44f)
             val radiusBase = minOf(w, h)
+            val effectiveLogoPx = if (measuredLogoSizePx > 0f) measuredLogoSizePx else logoSizeFallbackPx
+            val ringRadius = computeSplashHaloRadius(effectiveLogoPx, radiusBase)
 
             when (activeMotion) {
                 SplashMotionStyle.LUNAR_SILVER_GLOW -> {
-                    // Concept 5: Lunar Silver Glow
+                    // Concept 5: Lunar Silver Glow (softened bloom + logo-anchored concentric rings)
                     val currentGlow = glowIntensity.value
                     val currentScale = glowScale.value
                     if (currentGlow > 0f) {
-                        val baseRadius = (radiusBase * 0.68f * currentScale).coerceAtLeast(1f)
+                        val baseRadius = (ringRadius * 2.15f * currentScale).coerceAtLeast(1f)
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFF8FAFC).copy(alpha = 0.72f * currentGlow),
-                                    Color(0xFFE2E8F0).copy(alpha = 0.44f * currentGlow),
+                                    Color(0xFFE2E8F0).copy(alpha = 0.36f * currentGlow),
                                     Color(0xFF94A3B8).copy(alpha = 0.20f * currentGlow),
-                                    Color(0xFF334155).copy(alpha = 0.06f * currentGlow),
+                                    Color(0xFF475569).copy(alpha = 0.08f * currentGlow),
                                     Color.Transparent
                                 ),
                                 center = center,
@@ -514,10 +539,17 @@ fun SplashScreenContent(
                         )
 
                         drawCircle(
-                            color = Color(0xFFE2E8F0).copy(alpha = 0.36f * currentGlow),
-                            radius = (radiusBase * 0.30f * currentScale).coerceAtLeast(1f),
+                            color = Color(0xFFE2E8F0).copy(alpha = 0.26f * currentGlow),
+                            radius = (ringRadius * currentScale).coerceAtLeast(1f),
                             center = center,
-                            style = Stroke(width = 1.25.dp.toPx())
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+
+                        drawCircle(
+                            color = Color(0xFF94A3B8).copy(alpha = 0.12f * currentGlow),
+                            radius = (ringRadius * 1.12f * currentScale).coerceAtLeast(1f),
+                            center = center,
+                            style = Stroke(width = 0.75.dp.toPx())
                         )
                     }
                 }
@@ -853,10 +885,19 @@ fun SplashScreenContent(
                 Res.drawable.logo_classic
             }
 
+            val logoAnchorModifier = Modifier.onGloballyPositioned { coords ->
+                val pos = coords.positionInRoot() - rootPosInRoot
+                measuredLogoCenter = Offset(
+                    x = pos.x + coords.size.width / 2f,
+                    y = pos.y + coords.size.height / 2f
+                )
+                measuredLogoSizePx = minOf(coords.size.width, coords.size.height).toFloat()
+            }
+
             if (activeMotion == SplashMotionStyle.LIQUID_GLASS) {
                 LiquidGlassLogo(
                     logo = painterResource(masterLogoRes),
-                    modifier = Modifier
+                    modifier = logoAnchorModifier
                         .height(if (isCompact) 92.dp else 220.dp)
                         .fillMaxWidth(),
                     ending = LiquidGlassEnding.LOGO,
@@ -865,7 +906,7 @@ fun SplashScreenContent(
                 )
             } else {
                 Box(
-                    modifier = Modifier
+                    modifier = logoAnchorModifier
                         .size(logoSize)
                         .graphicsLayer {
                             scaleX = logoScale.value * logoPulse
@@ -884,10 +925,11 @@ fun SplashScreenContent(
 
             Spacer(modifier = Modifier.height(if (activeMotion == SplashMotionStyle.LIQUID_GLASS) wordmarkGap * 0.45f else wordmarkGap))
 
-            // Uppercase "D O K U H A" (compensate trailing letterSpacing so it sits optically centered)
+            // Uppercase "DOKUHA" with clean letterSpacing (no double spaces) and optical centering
             val wordmarkOpticalOffsetDp = with(LocalDensity.current) { letterSpacingSp.toDp() }
+            val wordmarkOffsetYPx = with(LocalDensity.current) { wordmarkOffsetYDp.value.dp.toPx() }
             Text(
-                text = "D O K U H A",
+                text = "DOKUHA",
                 fontSize = wordmarkFontSize,
                 fontWeight = FontWeight.Light,
                 color = WordmarkColor,
@@ -898,7 +940,7 @@ fun SplashScreenContent(
                     .padding(start = wordmarkOpticalOffsetDp)
                     .graphicsLayer {
                         alpha = wordmarkAlpha.value
-                        translationY = wordmarkOffsetY.value
+                        translationY = wordmarkOffsetYPx
                     }
             )
 
@@ -1017,7 +1059,7 @@ internal fun SplashTickerWordSlot(
             exitingIndex = displayedIndex
             displayedIndex = clampedTarget
             progress.snapTo(0f)
-            val durationMs = if (reduceMotion) 180 else 440
+            val durationMs = if (reduceMotion) 160 else 280
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = durationMs, easing = LinearEasing)

@@ -59,7 +59,8 @@ class EntryAndMiscScreensUiTest {
         }
         composeTestRule.mainClock.advanceTimeBy(200L)
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("D O K U H A").assertIsDisplayed()
+        composeTestRule.onNodeWithText("DOKUHA").assertIsDisplayed()
+        composeTestRule.onNodeWithText("not a single weak").assertIsDisplayed()
         composeTestRule.onRoot().captureRoboImage("screenshots/pr9_splash_landscape_reduce_motion.png")
     }
 
