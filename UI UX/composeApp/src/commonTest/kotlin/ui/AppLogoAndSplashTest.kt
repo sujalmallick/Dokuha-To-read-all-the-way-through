@@ -15,6 +15,7 @@ import ui.glass.PanelGlassState
 import ui.glass.glassSource
 import ui.glass.internal.LiquidState
 import ui.screens.splash.SplashFormats
+import ui.screens.splash.computeSplashHaloRadius
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -100,5 +101,18 @@ class AppLogoAndSplashTest {
             listOf("manhua", "manhwa", "manga", "comic", "novel"),
             SplashFormats
         )
+    }
+
+    @Test
+    fun testComputeSplashHaloRadius_staysProportionalAcrossOrientations() {
+        val portrait = computeSplashHaloRadius(logoSizePx = 312f, minViewportDimPx = 1080f)
+        assertEquals(312f * 0.54f, portrait, 0.01f)
+
+        // Compact landscape viewport caps halo so it never overlaps the wordmark
+        val landscape = computeSplashHaloRadius(logoSizePx = 240f, minViewportDimPx = 360f)
+        assertEquals(360f * 0.34f, landscape, 0.01f)
+
+        // Zero-sized layout stays safe and positive
+        assertEquals(1f, computeSplashHaloRadius(logoSizePx = 0f, minViewportDimPx = 0f))
     }
 }
