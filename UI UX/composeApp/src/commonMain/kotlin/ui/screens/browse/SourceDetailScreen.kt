@@ -268,12 +268,7 @@ fun SourceDetailScreenContent(
         }
     }
 
-    val avatarColor = when (sourceInfo.name) {
-        "MangaDex" -> Color(0xFFFF6740)
-        "Comick" -> Color(0xFF60A5FA)
-        "Asura Scans" -> Color(0xFFA855F7)
-        else -> Color.White
-    }
+    val avatarColor = MaterialTheme.colorScheme.primary
 
     val hasActiveFilters = filters.genres.isNotEmpty() ||
         filters.status != null ||
@@ -401,7 +396,7 @@ fun SourceDetailScreenContent(
                                 Text(
                                     text = sourceInfo.name.take(2).uppercase(),
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = avatarColor
                                 )
                             }
@@ -409,7 +404,7 @@ fun SourceDetailScreenContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = sourceInfo.name,
-                                    fontSize = 17.sp,
+                                    style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     maxLines = 1,
@@ -428,7 +423,7 @@ fun SourceDetailScreenContent(
                                     ) {
                                         Text(
                                             text = sourceInfo.type,
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = TextSecondary
                                         )
                                     }
@@ -442,7 +437,7 @@ fun SourceDetailScreenContent(
                                         ) {
                                             Text(
                                                 text = lang,
-                                                fontSize = 11.sp,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = tokens.textOnGlass
                                             )
@@ -473,14 +468,14 @@ fun SourceDetailScreenContent(
                     ) {
                         Text(
                             text = if (searchQuery.isBlank()) "Catalogue" else "Search Results",
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
 
                         Text(
                             text = if (isInitialLoading) "Loading..." else "${mangaItems.size} titles",
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
                     }
@@ -552,7 +547,7 @@ fun SourceDetailScreenContent(
                                 )
                                 Text(
                                     text = "Loading more titles...",
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium,
                                     color = TextPrimary
                                 )
@@ -590,7 +585,7 @@ fun SourceDetailScreenContent(
                             ) {
                                 Text(
                                     text = "Couldn't load more. Tap to retry",
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = tokens.destructiveContent
                                 )
@@ -610,7 +605,7 @@ fun SourceDetailScreenContent(
                         ) {
                             Text(
                                 text = "End of catalogue • ${mangaItems.size} titles",
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Medium,
                                 color = TextSecondary.copy(alpha = 0.7f)
                             )

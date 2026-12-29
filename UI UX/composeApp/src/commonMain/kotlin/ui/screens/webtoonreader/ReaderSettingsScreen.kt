@@ -212,8 +212,7 @@ fun ReaderSettingsSheetCard(
                 text = stringResource(Res.string.reader_settings_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 20.sp
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             // Scope Switcher ("This title" vs "All titles")
@@ -346,7 +345,7 @@ fun ReaderSettingsSheetCard(
                     Text(
                         text = "${(sidePadding * 100).toInt()}%",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -392,7 +391,7 @@ fun ReaderSettingsSheetCard(
                     Text(
                         text = "Facing pages on tablets & landscape",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
                 PanelSwitch(
@@ -480,8 +479,7 @@ fun ReaderSettingsSheetCard(
                 text = stringResource(Res.string.reader_global_settings_section),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp
+                fontWeight = FontWeight.SemiBold
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -511,7 +509,7 @@ fun ReaderSettingsSheetCard(
                     Text(
                         text = "${(brightness * 100).toInt()}%",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -532,14 +530,13 @@ fun ReaderSettingsSheetCard(
             ) {
                 Text(
                     text = "Background Preload Buffer",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = "$readerPreloadPages pages ahead",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.labelMedium
                 )
             }
 
@@ -567,13 +564,13 @@ fun ReaderSettingsSheetCard(
                     Text(
                         text = stringResource(Res.string.reader_preload_wifi_only_title),
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = stringResource(Res.string.reader_preload_wifi_only_subtitle),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
                 PanelSwitch(
@@ -596,13 +593,13 @@ fun ReaderSettingsSheetCard(
                     Text(
                         text = "Auto-download next chapter",
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = "Pre-download next chapter at 80% progress",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
                 PanelSwitch(
@@ -625,13 +622,13 @@ fun ReaderSettingsSheetCard(
                     Text(
                         text = stringResource(Res.string.reader_auto_mark_read_title),
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = stringResource(Res.string.reader_auto_mark_read_subtitle),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
                 PanelSwitch(
@@ -654,13 +651,13 @@ fun ReaderSettingsSheetCard(
                     Text(
                         text = "Volume key navigation",
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = "Use volume buttons to scroll pages",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.labelMedium
                     )
                 }
                 PanelSwitch(

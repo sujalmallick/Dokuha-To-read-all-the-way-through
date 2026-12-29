@@ -300,14 +300,14 @@ fun AppearanceSettingsScreenContent(
                                 Text(
                                     text = "Glass quality",
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = glassQuality.description,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 12.sp
+                                    style = MaterialTheme.typography.labelMedium
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 ui.components.glass.GlassSegmentedControl(
@@ -446,7 +446,7 @@ fun AppLogoSettingsScreenContent(
                             ) {
                                 Text(
                                     text = selectedMotion.displayName,
-                                    fontSize = 10.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White.copy(alpha = 0.9f)
                                 )
@@ -537,7 +537,7 @@ fun AppLogoSettingsScreenContent(
                                                 ) {
                                                     Text(
                                                         text = "Android & iOS Only",
-                                                        fontSize = 10.sp,
+                                                        style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.primary,
                                                         fontWeight = FontWeight.Bold
                                                     )
@@ -596,7 +596,7 @@ fun AppLogoSettingsScreenContent(
                         Text(
                             text = "Preview Fullscreen Splash",
                             color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -678,7 +678,7 @@ private fun MinimalLogoCard(
                 ) {
                     Text(
                         text = "ACTIVE",
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = primaryColor,
                         letterSpacing = 0.5.sp
@@ -858,7 +858,7 @@ fun GlobalReaderSettingsScreenContent(
                             ) {
                                 Text(
                                     "Reading Theme",
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.align(Alignment.CenterVertically)
                                 )
@@ -1079,7 +1079,7 @@ class LibrarySettingsScreen : Screen {
                     ) {
                         Text(
                             text = "Update Interval",
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1107,7 +1107,7 @@ class LibrarySettingsScreen : Screen {
                                 val primaryColor = MaterialTheme.colorScheme.primary
                                 Text(
                                     text = interval.label,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     color = if (interval == updateInterval) primaryColor else MaterialTheme.colorScheme.onSurface
                                 )
                                 if (interval == updateInterval) {
@@ -1137,7 +1137,7 @@ class LibrarySettingsScreen : Screen {
                     ) {
                         Text(
                             text = "Default Category",
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1158,7 +1158,7 @@ class LibrarySettingsScreen : Screen {
                                 val primaryColor = MaterialTheme.colorScheme.primary
                                 Text(
                                     text = categoryName,
-                                    fontSize = 15.sp,
+                                    style = MaterialTheme.typography.bodyLarge,
                                     color = if (categoryName == defaultCategory) primaryColor else MaterialTheme.colorScheme.onSurface
                                 )
                                 if (categoryName == defaultCategory) {
@@ -1321,7 +1321,7 @@ class SourcesSettingsScreen : Screen {
                                     ) {
                                         Text(
                                             text = "No extension repositories added. Tap 'Add repository' to add trusted sources.",
-                                            fontSize = 13.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             lineHeight = 18.sp
                                         )
@@ -1340,7 +1340,7 @@ class SourcesSettingsScreen : Screen {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     Text(
                                                         text = extRepo.name,
-                                                        fontSize = 15.sp,
+                                                        style = MaterialTheme.typography.titleMedium,
                                                         fontWeight = FontWeight.Medium,
                                                         color = MaterialTheme.colorScheme.onSurface
                                                     )
@@ -1348,7 +1348,7 @@ class SourcesSettingsScreen : Screen {
                                                         Spacer(modifier = Modifier.width(6.dp))
                                                         Text(
                                                             text = "Official",
-                                                            fontSize = 11.sp,
+                                                            style = MaterialTheme.typography.labelMedium,
                                                             color = MaterialTheme.colorScheme.primary,
                                                             fontWeight = FontWeight.SemiBold
                                                         )
@@ -1357,7 +1357,7 @@ class SourcesSettingsScreen : Screen {
                                                 Spacer(modifier = Modifier.height(2.dp))
                                                 Text(
                                                     text = extRepo.url,
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.labelMedium,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -1366,7 +1366,7 @@ class SourcesSettingsScreen : Screen {
                                                     Spacer(modifier = Modifier.height(3.dp))
                                                     Text(
                                                         text = "SHA-256: ${extRepo.fingerprint}",
-                                                        fontSize = 11.sp,
+                                                        style = MaterialTheme.typography.labelMedium,
                                                         fontFamily = FontFamily.Monospace,
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                                         maxLines = 1,
@@ -1385,7 +1385,7 @@ class SourcesSettingsScreen : Screen {
                                             ) {
                                                 Text(
                                                     text = "Remove",
-                                                    fontSize = 12.sp,
+                                                    style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Medium,
                                                     color = BadgeRed
                                                 )
@@ -1479,7 +1479,7 @@ class SourcesSettingsScreen : Screen {
                     ) {
                         Text(
                             text = "Add Extension Repository",
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1489,8 +1489,8 @@ class SourcesSettingsScreen : Screen {
                         // Security Warning (Mandatory per rule)
                         Text(
                             text = REPOSITORY_SECURITY_WARNING,
-                            fontSize = 12.sp,
-                            color = Color(0xFFD97706),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ui.theme.StarGold,
                             lineHeight = 16.sp
                         )
 
@@ -1537,21 +1537,21 @@ class SourcesSettingsScreen : Screen {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(0xFF10B981).copy(alpha = 0.08f), RoundedCornerShape(8.dp))
-                                    .border(1.dp, Color(0xFF10B981).copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                                    .background(ui.theme.StatusOngoingGreen.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                                    .border(1.dp, ui.theme.StatusOngoingGreen.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Column {
                                     Text(
                                         text = "SHA-256 Fingerprint",
-                                        fontSize = 10.sp,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF059669)
+                                        color = ui.theme.StatusOngoingGreen
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = validation.fingerprint.orEmpty(),
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontFamily = FontFamily.Monospace,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
@@ -1562,7 +1562,7 @@ class SourcesSettingsScreen : Screen {
                             Text(
                                 text = validation.errorMessage.orEmpty(),
                                 color = BadgeRed,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
 
@@ -1571,7 +1571,7 @@ class SourcesSettingsScreen : Screen {
                             Text(
                                 text = errorMessage.orEmpty(),
                                 color = BadgeRed,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
 
@@ -1593,7 +1593,7 @@ class SourcesSettingsScreen : Screen {
                             ) {
                                 Text(
                                     text = "Cancel",
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1616,7 +1616,7 @@ class SourcesSettingsScreen : Screen {
                             ) {
                                 Text(
                                     text = "Add",
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (canAdd) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                                 )
@@ -1645,14 +1645,14 @@ class SourcesSettingsScreen : Screen {
                     ) {
                         Text(
                             text = "Default User-Agent",
-                            fontSize = 18.sp,
+                            style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Leave blank to use the platform default. Applies to image loading, catalog fetches, and extension requests.",
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 16.sp
                         )
@@ -1691,7 +1691,7 @@ class SourcesSettingsScreen : Screen {
                             ) {
                                 Text(
                                     text = "Reset",
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1706,7 +1706,7 @@ class SourcesSettingsScreen : Screen {
                                 ) {
                                     Text(
                                         text = "Cancel",
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -1724,7 +1724,7 @@ class SourcesSettingsScreen : Screen {
                                 ) {
                                     Text(
                                         text = "Save",
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = primaryColor
                                     )
@@ -1851,8 +1851,8 @@ class BackupSettingsScreen : Screen {
                             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                 Text(
                                     text = msg,
-                                    color = if (msg.startsWith("✓")) Color(0xFF059669) else BadgeRed,
-                                    fontSize = 13.sp,
+                                    color = if (msg.startsWith("✓")) ui.theme.StatusOngoingGreen else BadgeRed,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -1958,7 +1958,7 @@ class StorageSettingsScreen : Screen {
                                 Column {
                                     Text(
                                         text = "TOTAL ESTIMATED FOOTPRINT",
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.8.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1971,13 +1971,13 @@ class StorageSettingsScreen : Screen {
                                     ) {
                                         Text(
                                             text = formattedDownloads,
-                                            fontSize = 32.sp,
+                                            style = MaterialTheme.typography.headlineLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
                                             text = "downloaded · $freeGbText",
-                                            fontSize = 13.sp,
+                                            style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.align(Alignment.Bottom).padding(bottom = 5.dp)
                                         )
@@ -2006,7 +2006,7 @@ class StorageSettingsScreen : Screen {
                                             modifier = Modifier
                                                 .weight(0.20f)
                                                 .fillMaxHeight()
-                                                .background(Color(0xFF10B981))
+                                                .background(ui.theme.StatusOngoingGreen)
                                         )
                                         Box(
                                             modifier = Modifier
@@ -2026,7 +2026,7 @@ class StorageSettingsScreen : Screen {
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         StorageLegendItem(color = primaryColor, label = "Cache", value = cacheSize)
-                                        StorageLegendItem(color = Color(0xFF10B981), label = "Downloads", value = formattedDownloads)
+                                        StorageLegendItem(color = ui.theme.StatusOngoingGreen, label = "Downloads", value = formattedDownloads)
                                     }
                                 }
                             }
@@ -2101,8 +2101,7 @@ class StorageSettingsScreen : Screen {
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = "Offline downloads and library bookmarks are protected in secure persistent storage and will not be lost when clearing cache.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     lineHeight = 16.sp
                                 )
@@ -2166,12 +2165,12 @@ private fun StorageLegendItem(
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "$label: ",
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
@@ -2198,14 +2197,14 @@ private fun StorageActionRow(
         Column(modifier = Modifier.weight(1f, fill = false)) {
             Text(
                 text = title,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 lineHeight = 15.sp
             )
@@ -2217,7 +2216,7 @@ private fun StorageActionRow(
         ) {
             Text(
                 text = sizeLabel,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -2235,7 +2234,7 @@ private fun StorageActionRow(
                 ) {
                     Text(
                         text = actionLabel,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = BadgeRed
                     )
