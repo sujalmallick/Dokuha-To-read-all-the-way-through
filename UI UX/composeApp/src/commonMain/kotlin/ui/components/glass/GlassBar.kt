@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Text
@@ -21,6 +22,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ui.glass.GlassQuality
@@ -101,13 +103,15 @@ fun GlassBottomDock(
     modifier: Modifier = Modifier,
     glassState: PanelGlassState? = null,
     forcedQuality: GlassQuality? = null,
+    wrapWidth: Boolean = false,
+    minHeight: Dp = 64.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val widthModifier = if (wrapWidth) Modifier.wrapContentWidth() else Modifier.fillMaxWidth()
     Box(modifier = modifier) {
         GlassSurface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp),
+            modifier = widthModifier
+                .heightIn(min = minHeight),
             shape = CapsuleShape,
             style = GlassStyle.SHEET,
             context = GlassSurfaceContext.STANDARD,
@@ -116,9 +120,8 @@ fun GlassBottomDock(
             forcedQuality = forcedQuality
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 64.dp),
+                modifier = widthModifier
+                    .defaultMinSize(minHeight = minHeight),
                 contentAlignment = Alignment.Center,
                 content = content
             )

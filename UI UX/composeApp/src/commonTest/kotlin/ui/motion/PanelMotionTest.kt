@@ -28,6 +28,22 @@ class PanelMotionTest {
     }
 
     @Test
+    fun testAnimateUiBottomNavSpringsMatchSpec() {
+        // Highlight & active label: stiffness 300, damping 30 (mass 1) -> dampingRatio ~= 0.866f
+        assertEquals(300f, PanelMotion.BottomNavHighlightSpring.stiffness)
+        assertEquals(0.866f, PanelMotion.BottomNavHighlightSpring.dampingRatio)
+
+        // Scroll minimize / hide: stiffness 300, damping 35 (critically damped)
+        assertEquals(300f, PanelMotion.BottomNavScrollSpring.stiffness)
+        assertEquals(Spring.DampingRatioNoBouncy, PanelMotion.BottomNavScrollSpring.dampingRatio)
+
+        // Asymmetric label fades & color transition
+        assertEquals(100, PanelMotion.BottomNavLabelFadeOutMs)
+        assertEquals(200, PanelMotion.BottomNavLabelFadeInMs)
+        assertEquals(300, PanelMotion.BottomNavColorTransitionMs)
+    }
+
+    @Test
     fun testFavoriteBounceSpringHasControlledOvershoot() {
         // Strict app rule: Bounce is only allowed on the favorite/add-to-library heart button
         assertEquals(0.62f, PanelMotion.FavoriteBounceSpring.dampingRatio)

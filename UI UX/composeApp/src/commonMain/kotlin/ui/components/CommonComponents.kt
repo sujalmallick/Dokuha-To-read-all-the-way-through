@@ -64,9 +64,13 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.PlatformContext
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import coil3.network.NetworkHeaders
+import coil3.network.httpHeaders
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import coil3.size.Precision
 import coil3.size.Size
+import core.extensions.js.CloudflareChallengeHeuristics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import core.download.DownloadStatus
@@ -915,6 +919,7 @@ fun SourceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     avatarColor: Color = Color.Unspecified,
+    iconUrl: String? = null,
     glassState: PanelGlassState? = null
 ) {
     val tokens = LocalGlassTokens.current
@@ -982,6 +987,37 @@ fun SourceCard(
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
+                if (!iconUrl.isNullOrBlank()) {
+                    val context = LocalPlatformContext.current
+                    val refererOrigin = remember(iconUrl) {
+                        val schemeEnd = iconUrl.indexOf("://")
+                        if (schemeEnd > 0) {
+                            val rest = iconUrl.substring(schemeEnd + 3).substringBefore('/').substringBefore('?').substringBefore('#')
+                            if (rest.isNotBlank()) "${iconUrl.substring(0, schemeEnd)}://$rest" else null
+                        } else null
+                    }
+                    val iconRequest = remember(context, iconUrl, refererOrigin) {
+                        ImageRequest.Builder(context)
+                            .data(iconUrl)
+                            .crossfade(true)
+                            .apply {
+                                val headers = NetworkHeaders.Builder().apply {
+                                    add("User-Agent", CloudflareChallengeHeuristics.defaultReaderUserAgent())
+                                    if (refererOrigin != null) {
+                                        add("Referer", refererOrigin)
+                                    }
+                                }.build()
+                                httpHeaders(headers)
+                            }
+                            .build()
+                    }
+                    AsyncImage(
+                        model = iconRequest,
+                        contentDescription = "$name icon",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(14.dp))

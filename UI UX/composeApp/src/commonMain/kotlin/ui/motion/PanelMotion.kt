@@ -110,10 +110,31 @@ object PanelMotion {
         stiffness = 224f
     )
 
+    /**
+     * 10. Animate UI bottom nav active highlight & active-label spring.
+     * Matches Framer Motion { stiffness: 300, damping: 30, mass: 1 } -> dampingRatio = 30 / (2 * sqrt(300)) ~= 0.866f.
+     */
+    val BottomNavHighlightSpring: SpringSpec<Float> = spring(
+        dampingRatio = 0.866f,
+        stiffness = 300f
+    )
+
+    /**
+     * 11. Animate UI bottom nav scroll minimize / hide spring.
+     * Matches Framer Motion { stiffness: 300, damping: 35, mass: 1, restDelta: 0.01 } (critically damped).
+     */
+    val BottomNavScrollSpring: SpringSpec<Float> = spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 300f
+    )
+
     // === Duration Constants (for crossfades & alpha transitions) ===
     const val DurationFeedbackMs: Int = 150
     const val DurationChangeMs: Int = 220
     const val DurationArrivalMs: Int = 280
+    const val BottomNavLabelFadeOutMs: Int = 100
+    const val BottomNavLabelFadeInMs: Int = 200
+    const val BottomNavColorTransitionMs: Int = 300
 
     // === Generic Motion-Aware Spring Helper ===
     fun <T> springSpec(
@@ -146,6 +167,27 @@ fun <T> rememberTabIndicatorSpring(): AnimationSpec<T> {
     return if (reduceMotion) snap() else spring(
         dampingRatio = Spring.DampingRatioNoBouncy,
         stiffness = 385f
+    )
+}
+
+@Composable
+fun <T> rememberBottomNavHighlightSpring(): AnimationSpec<T> {
+    val reduceMotion = LocalReduceMotion.current
+    return if (reduceMotion) snap() else spring(
+        dampingRatio = 0.866f,
+        stiffness = 300f
+    )
+}
+
+@Composable
+fun <T> rememberBottomNavScrollSpring(
+    visibilityThreshold: T? = null
+): AnimationSpec<T> {
+    val reduceMotion = LocalReduceMotion.current
+    return if (reduceMotion) snap() else spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 300f,
+        visibilityThreshold = visibilityThreshold
     )
 }
 
