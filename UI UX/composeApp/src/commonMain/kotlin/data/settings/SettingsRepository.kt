@@ -152,6 +152,7 @@ interface SettingsRepository {
     // Library
     val defaultCategory: StateFlow<String>
     val showUnreadCount: StateFlow<Boolean>
+    val showChapterThumbnails: StateFlow<Boolean>
     val updateOnAppLaunch: StateFlow<Boolean>
     val updateInterval: StateFlow<UpdateInterval>
     val incognitoMode: StateFlow<Boolean>
@@ -159,6 +160,7 @@ interface SettingsRepository {
 
     fun setDefaultCategory(category: String)
     fun setShowUnreadCount(enabled: Boolean)
+    fun setShowChapterThumbnails(enabled: Boolean)
     fun setUpdateOnAppLaunch(enabled: Boolean)
     fun setUpdateInterval(interval: UpdateInterval)
     fun setIncognitoMode(enabled: Boolean)
@@ -419,6 +421,9 @@ class FakeSettingsRepository : SettingsRepository {
     private val _showUnreadCount = MutableStateFlow(true)
     override val showUnreadCount: StateFlow<Boolean> = _showUnreadCount.asStateFlow()
 
+    private val _showChapterThumbnails = MutableStateFlow(true)
+    override val showChapterThumbnails: StateFlow<Boolean> = _showChapterThumbnails.asStateFlow()
+
     private val _updateOnAppLaunch = MutableStateFlow(true)
     override val updateOnAppLaunch: StateFlow<Boolean> = _updateOnAppLaunch.asStateFlow()
 
@@ -437,6 +442,10 @@ class FakeSettingsRepository : SettingsRepository {
 
     override fun setShowUnreadCount(enabled: Boolean) {
         _showUnreadCount.value = enabled
+    }
+
+    override fun setShowChapterThumbnails(enabled: Boolean) {
+        _showChapterThumbnails.value = enabled
     }
 
     override fun setUpdateOnAppLaunch(enabled: Boolean) {

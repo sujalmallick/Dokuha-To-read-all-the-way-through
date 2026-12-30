@@ -127,7 +127,8 @@ fun ChapterRowItem(
     onBookmarkClick: (() -> Unit)? = null,
     onDownloadClick: () -> Unit = {},
     onOptionsClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    thumbnailUrl: String? = null
 ) {
     val isCompleted = isDownloaded || downloadStatus == DownloadStatus.COMPLETED
     val isDownloading = downloadStatus == DownloadStatus.DOWNLOADING
@@ -156,7 +157,33 @@ fun ChapterRowItem(
                 .clip(CircleShape)
                 .background(if (isRead) MaterialTheme.colorScheme.primary else GlassBorderStrong)
         )
-        Spacer(modifier = Modifier.width(14.dp))
+        val cleanThumb = thumbnailUrl?.trim()?.takeIf {
+            it.startsWith("http://", ignoreCase = true) ||
+                it.startsWith("https://", ignoreCase = true) ||
+                it.startsWith("file:", ignoreCase = true) ||
+                it.startsWith("/")
+        }
+        if (cleanThumb != null) {
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(width = 40.dp, height = 52.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+            ) {
+                AsyncImage(
+                    model = rememberCoverImageRequest(cleanThumb, widthPx = 120, heightPx = 160),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = if (isRead) 0.55f else 1f,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+        } else {
+            Spacer(modifier = Modifier.width(14.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,

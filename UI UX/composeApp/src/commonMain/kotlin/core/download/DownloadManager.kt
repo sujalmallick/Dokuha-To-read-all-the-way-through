@@ -250,6 +250,22 @@ class DownloadManager(
         return downloadStorage.isChapterDownloaded(chapterUrl)
     }
 
+    /**
+     * Returns the first downloaded page URI for [chapterUrl] so chapter lists can display
+     * a real offline thumbnail preview, or `null` when unavailable or unsafe.
+     */
+    fun getChapterThumbnailUrl(chapterUrl: String): String? {
+        val firstPage = runCatching { downloadStorage.getDownloadedPages(chapterUrl)?.firstOrNull() }.getOrNull()
+        val candidate = (firstPage?.imageUrl ?: firstPage?.url)?.trim()
+        val isSupported = !candidate.isNullOrBlank() && (
+            candidate.startsWith("file:", ignoreCase = true) ||
+                candidate.startsWith("/") ||
+                candidate.startsWith("https://", ignoreCase = true) ||
+                candidate.startsWith("http://", ignoreCase = true)
+            )
+        return if (isSupported) candidate else null
+    }
+
     fun getChapterStatus(mangaUrl: String, chapterUrl: String): DownloadStatus? {
         val jobId = makeJobId(mangaUrl, chapterUrl)
         val inQueue = _queue.value.firstOrNull { it.id == jobId || it.chapter.url == chapterUrl }
