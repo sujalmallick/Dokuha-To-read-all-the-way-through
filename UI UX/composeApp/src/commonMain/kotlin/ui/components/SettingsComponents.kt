@@ -118,13 +118,13 @@ val SettingsGroupFill: Color
     @Composable
     @ReadOnlyComposable
     get() = if (LocalGlassTokens.current.isDark) {
-        Color.White.copy(alpha = 0.07f)
+        MaterialTheme.colorScheme.surfaceContainerLow
     } else {
         MaterialTheme.colorScheme.surface
     }
 
 /**
- * Inset grouped container with quiet translucent fill and concentric corner radius.
+ * Inset grouped container with quiet flat Material surface fill and concentric corner radius.
  * Content layer: NO glass.
  */
 @Composable
@@ -152,7 +152,7 @@ fun SettingsGroup(
                 .fillMaxWidth()
                 .clip(SettingsGroupShape)
                 .background(SettingsGroupFill)
-                .border(1.dp, GlassBorder, SettingsGroupShape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), SettingsGroupShape)
         ) {
             content()
         }

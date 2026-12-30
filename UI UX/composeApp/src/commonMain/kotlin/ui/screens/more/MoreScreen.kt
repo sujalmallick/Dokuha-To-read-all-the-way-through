@@ -15,15 +15,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -174,23 +177,14 @@ fun MoreScreenContent(
 ) {
     val scrollState = rememberLazyListState()
     val glassState = sharedGlassState ?: rememberPanelGlassState()
-    val bgGlassState = rememberPanelGlassState()
     val tokens = LocalGlassTokens.current
     ui.glass.BindGlassScrollState(glassState, scrollState)
-    ui.glass.BindGlassScrollState(bgGlassState, scrollState)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Sibling background layer as glass source (never an ancestor of glassSurface)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .glassSource(bgGlassState)
-        )
         LazyColumn(
             state = scrollState,
             modifier = Modifier
@@ -225,7 +219,7 @@ fun MoreScreenContent(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 6.dp)
                 ) {
-                    SettingsGroup(glassState = bgGlassState) {
+                    SettingsGroup {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -293,7 +287,7 @@ fun MoreScreenContent(
                 ) {
                     SectionHeader(text = "Preferences")
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup(glassState = bgGlassState) {
+                        SettingsGroup {
                             SettingsRow.Toggle(
                                 title = "Incognito Mode",
                                 subtitle = "Pauses reading history and chapter progress",
@@ -372,7 +366,7 @@ fun MoreScreenContent(
                 ) {
                     SectionHeader(text = "Data & Connectivity")
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup(glassState = bgGlassState) {
+                        SettingsGroup {
                             SettingsRow.Navigation(
                                 title = "Downloads",
                                 subtitle = "Queue concurrency & storage rules",
@@ -416,7 +410,7 @@ fun MoreScreenContent(
                 ) {
                     SectionHeader(text = "About")
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        SettingsGroup(glassState = bgGlassState) {
+                        SettingsGroup {
                             SettingsRow.Navigation(
                                 title = "About Dokuha",
                                 value = "v1.0.0",
@@ -446,6 +440,15 @@ fun MoreScreenContent(
                 }
             }
         }
+
+        // Status bar scrim so scrolled rows stay legible beneath system clock/battery
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.90f))
+                .align(Alignment.TopCenter)
+        )
 
         // Bottom Navigation Bar
         if (showBottomBar) {

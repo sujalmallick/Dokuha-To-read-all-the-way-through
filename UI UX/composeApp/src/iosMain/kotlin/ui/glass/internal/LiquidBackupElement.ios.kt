@@ -126,13 +126,13 @@ private fun ContentDrawScope.drawLiquidGlassEdgeEffect(shapePath: Path) = clipPa
   val strokeWidth = 1.dp.toPx()
   if (size.minDimension <= 0f) return@clipPath
 
-  // 1. Primary Directional Specular Rim Bevel (Incident lighting from top-left to bottom-right)
+  // 1. Primary Directional Specular Rim Bevel (subtle rim matching DarkGlassTokens)
   val specularBrush = Brush.linearGradient(
     colors = listOf(
-      Color(0xD9FFFFFF), // 85% specular highlight at top-left apex
-      Color(0x33FFFFFF), // 20% transitional rim along sides
-      Color(0x1AFFFFFF), // 10% lower flank
-      Color(0x59FFFFFF)  // 35% ambient ground bounce at bottom-right
+      Color(0x38FFFFFF), // 22% subtle highlight at top-left apex
+      Color(0x1FFFFFFF), // 12% transitional rim along sides
+      Color(0x14FFFFFF), // 8% lower flank
+      Color(0x28FFFFFF)  // 16% ambient ground bounce at bottom-right
     ),
     start = Offset(0f, 0f),
     end = Offset(size.width, size.height),
@@ -149,27 +149,26 @@ private fun ContentDrawScope.drawLiquidGlassEdgeEffect(shapePath: Path) = clipPa
     path = shapePath,
     brush = Brush.verticalGradient(
       colors = listOf(
-        Color(0x26FFFFFF),
+        Color(0x0AFFFFFF),
         Color.Transparent,
       ),
       startY = 0f,
-      endY = size.height * 0.5f,
+      endY = size.height * 0.4f,
     ),
     style = Stroke(width = innerStrokeWidth),
   )
 }
 
 /**
- * Top-down specular glare / curvature sheen simulating light reflecting off polished glass.
+ * Subtle top-down specular sheen matching DarkGlassTokens so glass surfaces avoid a bright-white/dark-bottom split.
  */
 private fun ContentDrawScope.drawLiquidGlassSheen(shapePath: Path) = clipPath(shapePath) {
   if (size.minDimension <= 0f) return@clipPath
-  val sheenHeight = size.height * 0.45f
+  val sheenHeight = size.height * 0.30f
   drawRect(
     brush = Brush.verticalGradient(
       colors = listOf(
-        Color(0x24FFFFFF), // ~14% white glare highlight at top
-        Color(0x08FFFFFF), // ~3% mid sheen
+        Color(0x06FFFFFF), // ~2.4% whisper sheen at top
         Color.Transparent
       ),
       startY = 0f,

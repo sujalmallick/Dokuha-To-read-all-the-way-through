@@ -227,6 +227,7 @@ fun PanelBottomNavBar(
         val tabIconSize = 21.dp * scale
         val searchIconSize = 20.dp * scale
         val labelFontSize = (11f * scale).sp
+        val labelLineHeight = (13f * scale).sp
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(rowGap),
@@ -305,8 +306,7 @@ fun PanelBottomNavBar(
                                                 triggerCounts[tab] = (triggerCounts[tab] ?: 0) + 1
                                                 onTabSelected(tab)
                                             }
-                                        )
-                                        .padding(top = lerp(4.dp, 0.dp, clampedMin) * scale),
+                                        ),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -316,11 +316,11 @@ fun PanelBottomNavBar(
                                         tint = contentColor,
                                         size = tabIconSize
                                     )
-                                    // Spacing lives inside the folded label so it occupies 0.dp when minimized
+                                    Spacer(modifier = Modifier.height(lerp(0.dp, 2.dp, labelOpen) * scale))
+                                    // Full label height so iOS/Android glyph descenders never clip inside the capsule
                                     Box(
                                         modifier = Modifier
                                             .height(lerp(0.dp, 18.dp, labelOpen) * scale)
-                                            .padding(top = lerp(0.dp, 3.dp, labelOpen) * scale)
                                             .alpha(labelAlpha),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -328,6 +328,7 @@ fun PanelBottomNavBar(
                                             text = tab.title,
                                             color = contentColor,
                                             fontSize = labelFontSize,
+                                            lineHeight = labelLineHeight,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             letterSpacing = (-0.2).sp,
                                             textAlign = TextAlign.Center,
