@@ -334,10 +334,7 @@ class DefaultExtensionRepository(
             val match = Regex("""(?:const|let|var)?\s*manifest\s*=\s*(\{[\s\S]*?\})\s*;?""").find(script)
             if (match != null) {
                 val rawStr = match.groupValues[1]
-                val cleanedJson = rawStr
-                    .replace(Regex("""//.*"""), "")
-                    .replace(Regex("""/\*[\s\S]*?\*/"""), "")
-                    .trim()
+                val cleanedJson = stripJsComments(rawStr).trim()
                 val jsonParser = Json {
                     ignoreUnknownKeys = true
                     isLenient = true
@@ -415,3 +412,81 @@ internal data class ManifestJsonDto(
     val iconUrl: String? = null,
     val isNsfw: Boolean = false
 )
+
+/**
+ * Strips `//` line comments and block comments without corrupting URLs or comment-like sequences
+ * inside single- or double-quoted string literals.
+ */
+internal fun stripJsComments(source: String): String {
+    val out = StringBuilder(source.length)
+    var i = 0
+    var inSingle = false
+    var inDouble = false
+    var inLineComment = false
+    var inBlockComment = false
+
+    while (i < source.length) {
+        val c = source[i]
+        val next = if (i + 1 < source.length) source[i + 1] else '\u0000'
+        when {
+            inLineComment -> {
+                if (c == '\n') {
+                    inLineComment = false
+                    out.append(c)
+                }
+                i++
+            }
+            inBlockComment -> {
+                if (c == '*' && next == '/') {
+                    inBlockComment = false
+                    i += 2
+                } else {
+                    i++
+                }
+            }
+            inSingle -> {
+                out.append(c)
+                if (c == '\\' && i + 1 < source.length) {
+                    out.append(next)
+                    i += 2
+                } else {
+                    if (c == '\'') inSingle = false
+                    i++
+                }
+            }
+            inDouble -> {
+                out.append(c)
+                if (c == '\\' && i + 1 < source.length) {
+                    out.append(next)
+                    i += 2
+                } else {
+                    if (c == '"') inDouble = false
+                    i++
+                }
+            }
+            c == '/' && next == '/' -> {
+                inLineComment = true
+                i += 2
+            }
+            c == '/' && next == '*' -> {
+                inBlockComment = true
+                i += 2
+            }
+            c == '\'' -> {
+                inSingle = true
+                out.append(c)
+                i++
+            }
+            c == '"' -> {
+                inDouble = true
+                out.append(c)
+                i++
+            }
+            else -> {
+                out.append(c)
+                i++
+            }
+        }
+    }
+    return out.toString()
+}
