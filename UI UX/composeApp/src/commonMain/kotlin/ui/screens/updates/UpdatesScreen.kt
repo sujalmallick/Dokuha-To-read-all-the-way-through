@@ -480,7 +480,7 @@ fun UpdatesScreenContent(
                                             Text(
                                                 text = "${updateErrors.size}",
                                                 color = MaterialTheme.colorScheme.error,
-                                                fontSize = 12.sp,
+                                                style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -542,7 +542,7 @@ fun UpdatesScreenContent(
                                     Text(
                                         text = "Clear",
                                         color = MaterialTheme.colorScheme.error,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -897,7 +897,7 @@ private fun ExpandableComicUpdatesCard(
                     Text(
                         text = manga.title.take(1),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 20.sp,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -917,7 +917,7 @@ private fun ExpandableComicUpdatesCard(
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = "${chapters.size} new chapters · ${chapters.first().name}",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -969,7 +969,7 @@ private fun ExpandableComicUpdatesCard(
                                 )
                                 Text(
                                     text = "Download all (${chapters.size})",
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -991,7 +991,7 @@ private fun ExpandableComicUpdatesCard(
                     ) {
                         Text(
                             text = chapter.name,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -1088,7 +1088,7 @@ private fun UpcomingReleaseCard(
                 Text(
                     text = entry.manga.title.take(1),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 18.sp,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -1130,7 +1130,7 @@ private fun UpcomingReleaseCard(
         ) {
             Text(
                 text = etaLabel,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isOverdue) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
                 maxLines = 1

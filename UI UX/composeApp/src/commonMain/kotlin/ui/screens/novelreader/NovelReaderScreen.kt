@@ -590,7 +590,7 @@ fun NovelReaderScreenContent(
                 Column {
                     Text(
                         text = chapterNumber,
-                        fontSize = 32.sp,
+                        style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
                         color = themeColors.textColor,
                         letterSpacing = (-0.5).sp,
@@ -599,7 +599,7 @@ fun NovelReaderScreenContent(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = chapterTitle,
-                        fontSize = 20.sp,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Medium,
                         color = themeColors.textColor.copy(alpha = 0.75f),
                         fontFamily = fontFamily
@@ -688,7 +688,7 @@ fun NovelReaderScreenContent(
                             )
                             Text(
                                 text = "Loading chapter...",
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = themeColors.textColor.copy(alpha = 0.7f),
                                 fontFamily = fontFamily
                             )
@@ -709,14 +709,14 @@ fun NovelReaderScreenContent(
                         ) {
                             Text(
                                 text = "No chapter content found",
-                                fontSize = 18.sp,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = themeColors.textColor,
                                 fontFamily = fontFamily
                             )
                             Text(
                                 text = "This chapter could not be loaded or is empty.",
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = themeColors.textColor.copy(alpha = 0.6f),
                                 fontFamily = fontFamily
                             )
@@ -734,7 +734,7 @@ fun NovelReaderScreenContent(
                                 ) {
                                     Text(
                                         text = "Retry",
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = themeColors.textColor
                                     )
@@ -758,13 +758,13 @@ fun NovelReaderScreenContent(
                 ) {
                     Text(
                         text = if (parsedParagraphs.isNotEmpty()) "~$readTimeMinutes min read" else "",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = themeColors.textColor.copy(alpha = 0.5f),
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = chapterNumber,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = themeColors.textColor.copy(alpha = 0.5f),
                         fontWeight = FontWeight.Medium
                     )
@@ -807,7 +807,7 @@ fun NovelReaderScreenContent(
             Text(
                 text = chapterTitle,
                 color = themeColors.textColor,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -979,7 +979,7 @@ fun NovelReaderScreenContent(
                 ) {
                     Text(
                         text = "Aa",
-                        fontSize = 14.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = barContent,
                         maxLines = 1,
@@ -1095,7 +1095,7 @@ fun NovelReaderScreenContent(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = if (isListening) "Playing" else "Listen",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isListening) primaryAccent else barContent,
                         maxLines = 1,
@@ -1215,7 +1215,7 @@ fun NovelAudioPlayerBar(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "AUDIO READER",
-                    fontSize = 8.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                     letterSpacing = 0.3.sp,
@@ -1224,7 +1224,7 @@ fun NovelAudioPlayerBar(
                 )
                 Text(
                     text = "Para $currentParagraph / $totalParagraphs",
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     color = Color.White,
                     maxLines = 1,
@@ -1339,7 +1339,7 @@ fun NovelAudioPlayerBar(
                     ) {
                         Text(
                             text = "${speed}x",
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
@@ -1408,7 +1408,7 @@ fun NovelEndOfChapterCard(
         ) {
             Text(
                 text = "Chapter Complete",
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = Color(0xFFCBD5E1),
                 letterSpacing = 1.sp
@@ -1416,7 +1416,7 @@ fun NovelEndOfChapterCard(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "$currentChapterNumber Finished",
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFF8FAFC)
             )
@@ -1445,7 +1445,7 @@ fun NovelEndOfChapterCard(
                     ) {
                         Text(
                             text = "Read Next Chapter",
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
@@ -1461,8 +1461,8 @@ fun NovelEndOfChapterCard(
             } else {
                 Text(
                     text = "You're all caught up!",
-                    fontSize = 14.sp,
-                    color = Color(0xFFCBD5E1)
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ui.theme.SubtextOnDarkScrim
                 )
             }
         }

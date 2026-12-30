@@ -1394,7 +1394,6 @@ fun WebtoonReaderScreenContent(
                 Text(
                     text = chapterTitle,
                     color = barContent,
-                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1550,8 +1549,8 @@ fun WebtoonReaderScreenContent(
                         }
                         Text(
                             text = currentDisplayPageLabel,
-                            color = Color(0xFFCBD5E1),
-                            fontSize = if (readingMode == DefaultReadingMode.WEBTOON) 13.sp else 11.sp,
+                            color = ui.theme.SubtextOnDarkScrim,
+                            style = if (readingMode == DefaultReadingMode.WEBTOON) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1
                         )
@@ -1659,7 +1658,7 @@ private fun ReaderModeSwitcher(
                 ) {
                     Text(
                         text = label,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (isSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.72f)
                     )
@@ -1692,7 +1691,7 @@ fun WebtoonPreviousChapterHeader(
     ) {
         Text(
             text = "Current: $currentChapterTitle",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary
         )
@@ -1704,7 +1703,7 @@ fun WebtoonPreviousChapterHeader(
             } else {
                 "First chapter"
             },
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             color = TextSecondary
         )
@@ -1733,14 +1732,14 @@ fun WebtoonChapterTransitionGap(
     ) {
         Text(
             text = "$currentChapterTitle finished",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = TextSecondary
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Loading next: $nextChapterTitle",
-            fontSize = 14.sp,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary
         )
@@ -1766,7 +1765,7 @@ fun WebtoonEndOfSeriesCard(
     ) {
         Text(
             text = "$chapterTitle finished",
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -1774,14 +1773,14 @@ fun WebtoonEndOfSeriesCard(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "All available chapters read",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = TextSecondary,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
         Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "Back to series",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
@@ -1871,7 +1870,7 @@ fun WebtoonAutoscrollPill(
             ) {
                 Text(
                     text = speedLabel,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = if (isPlaying && !isPausedByTouch) primaryAccent else Color.White
                 )
@@ -1881,7 +1880,7 @@ fun WebtoonAutoscrollPill(
             if (isPausedByTouch) {
                 Text(
                     text = "Paused",
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     color = Color(0xFFFBBF24),
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -1953,7 +1952,7 @@ fun WebtoonEndOfChapterCard(
         ) {
             Text(
                 text = "$chapterTitle Finished",
-                fontSize = 18.sp,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -1962,7 +1961,7 @@ fun WebtoonEndOfChapterCard(
             val nextLabel = if (nextChapterTitle.isNotBlank()) "Up Next: $nextChapterTitle" else "Up Next: Next Chapter"
             Text(
                 text = if (hasNextChapter) nextLabel else "You have caught up to the latest chapter",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Normal,
                 color = TextSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -1991,7 +1990,7 @@ fun WebtoonEndOfChapterCard(
                     ) {
                         Text(
                             text = "Read Next Chapter",
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
