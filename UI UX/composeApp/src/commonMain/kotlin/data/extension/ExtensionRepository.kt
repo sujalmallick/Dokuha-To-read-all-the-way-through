@@ -420,73 +420,50 @@ internal data class ManifestJsonDto(
 internal fun stripJsComments(source: String): String {
     val out = StringBuilder(source.length)
     var i = 0
-    var inSingle = false
-    var inDouble = false
-    var inLineComment = false
-    var inBlockComment = false
-
     while (i < source.length) {
         val c = source[i]
-        val next = if (i + 1 < source.length) source[i + 1] else '\u0000'
-        when {
-            inLineComment -> {
-                if (c == '\n') {
-                    inLineComment = false
-                    out.append(c)
-                }
-                i++
-            }
-            inBlockComment -> {
-                if (c == '*' && next == '/') {
-                    inBlockComment = false
-                    i += 2
-                } else {
-                    i++
-                }
-            }
-            inSingle -> {
-                out.append(c)
-                if (c == '\\' && i + 1 < source.length) {
-                    out.append(next)
-                    i += 2
-                } else {
-                    if (c == '\'') inSingle = false
-                    i++
-                }
-            }
-            inDouble -> {
-                out.append(c)
-                if (c == '\\' && i + 1 < source.length) {
-                    out.append(next)
-                    i += 2
-                } else {
-                    if (c == '"') inDouble = false
-                    i++
-                }
-            }
-            c == '/' && next == '/' -> {
-                inLineComment = true
-                i += 2
-            }
-            c == '/' && next == '*' -> {
-                inBlockComment = true
-                i += 2
-            }
-            c == '\'' -> {
-                inSingle = true
-                out.append(c)
-                i++
-            }
-            c == '"' -> {
-                inDouble = true
-                out.append(c)
-                i++
-            }
+        val next = source.getOrNull(i + 1) ?: '\u0000'
+        i = when {
+            c == '/' && next == '/' -> skipLineComment(source, i + 2, out)
+            c == '/' && next == '*' -> skipBlockComment(source, i + 2)
+            c == '\'' || c == '"' -> copyQuotedLiteral(source, i, c, out)
             else -> {
                 out.append(c)
-                i++
+                i + 1
             }
         }
     }
     return out.toString()
+}
+
+private fun skipLineComment(source: String, start: Int, out: StringBuilder): Int {
+    val newlineIndex = source.indexOf('\n', startIndex = start)
+    return if (newlineIndex == -1) {
+        source.length
+    } else {
+        out.append('\n')
+        newlineIndex + 1
+    }
+}
+
+private fun skipBlockComment(source: String, start: Int): Int {
+    val closeIndex = source.indexOf("*/", startIndex = start)
+    return if (closeIndex == -1) source.length else closeIndex + 2
+}
+
+private fun copyQuotedLiteral(source: String, start: Int, quote: Char, out: StringBuilder): Int {
+    out.append(quote)
+    var i = start + 1
+    while (i < source.length) {
+        val c = source[i]
+        out.append(c)
+        if (c == '\\' && i + 1 < source.length) {
+            out.append(source[i + 1])
+            i += 2
+        } else {
+            i++
+            if (c == quote) break
+        }
+    }
+    return i
 }
