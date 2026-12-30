@@ -334,10 +334,7 @@ class DefaultExtensionRepository(
             val match = Regex("""(?:const|let|var)?\s*manifest\s*=\s*(\{[\s\S]*?\})\s*;?""").find(script)
             if (match != null) {
                 val rawStr = match.groupValues[1]
-                val cleanedJson = rawStr
-                    .replace(Regex("""//.*"""), "")
-                    .replace(Regex("""/\*[\s\S]*?\*/"""), "")
-                    .trim()
+                val cleanedJson = stripJsComments(rawStr).trim()
                 val jsonParser = Json {
                     ignoreUnknownKeys = true
                     isLenient = true
@@ -415,3 +412,58 @@ internal data class ManifestJsonDto(
     val iconUrl: String? = null,
     val isNsfw: Boolean = false
 )
+
+/**
+ * Strips `//` line comments and block comments without corrupting URLs or comment-like sequences
+ * inside single- or double-quoted string literals.
+ */
+internal fun stripJsComments(source: String): String {
+    val out = StringBuilder(source.length)
+    var i = 0
+    while (i < source.length) {
+        val c = source[i]
+        val next = source.getOrNull(i + 1) ?: '\u0000'
+        i = when {
+            c == '/' && next == '/' -> skipLineComment(source, i + 2, out)
+            c == '/' && next == '*' -> skipBlockComment(source, i + 2)
+            c == '\'' || c == '"' -> copyQuotedLiteral(source, i, c, out)
+            else -> {
+                out.append(c)
+                i + 1
+            }
+        }
+    }
+    return out.toString()
+}
+
+private fun skipLineComment(source: String, start: Int, out: StringBuilder): Int {
+    val newlineIndex = source.indexOf('\n', startIndex = start)
+    return if (newlineIndex == -1) {
+        source.length
+    } else {
+        out.append('\n')
+        newlineIndex + 1
+    }
+}
+
+private fun skipBlockComment(source: String, start: Int): Int {
+    val closeIndex = source.indexOf("*/", startIndex = start)
+    return if (closeIndex == -1) source.length else closeIndex + 2
+}
+
+private fun copyQuotedLiteral(source: String, start: Int, quote: Char, out: StringBuilder): Int {
+    out.append(quote)
+    var i = start + 1
+    while (i < source.length) {
+        val c = source[i]
+        out.append(c)
+        if (c == '\\' && i + 1 < source.length) {
+            out.append(source[i + 1])
+            i += 2
+        } else {
+            i++
+            if (c == quote) break
+        }
+    }
+    return i
+}

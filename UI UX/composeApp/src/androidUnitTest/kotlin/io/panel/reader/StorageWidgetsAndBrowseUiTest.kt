@@ -160,8 +160,9 @@ class StorageWidgetsAndBrowseUiTest {
         }
 
         composeTestRule.onNode(hasScrollAction())
-            .performScrollToNode(hasText("No trending titles available from installed sources"))
+            .performScrollToNode(hasText("No trending titles available from installed sources right now."))
         composeTestRule.onNodeWithText("Trending Now").assertIsDisplayed()
-        composeTestRule.onNodeWithText("No trending titles available from installed sources").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No trending titles yet").assertIsDisplayed()
+        composeTestRule.onNodeWithText("No trending titles available from installed sources right now.").assertIsDisplayed()
     }
 }

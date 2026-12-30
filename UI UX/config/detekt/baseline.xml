@@ -64,7 +64,6 @@
     <ID>ReturnCount:CloudflareChallengeHeuristics.kt$CloudflareChallengeHeuristics$fun cookieMatchesTargetHost(cookieDomain: String, targetHost: String): Boolean</ID>
     <ID>ReturnCount:CloudflareChallengeHeuristics.kt$CloudflareChallengeHeuristics$fun extractValidatedHttpHost(url: String): String?</ID>
     <ID>ReturnCount:CloudflareChallengeHeuristics.kt$CloudflareChallengeHeuristics$private fun isPrivateOrLocalHost(host: String): Boolean</ID>
-    <ID>ReturnCount:CommonComponents.kt$internal fun computeStorageDonutSweeps( totalGb: Float, mangaMb: Float, manhwaMb: Float, novelsMb: Float, othersMb: Float = 0f ): StorageDonutSweeps</ID>
     <ID>ReturnCount:CoreBackedDownloadManager.kt$CoreBackedDownloadManager$override fun getChapterStatus(mangaUrl: String, chapterUrl: String): DownloadStatus?</ID>
     <ID>ReturnCount:CoreBackedDownloadManager.kt$CoreBackedDownloadManager$private fun loadPersistedCompleted(): List&lt;DownloadJob&gt;</ID>
     <ID>ReturnCount:CoreBackedDownloadManager.kt$CoreBackedDownloadManager$private fun loadPersistedTrackedBytes(): Map&lt;String, Pair&lt;Boolean, Long&gt;&gt;</ID>
@@ -148,13 +147,13 @@
     <ID>UnusedParameter:ReaderSettingsComponents.kt$glassState: PanelGlassState</ID>
     <ID>UnusedParameter:ReaderSettingsScreen.kt$onTabSelected: (PanelTab) -&gt; Unit = {}</ID>
     <ID>UnusedParameter:SampleExtensions.kt$SampleExtensions$id: String</ID>
-    <ID>UnusedParameter:SettingsSubScreens.kt$novelFont: NovelFont</ID>
+    <ID>UnusedParameter:GlobalReaderSettingsScreen.kt$novelFont: NovelFont</ID>
     <ID>UnusedParameter:TitleDetailsScreen.kt$onDownloadAll: () -&gt; Unit = {}</ID>
     <ID>UnusedParameter:TitleDetailsScreen.kt$onDownloadChapter: (SourceChapter) -&gt; Unit = {}</ID>
     <ID>UnusedParameter:UpdatesScreen.kt$gradientIndex: Int</ID>
-    <ID>UnusedParameter:WebtoonReaderScreen.kt$glassState: PanelGlassState</ID>
+    <ID>UnusedParameter:WebtoonReaderOverlays.kt$glassState: PanelGlassState</ID>
     <ID>UnusedParameter:WebtoonReaderScreen.kt$isOfflineCached: Boolean = false</ID>
-    <ID>UnusedParameter:WebtoonReaderScreen.kt$totalSlices: Int</ID>
+    <ID>UnusedParameter:WebtoonReaderOverlays.kt$totalSlices: Int</ID>
     <ID>UnusedPrivateMember:DownloadManager.kt$DownloadManager$private fun generatePlaceholderImageBytes(): ByteArray</ID>
     <ID>UnusedPrivateMember:WebtoonReaderScreen.kt$@Composable private fun ReaderModeSwitcher( currentMode: DefaultReadingMode, onSelectMode: (DefaultReadingMode) -&gt; Unit, glassState: PanelGlassState, modifier: Modifier = Modifier, isDualSpread: Boolean = false )</ID>
     <ID>UnusedPrivateProperty:BrowseFilterSheet.kt$val statusLabels = listOf("All", "Ongoing", "Completed")</ID>

@@ -482,24 +482,34 @@ fun SourceDetailScreenContent(
                 }
             }
 
-            // Manga Grid Items & Infinite Scroll States
-            if (isInitialLoading) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    ui.components.PanelSkeletonCard(
-                        rowCount = 4,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+            // Manga Grid Items & Infinite Scroll States (driven by exhaustive UiState)
+            when (
+                val catalogState = core.util.listToUiState(
+                    isLoading = isInitialLoading,
+                    errorMessage = loadError,
+                    items = mangaItems
+                )
+            ) {
+                is core.util.UiState.Loading -> {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        ui.components.PanelSkeletonCard(
+                            rowCount = 4,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
                 }
-            } else if (mangaItems.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    if (loadError != null) {
+                is core.util.UiState.Error -> {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         ui.components.PanelErrorState(
                             title = "Failed to load titles",
-                            message = loadError,
+                            message = catalogState.message,
                             onRetry = { refreshTrigger++ },
                             modifier = Modifier.padding(vertical = 16.dp)
                         )
-                    } else {
+                    }
+                }
+                is core.util.UiState.Empty -> {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
                         ui.components.PanelEmptyState(
                             icon = Icons.Default.Search,
                             title = "No titles found",
@@ -508,19 +518,19 @@ fun SourceDetailScreenContent(
                         )
                     }
                 }
-            } else {
-                itemsIndexed(
-                    items = mangaItems,
-                    key = { _, manga -> manga.url }
-                ) { index, manga ->
-                    MangaCoverCard(
-                        title = manga.title,
-                        subtitle = manga.genres.firstOrNull() ?: (if (manga.isNovel) "Novel" else "Manga"),
-                        gradientIndex = index,
-                        thumbnailUrl = manga.thumbnailUrl,
-                        onClick = { onOpenManga(manga) }
-                    )
-                }
+                is core.util.UiState.Content -> {
+                    itemsIndexed(
+                        items = catalogState.data,
+                        key = { _, manga -> manga.url }
+                    ) { index, manga ->
+                        MangaCoverCard(
+                            title = manga.title,
+                            subtitle = manga.genres.firstOrNull() ?: (if (manga.isNovel) "Novel" else "Manga"),
+                            gradientIndex = index,
+                            thumbnailUrl = manga.thumbnailUrl,
+                            onClick = { onOpenManga(manga) }
+                        )
+                    }
 
                 // Loading More Indicator
                 if (isLoadingMore) {
@@ -614,6 +624,7 @@ fun SourceDetailScreenContent(
                 }
             }
         }
+    }
 
         // Sibling Overlay: Filter Bottom Sheet
         BrowseFilterBottomSheet(

@@ -42,7 +42,6 @@ import core.logging.launchSafe
 import core.platform.PlatformBackHandler
 import ui.theme.BadgeRed
 import ui.glass.GlassQualitySetting
-import ui.theme.LocalGlassTokens
 import kotlin.math.roundToInt
 import ui.theme.GlassBorder
 import ui.theme.TextMuted
@@ -155,7 +154,6 @@ class LibrarySettingsScreen : Screen {
         var isIntervalSheetVisible by rememberSaveable { mutableStateOf(false) }
         var isDefaultCategorySheetVisible by rememberSaveable { mutableStateOf(false) }
         val scrollState = rememberLazyListState()
-        val tokens = LocalGlassTokens.current
 
         PlatformBackHandler(enabled = isIntervalSheetVisible) {
             isIntervalSheetVisible = false

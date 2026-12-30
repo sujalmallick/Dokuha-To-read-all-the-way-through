@@ -37,14 +37,16 @@ import ui.theme.LocalGlassTokens
 internal fun extractHttpOrigin(rawUrl: String?): String? {
     val trimmed = rawUrl?.trim().orEmpty()
     val schemeEnd = trimmed.indexOf("://")
-    if (schemeEnd <= 0) return null
-    val scheme = trimmed.substring(0, schemeEnd).lowercase()
-    if (scheme != "http" && scheme != "https") return null
-    val host = trimmed.substring(schemeEnd + 3)
-        .substringBefore('/')
-        .substringBefore('?')
-        .substringBefore('#')
-        .trim()
+    val scheme = if (schemeEnd > 0) trimmed.substring(0, schemeEnd).lowercase() else ""
+    val host = if (scheme == "http" || scheme == "https") {
+        trimmed.substring(schemeEnd + 3)
+            .substringBefore('/')
+            .substringBefore('?')
+            .substringBefore('#')
+            .trim()
+    } else {
+        ""
+    }
     return if (host.isNotBlank() && host.none { it.isWhitespace() || it == '@' }) {
         "$scheme://$host"
     } else {

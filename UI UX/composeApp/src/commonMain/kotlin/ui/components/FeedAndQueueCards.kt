@@ -791,9 +791,6 @@ internal fun computeStorageDonutSweeps(
     novelsMb: Float,
     othersMb: Float = 0f
 ): StorageDonutSweeps {
-    if (!totalGb.isFinite() || totalGb <= 0f) {
-        return StorageDonutSweeps(mangaSweep = 0f, manhwaSweep = 0f, novelsSweep = 0f, othersSweep = 0f)
-    }
     val totalMb = totalGb * 1024f
     if (!totalMb.isFinite() || totalMb <= 0f) {
         return StorageDonutSweeps(mangaSweep = 0f, manhwaSweep = 0f, novelsSweep = 0f, othersSweep = 0f)
@@ -807,20 +804,12 @@ internal fun computeStorageDonutSweeps(
     val rawNovels = sweep(novelsMb, 40f)
     val rawOthers = sweep(othersMb, 80f)
     val totalSweep = rawManga + rawManhwa + rawNovels + rawOthers
-    if (totalSweep > 360f && totalSweep.isFinite()) {
-        val scale = 360f / totalSweep
-        return StorageDonutSweeps(
-            mangaSweep = rawManga * scale,
-            manhwaSweep = rawManhwa * scale,
-            novelsSweep = rawNovels * scale,
-            othersSweep = rawOthers * scale
-        )
-    }
+    val scale = if (totalSweep > 360f && totalSweep.isFinite()) 360f / totalSweep else 1f
     return StorageDonutSweeps(
-        mangaSweep = rawManga,
-        manhwaSweep = rawManhwa,
-        novelsSweep = rawNovels,
-        othersSweep = rawOthers
+        mangaSweep = rawManga * scale,
+        manhwaSweep = rawManhwa * scale,
+        novelsSweep = rawNovels * scale,
+        othersSweep = rawOthers * scale
     )
 }
 @Composable
