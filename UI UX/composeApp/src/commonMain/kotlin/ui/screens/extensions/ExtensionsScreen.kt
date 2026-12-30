@@ -85,13 +85,7 @@ import core.extensions.isNewerVersion
 import core.extensions.js.JsExtensionManifest
 import core.extensions.model.ExtensionEcosystem
 import core.extensions.resolveExtensionIconUrl
-import core.extensions.js.CloudflareChallengeHeuristics
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
-import coil3.request.ImageRequest
-import coil3.request.crossfade
+import ui.components.PanelSourceAvatar
 import data.extension.DefaultExtensionRepository
 import data.extension.ExtensionItem
 import data.extension.ExtensionRepository
@@ -504,7 +498,7 @@ fun ExtensionsScreenContent(
                             Text(
                                 text = "Extension restore warning: $initError",
                                 color = MaterialTheme.colorScheme.error,
-                                fontSize = 12.sp
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
                     }
@@ -566,7 +560,7 @@ fun ExtensionsScreenContent(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Sideload",
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -596,7 +590,7 @@ fun ExtensionsScreenContent(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Repo",
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -653,7 +647,7 @@ fun ExtensionsScreenContent(
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
@@ -703,7 +697,7 @@ fun ExtensionsScreenContent(
                             ) {
                                 Text(
                                     text = lang,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -813,20 +807,16 @@ fun ExtensionsScreenContent(
                         }
                         }
                     } else {
-                        Box(
+                        ui.components.PanelEmptyState(
+                            icon = Icons.Default.Search,
+                            title = if (searchQuery.isNotEmpty()) "No matching extensions"
+                            else "No extensions here",
+                            message = if (searchQuery.isNotEmpty()) "No extensions match \"$searchQuery\"."
+                            else "Try switching tabs or adding a repository.",
                             modifier = Modifier
                                 .widthIn(max = 720.dp)
-                                .fillMaxWidth()
-                                .padding(vertical = 40.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (searchQuery.isNotEmpty()) "No extensions match \"$searchQuery\""
-                                else "No extensions found in this section",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                                .padding(vertical = 24.dp)
+                        )
                     }
                 }
             } else {
@@ -1000,63 +990,16 @@ private fun ExtensionCardItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Extension icon avatar in liquid glass frame
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    brandColor.copy(alpha = 0.22f),
-                                    brandColor.copy(alpha = 0.08f)
-                                )
-                            )
-                        )
-                        .border(
-                            1.dp,
-                            Brush.verticalGradient(
-                                listOf(
-                                    LocalGlassTokens.current.borderHighlightTopLeft,
-                                    brandColor.copy(alpha = 0.30f)
-                                )
-                            ),
-                            RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = extension.name.take(2).uppercase(),
-                        color = brandColor,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val resolvedIcon = extension.iconUrl
-                    if (!resolvedIcon.isNullOrBlank()) {
-                        val context = LocalPlatformContext.current
-                        val refererBase = extension.sources.firstOrNull()?.baseUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
-                        val iconRequest = remember(context, resolvedIcon, refererBase) {
-                            ImageRequest.Builder(context)
-                                .data(resolvedIcon)
-                                .crossfade(true)
-                                .apply {
-                                    val headers = NetworkHeaders.Builder().apply {
-                                        add("User-Agent", CloudflareChallengeHeuristics.defaultReaderUserAgent())
-                                        if (refererBase != null) {
-                                            add("Referer", refererBase)
-                                        }
-                                    }.build()
-                                    httpHeaders(headers)
-                                }
-                                .build()
-                        }
-                        AsyncImage(
-                            model = iconRequest,
-                            contentDescription = "${extension.name} icon",
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
-                }
+                PanelSourceAvatar(
+                    name = extension.name,
+                    iconUrl = extension.iconUrl,
+                    accentColor = brandColor,
+                    baseUrl = extension.sources.firstOrNull()?.baseUrl,
+                    size = 44.dp,
+                    monogramChars = 2,
+                    uppercaseMonogram = true,
+                    useThemeTopBorderHighlight = true
+                )
 
                 Spacer(modifier = Modifier.width(14.dp))
 
@@ -1082,7 +1025,7 @@ private fun ExtensionCardItem(
                         ) {
                             Text(
                                 text = extension.lang,
-                                fontSize = 9.sp,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -1094,8 +1037,7 @@ private fun ExtensionCardItem(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "v${extension.versionName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
@@ -1106,7 +1048,7 @@ private fun ExtensionCardItem(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = "Official",
-                                    tint = Color(0xFF00DC64),
+                                    tint = ui.theme.StatusOngoingGreen,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
@@ -1114,7 +1056,7 @@ private fun ExtensionCardItem(
                                 Icon(
                                     imageVector = Icons.Default.Shield,
                                     contentDescription = "Community",
-                                    tint = Color(0xFF38BDF8),
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
@@ -1122,7 +1064,7 @@ private fun ExtensionCardItem(
                                 Icon(
                                     imageVector = Icons.Default.Security,
                                     contentDescription = "Untrusted",
-                                    tint = Color(0xFFEF4444),
+                                    tint = ui.theme.BadgeRed,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
@@ -1194,7 +1136,7 @@ private fun ExtensionCardActionButtons(
                         Text(
                             text = "Update",
                             color = MaterialTheme.colorScheme.primary,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -1219,7 +1161,7 @@ private fun ExtensionCardActionButtons(
                         Text(
                             text = "Install",
                             color = MaterialTheme.colorScheme.onPrimary,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1236,7 +1178,7 @@ private fun ExtensionCardActionButtons(
                         Text(
                             text = "${(extension.installProgress * 100).toInt()}%",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -1266,7 +1208,7 @@ private fun ExtensionCardActionButtons(
                             Text(
                                 text = "Browse",
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1291,7 +1233,7 @@ private fun ExtensionCardActionButtons(
                     Text(
                         text = "Removing...",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1407,7 +1349,7 @@ private fun RepoVariantRow(
                 Text(
                     text = "Install",
                     color = MaterialTheme.colorScheme.onPrimary,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
             }

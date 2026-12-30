@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -419,7 +420,7 @@ fun BrowseScreenContent(
                             ) {
                                 Text(
                                     text = "Clear All",
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = tokens.destructiveContent
                                 )
@@ -452,7 +453,7 @@ fun BrowseScreenContent(
                                 searchError != null -> "Error"
                                 else -> "${displayedSearchResults.size} titles"
                             },
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary
                         )
                     }
@@ -474,7 +475,7 @@ fun BrowseScreenContent(
                             Text(
                                 text = "Searching sources...",
                                 color = TextSecondary,
-                                fontSize = 13.sp
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     } else if (searchError != null) {
@@ -494,13 +495,13 @@ fun BrowseScreenContent(
                             Text(
                                 text = searchError ?: "Search failed",
                                 color = tokens.destructiveContent,
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
                                 text = "Retry",
                                 color = tokens.textOnGlass,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -530,7 +531,7 @@ fun BrowseScreenContent(
                                     Text(
                                         text = "All (${searchResults.size})",
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else tokens.textOnGlass,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     )
                                 }
@@ -553,7 +554,7 @@ fun BrowseScreenContent(
                                     Text(
                                         text = "$srcName ($count)",
                                         color = if (isSelected) MaterialTheme.colorScheme.onPrimary else tokens.textOnGlass,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -576,14 +577,14 @@ fun BrowseScreenContent(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     text = "No matching stories",
-                                    fontSize = 16.sp,
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "Check spelling or reset filters to see all titles",
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = TextSecondary
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
@@ -656,7 +657,7 @@ fun BrowseScreenContent(
                         ) {
                             Text(
                                 text = "See All",
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -691,13 +692,13 @@ fun BrowseScreenContent(
                                 ) {
                                     Text(
                                         text = "No Sources Installed",
-                                        fontSize = 15.sp,
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = TextPrimary
                                     )
                                     Text(
                                         text = "Tap to browse and install extensions",
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -707,18 +708,11 @@ fun BrowseScreenContent(
                     }
                 } else {
                     items(sources, key = { it.id }) { source ->
-                        val avatarColor = when (source.name) {
-                            "MangaDex" -> Color(0xFFFF6740)
-                            "Comick" -> Color(0xFF60A5FA)
-                            "Asura Scans" -> Color(0xFFA855F7)
-                            else -> Color(0xFF38BDF8)
-                        }
-
                         SourceCard(
                             name = source.name,
                             type = source.type,
                             languages = source.languages,
-                            avatarColor = avatarColor,
+                            avatarColor = MaterialTheme.colorScheme.primary,
                             iconUrl = source.iconUrl,
                             glassState = bgGlassState,
                             onClick = { onOpenSource(source) }
@@ -772,21 +766,11 @@ fun BrowseScreenContent(
                             color = TextPrimary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(tokens.regularTint)
-                                .border(1.dp, GlassBorder, RoundedCornerShape(16.dp))
-                                .padding(20.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No trending titles available from installed sources",
-                                fontSize = 13.sp,
-                                color = TextSecondary
-                            )
-                        }
+                        ui.components.PanelEmptyState(
+                            icon = Icons.Default.Explore,
+                            title = "No trending titles yet",
+                            message = "No trending titles available from installed sources right now."
+                        )
                     }
                 }
             }
@@ -847,7 +831,7 @@ fun FilterTagChip(
         ) {
             Text(
                 text = label,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = tokens.textOnGlass
             )

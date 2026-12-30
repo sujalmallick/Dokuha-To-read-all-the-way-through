@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -489,72 +490,27 @@ fun SourceDetailScreenContent(
             // Manga Grid Items & Infinite Scroll States
             if (isInitialLoading) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 64.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(36.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                strokeWidth = 3.dp
-                            )
-                            Text(
-                                text = "Loading titles...",
-                                fontSize = 13.sp,
-                                color = TextSecondary
-                            )
-                        }
-                    }
+                    ui.components.PanelSkeletonCard(
+                        rowCount = 4,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
                 }
             } else if (mangaItems.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    ui.components.glass.GlassSurface(
-                        shape = RoundedCornerShape(20.dp),
-                        style = ui.components.glass.GlassStyle.CLEAR,
-                        context = ui.glass.GlassSurfaceContext.STANDARD,
-                        glassState = bgGlassState,
-                        isHoveredOrFocused = true,
-                        forcedQuality = ui.glass.GlassQuality.FULL,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 24.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = if (loadError != null) "Failed to load titles" else "No titles found",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimary
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = loadError ?: "Try adjusting your search query or filters",
-                                    fontSize = 13.sp,
-                                    color = TextSecondary
-                                )
-                                if (loadError != null) {
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    GlassButton(
-                                        text = "Retry",
-                                        variant = GlassButtonVariant.GLASS,
-                                        glassState = bgGlassState,
-                                        onClick = { refreshTrigger++ }
-                                    )
-                                }
-                            }
-                        }
+                    if (loadError != null) {
+                        ui.components.PanelErrorState(
+                            title = "Failed to load titles",
+                            message = loadError,
+                            onRetry = { refreshTrigger++ },
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    } else {
+                        ui.components.PanelEmptyState(
+                            icon = Icons.Default.Search,
+                            title = "No titles found",
+                            message = "Try adjusting your search query or filters.",
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
                     }
                 }
             } else {

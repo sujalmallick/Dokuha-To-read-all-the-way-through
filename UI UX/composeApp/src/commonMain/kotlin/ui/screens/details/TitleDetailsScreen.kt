@@ -556,10 +556,9 @@ fun TitleDetailsScreenContent(
                     // Title (tap to search alternate sources globally)
                     Text(
                         text = displayManga.title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = 26.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(
@@ -594,7 +593,7 @@ fun TitleDetailsScreenContent(
                         Text(
                             text = statusText,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
                         if (releasePrediction != null) {
@@ -614,7 +613,7 @@ fun TitleDetailsScreenContent(
                                 Text(
                                     text = "$cadenceLabel · $etaLabel",
                                     color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
                                 )
@@ -628,7 +627,7 @@ fun TitleDetailsScreenContent(
                     Text(
                         text = displayManga.genres.joinToString(" · "),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp
+                        style = MaterialTheme.typography.bodyMedium
                     )
 
                     Spacer(modifier = Modifier.height(20.dp))
@@ -685,7 +684,7 @@ fun TitleDetailsScreenContent(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Recap",
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -775,7 +774,7 @@ fun TitleDetailsScreenContent(
                                 ) {
                                     Text(
                                         text = "First Chapter",
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = primaryColor,
                                         maxLines = 1,
@@ -802,7 +801,7 @@ fun TitleDetailsScreenContent(
                                 ) {
                                     Text(
                                         text = "Last Chapter",
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = primaryColor,
                                         maxLines = 1,
@@ -860,7 +859,7 @@ fun TitleDetailsScreenContent(
                                 Text(
                                     text = if (isDescriptionExpanded) "Show Less" else "More",
                                     color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -1025,7 +1024,7 @@ fun TitleDetailsScreenContent(
                                     Text(
                                         text = mode.label,
                                         color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 12.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                     )
                                 }
@@ -1047,7 +1046,7 @@ fun TitleDetailsScreenContent(
                                 Text(
                                     text = if (sortAscending) "Oldest" else "Newest",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -1120,7 +1119,7 @@ fun TitleDetailsScreenContent(
                                 )
                                 Text(
                                     text = "No chapters found. Tap to reload",
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1546,7 +1545,7 @@ fun AdaptationBridgeCard(
             Column {
                 Text(
                     text = adaptationManga?.title ?: targetType,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -1554,7 +1553,7 @@ fun AdaptationBridgeCard(
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1567,7 +1566,7 @@ fun AdaptationBridgeCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = if (isNovel) "Read Comic" else "Read Novel",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = if (adaptationManga != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1627,7 +1626,7 @@ fun PreviouslyOnBottomSheet(
             ) {
                 Text(
                     text = "RECAP",
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.4.sp
@@ -1643,7 +1642,7 @@ fun PreviouslyOnBottomSheet(
                 ) {
                     Text(
                         text = "Close",
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1654,7 +1653,7 @@ fun PreviouslyOnBottomSheet(
 
             Text(
                 text = "Previously on $mangaTitle",
-                fontSize = 22.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 lineHeight = 28.sp
@@ -1664,7 +1663,7 @@ fun PreviouslyOnBottomSheet(
 
             Text(
                 text = "Left off at $lastReadChapterTitle",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
@@ -1681,7 +1680,7 @@ fun PreviouslyOnBottomSheet(
 
             Text(
                 text = "Pick up right where you paused in $lastReadChapterTitle. Your reading progress and chapter position are synced so you can jump back into the story immediately.",
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                 lineHeight = 23.sp
             )
@@ -1749,7 +1748,7 @@ fun ActionGlassButton(
             Text(
                 text = text,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 maxLines = 2,
@@ -1899,7 +1898,7 @@ private fun TrackModalSheet(
                 ) {
                     Text(
                         text = "Incognito mode is active — tracker changes and sync are paused.",
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -1925,7 +1924,7 @@ private fun TrackModalSheet(
                         Text(
                             text = label,
                             color = if (isSelected) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -1935,7 +1934,7 @@ private fun TrackModalSheet(
             if (activeAccount?.isConnected != true) {
                 Text(
                     text = "Paste your ${if (selectedService == data.profile.TrackerService.ANILIST) "AniList" else "MyAnimeList"} OAuth access token to sync:",
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 androidx.compose.material3.OutlinedTextField(
@@ -1978,7 +1977,7 @@ private fun TrackModalSheet(
             } else {
                 Text(
                     text = "Connected as ${activeAccount.username ?: "User"}",
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -2053,7 +2052,7 @@ private fun TrackModalSheet(
                             Text(
                                 text = result.title,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 14.sp,
+                                style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f),
                                 maxLines = 1,
@@ -2063,7 +2062,7 @@ private fun TrackModalSheet(
                             Text(
                                 text = "Bind",
                                 color = MaterialTheme.colorScheme.primary,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -2071,7 +2070,7 @@ private fun TrackModalSheet(
                 } else {
                     Text(
                         text = binding.remoteTitle,
-                        fontSize = 15.sp,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -2083,7 +2082,7 @@ private fun TrackModalSheet(
                         Text(
                             text = "Chapters: ${binding.lastChapterRead}${binding.totalChapters?.let { " / $it" } ?: ""}",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f)
                         )
                         PanelButton(
@@ -2133,7 +2132,7 @@ private fun TrackModalSheet(
                 Text(
                     text = msg,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp
+                    style = MaterialTheme.typography.labelMedium
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
