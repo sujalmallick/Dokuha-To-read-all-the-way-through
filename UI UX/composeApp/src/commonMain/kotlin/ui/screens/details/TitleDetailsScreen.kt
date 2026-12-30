@@ -51,6 +51,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.LastPage
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
@@ -64,15 +65,23 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FirstPage
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -648,50 +657,63 @@ fun TitleDetailsScreenContent(
                     }
 
                     val ctaButton: @Composable (Modifier) -> Unit = { btnModifier ->
-                        PanelButton(
-                            text = ctaLabel,
-                            icon = Icons.Default.PlayArrow,
-                            variant = if (ctaTargetChapter != null) ButtonVariant.PRIMARY else ButtonVariant.OUTLINE,
+                        Button(
                             onClick = {
                                 if (ctaTargetChapter != null) {
                                     onReadChapter(ctaTargetChapter)
                                 }
                             },
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            enabled = ctaTargetChapter != null,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                             modifier = btnModifier.heightIn(min = 50.dp)
-                        )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = ctaLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     val recapButton: @Composable (Modifier) -> Unit = { btnModifier ->
-                        Box(
-                            modifier = btnModifier
-                                .heightIn(min = 50.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(tokens.clearTint)
-                                .border(1.dp, tokens.borderMid, RoundedCornerShape(12.dp))
-                                .clickable(role = Role.Button) { showCatchUpSheet = true }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center
+                        FilledTonalButton(
+                            onClick = { showCatchUpSheet = true },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            modifier = btnModifier.heightIn(min = 50.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoStories,
-                                    contentDescription = "Catch up",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Recap",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.AutoStories,
+                                contentDescription = "Catch up",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Recap",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
@@ -717,32 +739,30 @@ fun TitleDetailsScreenContent(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Action Row (Add to Library, Download, Track)
+                    // Secondary Material 3 Tonal Action Row (Library, Download, Track)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ActionGlassButton(
                             icon = if (isInLibrary) Icons.Default.Check else Icons.Default.Add,
-                            text = if (isInLibrary) "In Library" else "Add to Library",
+                            text = if (isInLibrary) "In Library" else "Library",
+                            selected = isInLibrary,
                             onClick = onToggleLibrary,
-                            glassState = bgGlassState,
                             modifier = Modifier.weight(1f)
                         )
                         ActionGlassButton(
                             icon = Icons.Default.FileDownload,
                             text = "Download",
                             onClick = { showBatchDownloadSheet = true },
-                            glassState = bgGlassState,
                             modifier = Modifier.weight(1f)
                         )
                         ActionGlassButton(
                             icon = Icons.Default.Bookmarks,
                             text = "Track",
                             onClick = { showTrackSheet = true },
-                            glassState = bgGlassState,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -751,64 +771,61 @@ fun TitleDetailsScreenContent(
                         Spacer(modifier = Modifier.height(10.dp))
                         val firstChapter = chapters.lastOrNull() ?: chapters.first()
                         val latestChapter = chapters.first()
-                        val primaryColor = MaterialTheme.colorScheme.primary
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            GlassSurface(
+                            OutlinedButton(
+                                onClick = { onReadChapter(firstChapter) },
                                 shape = RoundedCornerShape(12.dp),
-                                style = GlassStyle.REGULAR,
-                                glassState = bgGlassState,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button) { onReadChapter(firstChapter) }
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .background(primaryColor.copy(alpha = 0.14f))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "First Chapter",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = primaryColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Default.FirstPage,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "First Chapter",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            GlassSurface(
+                            OutlinedButton(
+                                onClick = { onReadChapter(latestChapter) },
                                 shape = RoundedCornerShape(12.dp),
-                                style = GlassStyle.REGULAR,
-                                glassState = bgGlassState,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button) { onReadChapter(latestChapter) }
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .background(primaryColor.copy(alpha = 0.14f))
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "Last Chapter",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = primaryColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Text(
+                                    text = "Last Chapter",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.LastPage,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -996,62 +1013,75 @@ fun TitleDetailsScreenContent(
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         ChapterFilterMode.entries.forEach { mode ->
                             val selected = chapterFilter == mode
-                            val primaryColor = MaterialTheme.colorScheme.primary
-                            GlassSurface(
-                                shape = CapsuleShape,
-                                style = GlassStyle.REGULAR,
-                                glassState = bgGlassState,
-                                modifier = Modifier
-                                    .heightIn(min = 32.dp)
-                                    .clickable(role = Role.Tab) { chapterFilterName = mode.name }
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(
-                                            if (selected) primaryColor.copy(alpha = 0.22f)
-                                            else Color.Transparent
-                                        )
-                                        .then(
-                                            if (selected) Modifier.border(1.dp, primaryColor, CapsuleShape)
-                                            else Modifier
-                                        )
-                                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
+                            FilterChip(
+                                selected = selected,
+                                onClick = { chapterFilterName = mode.name },
+                                label = {
                                     Text(
                                         text = mode.label,
-                                        color = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1
                                     )
-                                }
-                            }
+                                },
+                                shape = CapsuleShape,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.primary
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                                    borderWidth = 1.dp,
+                                    selectedBorderWidth = 1.dp
+                                )
+                            )
                         }
 
-                        GlassSurface(
-                            shape = CapsuleShape,
-                            style = GlassStyle.REGULAR,
-                            glassState = bgGlassState,
-                            modifier = Modifier
-                                .heightIn(min = 32.dp)
-                                .clickable(role = Role.Button) { sortAscending = !sortAscending }
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
+                        FilterChip(
+                            selected = sortAscending,
+                            onClick = { sortAscending = !sortAscending },
+                            label = {
                                 Text(
                                     text = if (sortAscending) "Oldest" else "Newest",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
                                 )
-                            }
-                        }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.SwapVert,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            shape = CapsuleShape,
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = sortAscending,
+                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                selectedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                borderWidth = 1.dp,
+                                selectedBorderWidth = 1.dp
+                            )
+                        )
                     }
                 }
             }

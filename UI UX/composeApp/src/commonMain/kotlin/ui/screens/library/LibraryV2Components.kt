@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawWithContent
@@ -208,9 +209,11 @@ internal fun LibraryV2HeaderRow(
             }
         }
 
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
 
+        val chipRowState = rememberLazyListState()
         LazyRow(
+            state = chipRowState,
             modifier = Modifier
                 .weight(1f)
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
@@ -218,18 +221,31 @@ internal fun LibraryV2HeaderRow(
                     drawContent()
                     val fadePx = 28.dp.toPx().coerceAtMost(size.width * 0.25f)
                     if (fadePx > 0f) {
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Black, Color.Transparent),
-                                startX = size.width - fadePx,
-                                endX = size.width
-                            ),
-                            blendMode = BlendMode.DstIn
-                        )
+                        if (chipRowState.canScrollBackward) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black),
+                                    startX = 0f,
+                                    endX = fadePx
+                                ),
+                                size = androidx.compose.ui.geometry.Size(fadePx, size.height),
+                                blendMode = BlendMode.DstIn
+                            )
+                        }
+                        if (chipRowState.canScrollForward) {
+                            drawRect(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(Color.Black, Color.Transparent),
+                                    startX = size.width - fadePx,
+                                    endX = size.width
+                                ),
+                                blendMode = BlendMode.DstIn
+                            )
+                        }
                     }
                 },
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(end = 24.dp),
+            contentPadding = PaddingValues(start = 4.dp, end = 24.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items(categories, key = { it }) { catName ->
