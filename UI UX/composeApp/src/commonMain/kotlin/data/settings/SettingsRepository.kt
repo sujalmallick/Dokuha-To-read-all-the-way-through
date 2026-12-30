@@ -116,6 +116,7 @@ interface SettingsRepository {
     val readerColorFilter: StateFlow<ReaderColorFilter>
     val readerPreloadPages: StateFlow<Int>
     val preloadOnlyOnWifi: StateFlow<Boolean>
+    val showChapterTransitionPages: StateFlow<Boolean>
     val readerTapZonesEnabled: StateFlow<Boolean>
     val readerCutoutPadding: StateFlow<Boolean>
     val autoMarkReadOnFinish: StateFlow<Boolean>
@@ -130,7 +131,10 @@ interface SettingsRepository {
     fun setReaderColorFilter(filter: ReaderColorFilter)
     fun setReaderPreloadPages(count: Int)
     fun setPreloadOnlyOnWifi(enabled: Boolean)
+    fun setShowChapterTransitionPages(enabled: Boolean)
     fun setReaderTapZonesEnabled(enabled: Boolean)
+    fun getChapterScrollOffset(chapterUrl: String, expectedPageIndex: Int): Int = 0
+    fun saveChapterScrollOffset(chapterUrl: String, pageIndex: Int, offsetPx: Int) {}
     fun setReaderCutoutPadding(enabled: Boolean)
     fun setAutoMarkReadOnFinish(enabled: Boolean)
 
@@ -297,6 +301,11 @@ class FakeSettingsRepository : SettingsRepository {
     private val _preloadOnlyOnWifi = MutableStateFlow(true)
     override val preloadOnlyOnWifi: StateFlow<Boolean> = _preloadOnlyOnWifi.asStateFlow()
 
+    private val _showChapterTransitionPages = MutableStateFlow(true)
+    override val showChapterTransitionPages: StateFlow<Boolean> = _showChapterTransitionPages.asStateFlow()
+
+    private var chapterScrollOffsets: List<core.reader.SavedChapterOffsetEntry> = emptyList()
+
     private val _readerTapZonesEnabled = MutableStateFlow(true)
     override val readerTapZonesEnabled: StateFlow<Boolean> = _readerTapZonesEnabled.asStateFlow()
 
@@ -344,6 +353,22 @@ class FakeSettingsRepository : SettingsRepository {
 
     override fun setPreloadOnlyOnWifi(enabled: Boolean) {
         _preloadOnlyOnWifi.value = enabled
+    }
+
+    override fun setShowChapterTransitionPages(enabled: Boolean) {
+        _showChapterTransitionPages.value = enabled
+    }
+
+    override fun getChapterScrollOffset(chapterUrl: String, expectedPageIndex: Int): Int =
+        core.reader.ChapterScrollOffsetCodec.getOffsetPx(chapterScrollOffsets, chapterUrl, expectedPageIndex)
+
+    override fun saveChapterScrollOffset(chapterUrl: String, pageIndex: Int, offsetPx: Int) {
+        chapterScrollOffsets = core.reader.ChapterScrollOffsetCodec.put(
+            entries = chapterScrollOffsets,
+            chapterUrl = chapterUrl,
+            pageIndex = pageIndex,
+            offsetPx = offsetPx
+        )
     }
 
     override fun setReaderTapZonesEnabled(enabled: Boolean) {

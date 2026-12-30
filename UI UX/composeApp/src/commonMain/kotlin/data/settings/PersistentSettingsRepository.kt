@@ -43,6 +43,8 @@ class PersistentSettingsRepository(
         private const val KEY_READER_COLOR_FILTER = "setting_reader_color_filter"
         private const val KEY_READER_PRELOAD_PAGES = "setting_reader_preload_pages"
         private const val KEY_PRELOAD_ONLY_ON_WIFI = "setting_preload_only_on_wifi"
+        private const val KEY_SHOW_CHAPTER_TRANSITION_PAGES = "setting_show_chapter_transition_pages"
+        private const val KEY_CHAPTER_SCROLL_OFFSETS = "setting_chapter_scroll_offsets"
         private const val KEY_READER_TAP_ZONES_ENABLED = "setting_reader_tap_zones_enabled"
         private const val KEY_READER_CUTOUT_PADDING = "setting_reader_cutout_padding"
         private const val KEY_AUTO_MARK_READ_ON_FINISH = "setting_auto_mark_read_on_finish"
@@ -241,6 +243,16 @@ class PersistentSettingsRepository(
     )
     override val preloadOnlyOnWifi: StateFlow<Boolean> = _preloadOnlyOnWifi.asStateFlow()
 
+    private val _showChapterTransitionPages = MutableStateFlow(
+        storage.getBoolean(KEY_SHOW_CHAPTER_TRANSITION_PAGES, true)
+    )
+    override val showChapterTransitionPages: StateFlow<Boolean> = _showChapterTransitionPages.asStateFlow()
+
+    private var chapterScrollOffsets: List<core.reader.SavedChapterOffsetEntry> =
+        core.reader.ChapterScrollOffsetCodec.decode(
+            storage.getString(KEY_CHAPTER_SCROLL_OFFSETS, "")
+        )
+
     private val _readerTapZonesEnabled = MutableStateFlow(
         storage.getBoolean(KEY_READER_TAP_ZONES_ENABLED, true)
     )
@@ -307,6 +319,32 @@ class PersistentSettingsRepository(
     override fun setPreloadOnlyOnWifi(enabled: Boolean) {
         _preloadOnlyOnWifi.value = enabled
         storage.putBoolean(KEY_PRELOAD_ONLY_ON_WIFI, enabled)
+    }
+
+    override fun setShowChapterTransitionPages(enabled: Boolean) {
+        _showChapterTransitionPages.value = enabled
+        storage.putBoolean(KEY_SHOW_CHAPTER_TRANSITION_PAGES, enabled)
+    }
+
+    override fun getChapterScrollOffset(chapterUrl: String, expectedPageIndex: Int): Int =
+        core.reader.ChapterScrollOffsetCodec.getOffsetPx(chapterScrollOffsets, chapterUrl, expectedPageIndex)
+
+    override fun saveChapterScrollOffset(chapterUrl: String, pageIndex: Int, offsetPx: Int) {
+        val updated = core.reader.ChapterScrollOffsetCodec.put(
+            entries = chapterScrollOffsets,
+            chapterUrl = chapterUrl,
+            pageIndex = pageIndex,
+            offsetPx = offsetPx
+        )
+        if (updated != chapterScrollOffsets) {
+            chapterScrollOffsets = updated
+            runCatching {
+                storage.putString(
+                    KEY_CHAPTER_SCROLL_OFFSETS,
+                    core.reader.ChapterScrollOffsetCodec.encode(updated)
+                )
+            }
+        }
     }
 
     override fun setReaderTapZonesEnabled(enabled: Boolean) {
@@ -623,6 +661,7 @@ class PersistentSettingsRepository(
     }
 
     override fun clearReadingHistory() {
-        // In-memory reading history stub
+        chapterScrollOffsets = emptyList()
+        storage.putString(KEY_CHAPTER_SCROLL_OFFSETS, "")
     }
 }

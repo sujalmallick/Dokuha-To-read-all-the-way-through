@@ -493,6 +493,8 @@ fun WebtoonReaderScreenContent(
     val autoMarkReadOnFinish by repo.autoMarkReadOnFinish.collectAsState()
     val readerPreloadPages = resolvedSettings.readerPreloadPages
     val preloadOnlyOnWifi = resolvedSettings.preloadOnlyOnWifi
+    val showChapterTransitionPages = resolvedSettings.showChapterTransitionPages
+    val isIncognito by repo.incognitoMode.collectAsState()
     val tapZonesEnabled by repo.readerTapZonesEnabled.collectAsState()
     val cutoutPadding by repo.readerCutoutPadding.collectAsState()
 
@@ -608,7 +610,11 @@ fun WebtoonReaderScreenContent(
             )
         }
 
-        val totalContentCount = if (isDualSpreadActive) spreads.size + 1 else displayPages.size + 1
+        val baseContentCount = if (isDualSpreadActive) spreads.size else displayPages.size
+        val totalContentCount = computePagerPageCount(
+            baseContentCount = baseContentCount,
+            showChapterTransitionPages = showChapterTransitionPages
+        )
         val pagerState = rememberPagerState(pageCount = { totalContentCount })
         var isPageZoomed by remember(chapterUrl, pagerState.currentPage) { mutableStateOf(false) }
 
@@ -624,18 +630,31 @@ fun WebtoonReaderScreenContent(
             if (shouldResetReaderScroll(previousChapterUrl, chapterUrl)) {
                 previousChapterUrl = chapterUrl
                 val targetIdx = if (startAtEndOnLoad) displayPages.lastIndex else resumedIndex
+                val persistedOffset = if (!isIncognito && !startAtEndOnLoad && readingMode == DefaultReadingMode.WEBTOON) {
+                    repo.getChapterScrollOffset(chapterUrl, targetIdx)
+                } else {
+                    0
+                }
                 savedPageIndex = targetIdx
-                savedScrollOffset = 0
+                savedScrollOffset = persistedOffset
                 hasRestoredSavedPosition = true
                 // Index 0 in WEBTOON LazyColumn is WebtoonPreviousChapterHeader; pages start at 1.
-                listState.scrollToItem(targetIdx + 1)
+                listState.scrollToItem(targetIdx + 1, persistedOffset)
                 pagerState.scrollToPage(
                     if (isDualSpreadActive && startAtEndOnLoad) (spreads.size - 1).coerceAtLeast(0) else targetIdx
                 )
             } else if (!hasRestoredSavedPosition) {
                 val targetIndex = maxOf(savedPageIndex, resumedIndex).coerceIn(0, displayPages.lastIndex)
-                if (targetIndex > 0 || savedScrollOffset > 0) {
-                    listState.scrollToItem(targetIndex + 1, savedScrollOffset.coerceAtLeast(0))
+                val persistedOffset = if (savedScrollOffset > 0) {
+                    savedScrollOffset
+                } else if (!isIncognito && readingMode == DefaultReadingMode.WEBTOON) {
+                    repo.getChapterScrollOffset(chapterUrl, targetIndex)
+                } else {
+                    0
+                }
+                savedScrollOffset = persistedOffset
+                if (targetIndex > 0 || persistedOffset > 0) {
+                    listState.scrollToItem(targetIndex + 1, persistedOffset.coerceAtLeast(0))
                     pagerState.scrollToPage(targetIndex)
                 } else {
                     listState.scrollToItem(1)
@@ -650,15 +669,31 @@ fun WebtoonReaderScreenContent(
             readingMode,
             listState.firstVisibleItemIndex,
             listState.firstVisibleItemScrollOffset,
-            pagerState.currentPage
+            pagerState.currentPage,
+            isIncognito
         ) {
             if (hasRestoredSavedPosition && displayPages.isNotEmpty()) {
                 if (readingMode == DefaultReadingMode.WEBTOON) {
-                    savedPageIndex = (listState.firstVisibleItemIndex - 1).coerceIn(0, displayPages.lastIndex)
-                    savedScrollOffset = listState.firstVisibleItemScrollOffset.coerceAtLeast(0)
+                    val pageIdx = (listState.firstVisibleItemIndex - 1).coerceIn(0, displayPages.lastIndex)
+                    val offsetPx = listState.firstVisibleItemScrollOffset.coerceAtLeast(0)
+                    savedPageIndex = pageIdx
+                    savedScrollOffset = offsetPx
+                    if (!isIncognito) {
+                        kotlinx.coroutines.delay(400L)
+                        repo.saveChapterScrollOffset(chapterUrl, pageIdx, offsetPx)
+                    }
                 } else {
                     savedPageIndex = pagerState.currentPage.coerceIn(0, displayPages.lastIndex)
                     savedScrollOffset = 0
+                }
+            }
+        }
+
+        DisposableEffect(chapterUrl, readingMode, isIncognito) {
+            onDispose {
+                val canSaveOffset = !isIncognito && readingMode == DefaultReadingMode.WEBTOON
+                if (hasRestoredSavedPosition && displayPages.isNotEmpty() && canSaveOffset) {
+                    repo.saveChapterScrollOffset(chapterUrl, savedPageIndex, savedScrollOffset)
                 }
             }
         }
@@ -922,9 +957,18 @@ fun WebtoonReaderScreenContent(
                     val target = (listState.firstVisibleItemIndex + 1).coerceAtMost(displayPages.size)
                     listState.animateScrollToItem(target)
                 } else {
-                    val maxLimit = if (isDualSpreadActive) spreads.size else displayPages.size
-                    val nextPage = (pagerState.currentPage + 1).coerceAtMost(maxLimit)
-                    pagerState.animateScrollToPage(nextPage)
+                    when (
+                        val action = resolvePagedNextAction(
+                            currentPage = pagerState.currentPage,
+                            baseContentCount = baseContentCount,
+                            showChapterTransitionPages = showChapterTransitionPages,
+                            hasNextChapter = hasNextChapter
+                        )
+                    ) {
+                        is PagedNextAction.ScrollToPage -> pagerState.animateScrollToPage(action.pageIndex)
+                        PagedNextAction.AdvanceChapter -> safeNextChapter()
+                        PagedNextAction.None -> Unit
+                    }
                 }
             }
         }
