@@ -71,6 +71,8 @@ import panelreader.composeapp.generated.resources.reader_global_settings_section
 import panelreader.composeapp.generated.resources.reader_preload_wifi_only_subtitle
 import panelreader.composeapp.generated.resources.reader_preload_wifi_only_title
 import panelreader.composeapp.generated.resources.reader_settings_title
+import panelreader.composeapp.generated.resources.reader_transition_pages_subtitle
+import panelreader.composeapp.generated.resources.reader_transition_pages_title
 import ui.components.AdaptiveReaderOptionSelector
 import ui.components.PanelCircleIconButton
 import ui.components.PanelSlider
@@ -172,6 +174,7 @@ fun ReaderSettingsSheetCard(
     val volumeKeyNavigation = resolved.volumeKeyNavigation
     val readerPreloadPages = resolved.readerPreloadPages
     val preloadOnlyOnWifi = resolved.preloadOnlyOnWifi
+    val showChapterTransitionPages = resolved.showChapterTransitionPages
 
     val isTitleScope = titleKey != null && scope == ReaderSettingsScope.THIS_TITLE
 
@@ -576,6 +579,35 @@ fun ReaderSettingsSheetCard(
                 PanelSwitch(
                     checked = preloadOnlyOnWifi,
                     onCheckedChange = { repo.setPreloadOnlyOnWifi(it) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Show Chapter Transition Pages Toggle Switch (Global)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = stringResource(Res.string.reader_transition_pages_title),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(Res.string.reader_transition_pages_subtitle),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                PanelSwitch(
+                    checked = showChapterTransitionPages,
+                    onCheckedChange = { repo.setShowChapterTransitionPages(it) }
                 )
             }
 

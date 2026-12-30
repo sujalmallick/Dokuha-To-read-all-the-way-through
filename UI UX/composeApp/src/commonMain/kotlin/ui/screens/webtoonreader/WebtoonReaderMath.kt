@@ -205,6 +205,35 @@ internal fun isReaderChapterFinished(
     }
 }
 
+internal sealed interface PagedNextAction {
+    data class ScrollToPage(val pageIndex: Int) : PagedNextAction
+    data object AdvanceChapter : PagedNextAction
+    data object None : PagedNextAction
+}
+
+internal fun computePagerPageCount(
+    baseContentCount: Int,
+    showChapterTransitionPages: Boolean
+): Int {
+    val safeBase = baseContentCount.coerceAtLeast(0)
+    return if (showChapterTransitionPages) safeBase + 1 else safeBase
+}
+
+internal fun resolvePagedNextAction(
+    currentPage: Int,
+    baseContentCount: Int,
+    showChapterTransitionPages: Boolean,
+    hasNextChapter: Boolean
+): PagedNextAction {
+    val safeBase = baseContentCount.coerceAtLeast(0)
+    val maxPageIndex = if (showChapterTransitionPages) safeBase else (safeBase - 1).coerceAtLeast(0)
+    return when {
+        currentPage < maxPageIndex -> PagedNextAction.ScrollToPage(currentPage + 1)
+        !showChapterTransitionPages && hasNextChapter -> PagedNextAction.AdvanceChapter
+        else -> PagedNextAction.None
+    }
+}
+
 internal fun shouldResetReaderScroll(
     previousChapterUrl: String,
     currentChapterUrl: String

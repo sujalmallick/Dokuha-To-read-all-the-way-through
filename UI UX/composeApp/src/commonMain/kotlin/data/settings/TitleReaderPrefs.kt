@@ -61,6 +61,7 @@ data class ResolvedReaderSettings(
     val keepScreenOn: Boolean,
     val readerPreloadPages: Int,
     val preloadOnlyOnWifi: Boolean = true,
+    val showChapterTransitionPages: Boolean = true,
     val autoDownloadNextChapter: Boolean,
     val volumeKeyNavigation: Boolean,
     val isReadingModeCustom: Boolean = false,
@@ -129,6 +130,7 @@ fun resolveReaderSettings(
         keepScreenOn = global.keepScreenOn.value,
         readerPreloadPages = global.readerPreloadPages.value.coerceIn(0, 20),
         preloadOnlyOnWifi = global.preloadOnlyOnWifi.value,
+        showChapterTransitionPages = global.showChapterTransitionPages.value,
         autoDownloadNextChapter = global.autoDownloadNextChapter.value,
         volumeKeyNavigation = global.volumeKeyNavigation.value,
         isReadingModeCustom = sanitizedOverride?.readingMode != null,
@@ -164,7 +166,12 @@ fun observeResolvedMangaSettings(
         global.volumeKeyNavigation
     ) { _, _, _, _, _ -> Unit }
 
-    return combine(mangaGlobalFlow, deviceGlobalFlow, global.preloadOnlyOnWifi, overrideFlow) { _, _, _, override ->
+    val readerFlagsFlow = combine(
+        global.preloadOnlyOnWifi,
+        global.showChapterTransitionPages
+    ) { _, _ -> Unit }
+
+    return combine(mangaGlobalFlow, deviceGlobalFlow, readerFlagsFlow, overrideFlow) { _, _, _, override ->
         resolveReaderSettings(titleKey, global, override)
     }
 }
