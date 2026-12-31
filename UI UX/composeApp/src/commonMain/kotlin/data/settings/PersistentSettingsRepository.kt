@@ -60,6 +60,7 @@ class PersistentSettingsRepository(
         private const val KEY_UPDATE_INTERVAL = "setting_update_interval"
         private const val KEY_INCOGNITO_MODE = "setting_incognito_mode"
         private const val KEY_DETAIL_FAB_ON_LEFT = "setting_detail_fab_on_left"
+        private const val KEY_SHOW_CHAPTER_THUMBNAILS = "setting_show_chapter_thumbnails"
 
         private const val KEY_DOWNLOAD_WIFI_ONLY = "setting_download_wifi_only"
         private const val KEY_DELETE_AFTER_READING = "setting_delete_after_reading"
@@ -442,6 +443,11 @@ class PersistentSettingsRepository(
     )
     override val detailFabOnLeft: StateFlow<Boolean> = _detailFabOnLeft.asStateFlow()
 
+    private val _showChapterThumbnails = MutableStateFlow(
+        storage.getBoolean(KEY_SHOW_CHAPTER_THUMBNAILS, true)
+    )
+    override val showChapterThumbnails: StateFlow<Boolean> = _showChapterThumbnails.asStateFlow()
+
     override fun setDefaultCategory(category: String) {
         _defaultCategory.value = category
         storage.putString(KEY_DEFAULT_CATEGORY, category)
@@ -470,6 +476,11 @@ class PersistentSettingsRepository(
     override fun setDetailFabOnLeft(enabled: Boolean) {
         _detailFabOnLeft.value = enabled
         storage.putBoolean(KEY_DETAIL_FAB_ON_LEFT, enabled)
+    }
+
+    override fun setShowChapterThumbnails(enabled: Boolean) {
+        _showChapterThumbnails.value = enabled
+        storage.putBoolean(KEY_SHOW_CHAPTER_THUMBNAILS, enabled)
     }
 
     // Downloads

@@ -609,38 +609,72 @@ fun WebtoonPanelSlice(
             }
         } else {
             var isImageLoaded by remember(imageUrl, retryKey) { mutableStateOf(false) }
-            val imageRequest = remember(imageUrl, page?.headers, retryKey, defaultUa, cropBorders, cropVerticalBorders) {
-                buildReaderImageRequest(
-                    context = platformContext,
-                    imageUrl = imageUrl,
-                    headers = page?.headers,
-                    defaultUserAgent = defaultUa,
-                    cropBorders = cropBorders,
-                    cropVerticalBorders = cropVerticalBorders
-                )
+            var loadedTallImage by remember(imageUrl, retryKey, cropBorders) { mutableStateOf<coil3.Image?>(null) }
+            var slicedTiles by remember(imageUrl, retryKey, cropBorders) {
+                mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList())
             }
-            AsyncImage(
-                model = imageRequest,
-                contentDescription = "Slice ${sliceIndex + 1}",
-                contentScale = ContentScale.FillWidth,
-                colorFilter = appliedFilter,
-                modifier = modifier
-                    .fillMaxWidth()
-                    .then(if (!isImageLoaded) Modifier.heightIn(min = 460.dp) else Modifier),
-                onState = { state ->
-                    when (state) {
-                        is coil3.compose.AsyncImagePainter.State.Error -> {
-                            isImageLoaded = false
-                            loadError = formatImageLoadError(imageUrl, state.result.throwable.message)
-                        }
-                        is coil3.compose.AsyncImagePainter.State.Success -> {
-                            isImageLoaded = true
-                            loadError = null
-                        }
-                        else -> {}
+            LaunchedEffect(loadedTallImage) {
+                val img = loadedTallImage ?: return@LaunchedEffect
+                val tiles = withContext(Dispatchers.Default) {
+                    sliceTallImageForRender(img)
+                }
+                if (tiles.isNotEmpty()) {
+                    slicedTiles = tiles
+                }
+            }
+
+            if (slicedTiles.isNotEmpty()) {
+                Column(modifier = modifier.fillMaxWidth()) {
+                    slicedTiles.forEachIndexed { tileIdx, tile ->
+                        androidx.compose.foundation.Image(
+                            bitmap = tile,
+                            contentDescription = if (tileIdx == 0) "Slice ${sliceIndex + 1}" else null,
+                            contentScale = ContentScale.FillWidth,
+                            colorFilter = appliedFilter,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
-            )
+            } else {
+                val imageRequest = remember(imageUrl, page?.headers, retryKey, defaultUa, cropBorders, cropVerticalBorders) {
+                    buildReaderImageRequest(
+                        context = platformContext,
+                        imageUrl = imageUrl,
+                        headers = page?.headers,
+                        defaultUserAgent = defaultUa,
+                        cropBorders = cropBorders,
+                        cropVerticalBorders = cropVerticalBorders
+                    )
+                }
+                AsyncImage(
+                    model = imageRequest,
+                    contentDescription = "Slice ${sliceIndex + 1}",
+                    contentScale = ContentScale.FillWidth,
+                    colorFilter = appliedFilter,
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .then(if (!isImageLoaded) Modifier.heightIn(min = 460.dp) else Modifier),
+                    onState = { state ->
+                        when (state) {
+                            is coil3.compose.AsyncImagePainter.State.Error -> {
+                                isImageLoaded = false
+                                loadedTallImage = null
+                                loadError = formatImageLoadError(imageUrl, state.result.throwable.message)
+                            }
+                            is coil3.compose.AsyncImagePainter.State.Success -> {
+                                isImageLoaded = true
+                                loadError = null
+                                val img = state.result.image
+                                val needsSlice = computeTallImageSlices(img.width, img.height).isNotEmpty()
+                                if (needsSlice) {
+                                    loadedTallImage = img
+                                }
+                            }
+                            else -> {}
+                        }
+                    }
+                )
+            }
         }
     } else {
         Canvas(modifier = modifier) {

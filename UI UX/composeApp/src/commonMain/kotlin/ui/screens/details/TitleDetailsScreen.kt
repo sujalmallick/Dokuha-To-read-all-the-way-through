@@ -180,6 +180,7 @@ data class TitleDetailsScreen(
         val settingsRepository: data.settings.SettingsRepository = koinInject()
         val isIncognito by settingsRepository.incognitoMode.collectAsState()
         val detailFabOnLeft by settingsRepository.detailFabOnLeft.collectAsState()
+        val showChapterThumbnails by settingsRepository.showChapterThumbnails.collectAsState()
         val scope = rememberCoroutineScope { AppCoroutineExceptionHandler }
         val snackbarHostState = remember { SnackbarHostState() }
         var lastNavMs by remember { mutableLongStateOf(0L) }
@@ -247,6 +248,7 @@ data class TitleDetailsScreen(
             isFavorite = isFavorite,
             isIncognito = isIncognito,
             detailFabOnLeft = detailFabOnLeft,
+            showChapterThumbnails = showChapterThumbnails,
             trackerRepository = trackerRepository,
             onRefresh = { refreshTrigger++ },
             onMarkChaptersRead = { urls, isRead ->
@@ -409,6 +411,7 @@ fun TitleDetailsScreenContent(
     isFavorite: Boolean = false,
     isIncognito: Boolean = false,
     detailFabOnLeft: Boolean = false,
+    showChapterThumbnails: Boolean = true,
     onRefresh: () -> Unit = {},
     onMarkChaptersRead: (List<String>, Boolean) -> Unit = { _, _ -> },
     onBookmarkChapter: (String, Boolean) -> Unit = { _, _ -> },
@@ -1169,6 +1172,19 @@ fun TitleDetailsScreenContent(
                 val isDownloaded = remember(chapter.url, completedDownloads, downloadMutationTick) {
                     downloadManager.isChapterDownloaded(displayManga.url, chapter.url)
                 }
+                val chapterThumbnailUrl = remember(
+                    chapter.url,
+                    isDownloaded,
+                    showChapterThumbnails,
+                    displayManga.isNovel,
+                    downloadMutationTick
+                ) {
+                    if (showChapterThumbnails && !displayManga.isNovel && isDownloaded) {
+                        downloadManager.getChapterThumbnailUrl(chapter.url)
+                    } else {
+                        null
+                    }
+                }
                 val chapterStatus = remember(chapter.url, downloadQueue, completedDownloads, downloadMutationTick) {
                     downloadManager.getChapterStatus(displayManga.url, chapter.url)
                 }
@@ -1193,6 +1209,7 @@ fun TitleDetailsScreenContent(
                         isDownloaded = isDownloaded,
                         downloadStatus = chapterStatus,
                         downloadProgress = chapterProgress,
+                        thumbnailUrl = chapterThumbnailUrl,
                         onClick = { onReadChapter(chapter) },
                         onBookmarkClick = {
                             val next = !localBookmarkOverride
