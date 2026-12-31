@@ -1,6 +1,7 @@
 package ui.screens.webtoonreader
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import coil3.BitmapImage
@@ -28,7 +29,8 @@ internal actual fun sliceTallImageForRender(
 }
 
 private fun createAndroidSlices(source: Bitmap, regions: List<ImageSliceRegion>): List<ImageBitmap> {
-    val working = if (source.config == Bitmap.Config.HARDWARE) {
+    val isHardware = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE
+    val working = if (isHardware) {
         source.copy(Bitmap.Config.ARGB_8888, false) ?: return emptyList()
     } else {
         source
